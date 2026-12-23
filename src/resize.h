@@ -2,6 +2,7 @@
 #define RESIZE_H
 
 #include "image.h"
+#include "layer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -153,6 +154,57 @@ ImageT resizeImage(const ImageT& source, int newWidth, int newHeight,
     }
 
     return output;
+}
+
+// Coordinates are in source pixel space, with centers at integer positions.
+inline PixelRGBA8 sampleRGBA(const ImageBuffer& image, double x, double y,
+                             double scaleX, double scaleY, ResizeFilter filter) {
+    auto pixel = [&](int i, int j) {
+        return image.getPixel(std::clamp(i, 0, image.width() - 1),
+                              std::clamp(j, 0, image.height() - 1));
+    };
+    if (filter == ResizeFilter::Nearest) return pixel(std::lround(x), std::lround(y));
+
+    // A unit box centered between samples gives bilinear weights.
+    const double wx = filter == ResizeFilter::BoxAverage ? std::max(1., scaleX) : 1.;
+    const double wy = filter == ResizeFilter::BoxAverage ? std::max(1., scaleY) : 1.;
+    const double left = x + 0.5 - wx / 2, right = left + wx;
+    const double top = y + 0.5 - wy / 2, bottom = top + wy;
+    double r = 0, g = 0, b = 0, alpha = 0;
+    for (int j = std::floor(top); j < bottom; ++j) {
+        const double h = std::min(bottom, j + 1.) - std::max(top, double(j));
+        for (int i = std::floor(left); i < right; ++i) {
+            const double w = std::min(right, i + 1.) - std::max(left, double(i));
+            const auto p = pixel(i, j);
+            const double weight = w * h * p.a;
+            alpha += weight;
+            r += weight * p.r;
+            g += weight * p.g;
+            b += weight * p.b;
+        }
+    }
+    if (alpha == 0) return {};
+    return PixelRGBA8(detail::toByte(r / alpha), detail::toByte(g / alpha),
+                      detail::toByte(b / alpha), detail::toByte(alpha / (wx * wy)));
+}
+
+inline void resizeLayer(Layer& layer, int width, int height, ResizeFilter filter) {
+    if (width == layer.image().width() && height == layer.image().height()) return;
+    ImageBuffer result(width, height);
+    ImageBuffer mask;
+    if (layer.hasMask()) mask = ImageBuffer(width, height);
+    const double sx = double(layer.image().width()) / width;
+    const double sy = double(layer.image().height()) / height;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const double u = (x + 0.5) * sx - 0.5;
+            const double v = (y + 0.5) * sy - 0.5;
+            result.setPixel(x, y, sampleRGBA(layer.image(), u, v, sx, sy, filter));
+            if (layer.hasMask()) mask.setPixel(x, y, sampleRGBA(layer.mask(), u, v, sx, sy, filter));
+        }
+    }
+    layer.image() = std::move(result);
+    if (layer.hasMask()) layer.mask() = std::move(mask);
 }
 
 #endif

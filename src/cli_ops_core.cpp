@@ -246,18 +246,6 @@ void importImageIntoLayer(Layer& layer, const std::string& imagePath, std::uint8
     throw std::runtime_error("Unsupported import extension: " + ext);
 }
 
-void resizeLayer(Layer& layer, int width, int height, ResizeFilter filter) {
-    PNGImage source(layer.image().width(), layer.image().height(), Color(0, 0, 0));
-    for (int y = 0; y < source.height(); ++y) {
-        for (int x = 0; x < source.width(); ++x) {
-            const PixelRGBA8& p = layer.image().getPixel(x, y);
-            source.setPixel(x, y, Color(p.r, p.g, p.b));
-        }
-    }
-    PNGImage resized = resizeImage(source, width, height, filter);
-    layer.setImageFromRaster(resized, 255);
-}
-
 Transform2D buildTransformFromKV(const std::unordered_map<std::string, std::string>& kv) {
     Transform2D transform;
     if (kv.find("matrix") != kv.end()) {

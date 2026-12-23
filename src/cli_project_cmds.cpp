@@ -18,20 +18,6 @@
 #include <stdexcept>
 #include <string>
 
-namespace {
-void resizeLayerForNew(Layer& layer, int width, int height, ResizeFilter filter) {
-    PNGImage source(layer.image().width(), layer.image().height(), Color(0, 0, 0));
-    for (int y = 0; y < source.height(); ++y) {
-        for (int x = 0; x < source.width(); ++x) {
-            const PixelRGBA8& p = layer.image().getPixel(x, y);
-            source.setPixel(x, y, Color(p.r, p.g, p.b));
-        }
-    }
-    PNGImage resized = resizeImage(source, width, height, filter);
-    layer.setImageFromRaster(resized, 255);
-}
-} // namespace
-
 int runIFLOWNew(const std::vector<std::string>& args) {
     std::string widthValue;
     std::string heightValue;
@@ -84,7 +70,7 @@ int runIFLOWNew(const std::vector<std::string>& args) {
             width = parseIntInRange(fitValue.substr(0, split), "fit width", 1, std::numeric_limits<int>::max());
             height = parseIntInRange(fitValue.substr(split + 1), "fit height", 1, std::numeric_limits<int>::max());
             const ResizeFilter filter = ResizeFilter::Bilinear;
-            resizeLayerForNew(baseLayer, width, height, filter);
+            resizeLayer(baseLayer, width, height, filter);
         }
     } else {
         width = parseIntInRange(widthValue, "width", 1, std::numeric_limits<int>::max());

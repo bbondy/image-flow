@@ -783,6 +783,24 @@ void testPNGAlpha() {
             "Preserve PNG transparency");
     require(fromRasterImage(png, 128).getPixel(1, 0).a == 64, "Multiply import alpha");
 }
+
+void testResizeMaskedLayer() {
+    Layer layer("Ink", 2, 1, PixelRGBA8(255, 0, 0, 255));
+    layer.image().setPixel(1, 0, PixelRGBA8(0, 255, 0, 0));
+    layer.enableMask(PixelRGBA8(0, 0, 0, 255));
+    layer.mask().setPixel(1, 0, PixelRGBA8(255, 255, 255, 255));
+    resizeLayer(layer, 2, 1, ResizeFilter::Bilinear);
+    require(layer.image().getPixel(1, 0).g == 255, "Preserve transparent RGB for identity resize");
+    for (auto filter : {ResizeFilter::Bilinear, ResizeFilter::BoxAverage}) {
+        Layer copy = layer;
+        resizeLayer(copy, 1, 1, filter);
+        auto p = copy.image().getPixel(0, 0);
+        require(p.a == 128 && p.r == 255 && p.g == 0, "No transparent color fringe");
+        require(copy.mask().width() == 1 && copy.mask().getPixel(0, 0).r == 128, "Aligned mask");
+    }
+    resizeLayer(layer, 4, 2, ResizeFilter::Nearest);
+    require(layer.mask().getPixel(0, 0).r == 0 && layer.image().getPixel(3, 0).a == 0, "Nearest RGBA");
+}
 } // namespace
 
 int main() {
@@ -820,6 +838,7 @@ int main() {
         testCLIOpSupportsQuotedValues();
         testCLIRejectsConflictingFlagCombinations();
         testPNGAlpha();
+        testResizeMaskedLayer();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";
