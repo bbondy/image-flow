@@ -133,17 +133,54 @@ Operation parseOperation(const std::string& spec) {
         if (!kv.emplace(key, tokens[i].substr(pos + 1)).second)
             throw std::runtime_error("Duplicate key: " + key);
     }
-    std::istringstream fields(schema(op.action));
+    validateOperation(op);
+    return op;
+}
+
+namespace {
+struct Field {
+    std::string name, type;
+    bool required;
+};
+
+const std::vector<Field>& fieldsFor(const std::string& action) {
+    static const auto fields = [] {
+        std::unordered_map<std::string, std::vector<Field>> result;
+        for (const auto& [name, spec] : schemas) {
+            auto& params = result[name];
+            std::istringstream input(spec);
+            std::string field;
+            while (input >> field) {
+                const auto eq = field.find('=');
+                const auto colon = field.find(':');
+                params.push_back({field.substr(0, std::min(eq, colon)),
+                                  colon == std::string::npos ? "" : field.substr(colon + 1, eq - colon - 1),
+                                  eq == std::string::npos});
+            }
+        }
+        return result;
+    }();
+    auto found = fields.find(action);
+    if (found == fields.end()) throw std::runtime_error("Unknown action: " + action);
+    return found->second;
+}
+} // namespace
+
+std::string parameterType(const std::string& action, const std::string& key) {
+    for (const auto& param : fieldsFor(action)) {
+        if (param.name == key) return param.type;
+    }
+    throw std::runtime_error("Unknown key " + key + " for " + action);
+}
+
+void validateOperation(const Operation& op) {
+    const auto& kv = op.params;
     std::vector<std::string> names;
-    std::string field, missing;
-    while (fields >> field) {
-        auto eq = field.find('=');
-        auto colon = field.find(':');
-        auto key = field.substr(0, std::min(eq, colon));
-        names.push_back(key);
-        if (kv.count(key)) {
-            validate(key, colon == std::string::npos ? "" : field.substr(colon + 1, eq - colon - 1), kv.at(key));
-        } else if (eq == std::string::npos) missing = key;
+    std::string missing;
+    for (const auto& param : fieldsFor(op.action)) {
+        names.push_back(param.name);
+        if (kv.count(param.name)) validate(param.name, param.type, kv.at(param.name));
+        else if (param.required) missing = param.name;
     }
     for (const auto& [key, _] : kv) {
         if (std::find(names.begin(), names.end(), key) != names.end()) continue;
@@ -162,5 +199,4 @@ Operation parseOperation(const std::string& spec) {
     if (op.action == "draw-arc" && !((kv.count("start_rad") && kv.count("end_rad")) ||
                                      (kv.count("start_deg") && kv.count("end_deg"))))
         throw std::runtime_error("draw-arc requires matching start/end angles");
-    return op;
 }

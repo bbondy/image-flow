@@ -1,4 +1,5 @@
 #include "cli_args.h"
+#include "cli_json.h"
 
 #include <algorithm>
 #include <fstream>
@@ -24,7 +25,17 @@ bool getFlagValue(const std::vector<std::string>& args, const std::string& flag,
     return false;
 }
 
-static void addOpsFromStream(std::istream& in, const std::string& name, std::vector<OpSource>& outOps) {
+static Operation textOperation(const std::string& location, const std::string& spec) {
+    try {
+        auto op = parseOperation(spec);
+        op.location = location;
+        return op;
+    } catch (const std::exception& error) {
+        throw std::runtime_error(location + ": " + error.what());
+    }
+}
+
+static void addOpsFromStream(std::istream& in, const std::string& name, std::vector<Operation>& outOps) {
     std::size_t number = 0;
     std::string line;
     while (std::getline(in, line)) {
@@ -37,16 +48,30 @@ static void addOpsFromStream(std::istream& in, const std::string& name, std::vec
             continue;
         }
         const std::size_t end = line.find_last_not_of(" \t\r\n");
-        outOps.push_back({name + ":" + std::to_string(number), line.substr(start, end - start + 1)});
+        outOps.push_back(textOperation(name + ":" + std::to_string(number), line.substr(start, end - start + 1)));
     }
 }
 
-std::vector<OpSource> gatherOps(const std::vector<std::string>& args) {
-    std::vector<OpSource> ops;
+std::vector<Operation> gatherOps(const std::vector<std::string>& args) {
+    const auto json = std::find(args.begin(), args.end(), "--ops-json");
+    if (json != args.end()) {
+        if (json + 1 == args.end()) throw std::runtime_error("Missing --ops-json path");
+        if (std::count(args.begin(), args.end(), "--ops-json") != 1 ||
+            std::find(args.begin(), args.end(), "--op") != args.end() ||
+            std::find(args.begin(), args.end(), "--ops-file") != args.end() ||
+            std::find(args.begin(), args.end(), "--stdin") != args.end())
+            throw std::runtime_error("Use --ops-json as the only operation source");
+        const auto& path = *(json + 1);
+        if (path == "-") return readJsonOps(std::cin, "stdin");
+        std::ifstream file(path);
+        if (!file) throw std::runtime_error("Cannot open JSON file: " + path);
+        return readJsonOps(file, path);
+    }
+    std::vector<Operation> ops;
     for (std::size_t i = 2; i < args.size(); ++i) {
         if (args[i] != "--op") continue;
         if (i + 1 == args.size()) throw std::runtime_error("Missing --op value");
-        ops.push_back({"argument " + std::to_string(i), args[i + 1]});
+        ops.push_back(textOperation("argument " + std::to_string(i), args[i + 1]));
         ++i;
     }
     std::string opsFilePath;

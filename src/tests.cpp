@@ -13,6 +13,8 @@
 #include "svg.h"
 #include "webp.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cmath>
 #include <chrono>
 #include <cstdint>
@@ -809,6 +811,56 @@ void testResizeMaskedLayer() {
     require(layer.mask().getPixel(0, 0).r == 0 && layer.image().getPixel(3, 0).a == 0, "Nearest RGBA");
 }
 
+void testJsonCli() {
+    const auto file = uniqueTestPath("build/output/test-images", "scene", ".json");
+    const auto project = file + ".iflow";
+    const std::string script = R"json([
+        {"action":"add-group","id":"scene"},
+        {"action":"add-layer","id":"ink","parent":"@scene","name":"Café \"A\" \\ path=/9"},
+        {"action":"set-group","path":"@scene","visible":true,"opacity":0.5,"offset":[1,-2]},
+        {"action":"draw-polyline","path":"@ink","points":[[0,0],[3,3]],"rgba":[10,20,30,255]},
+        {"action":"mask-enable","path":"@ink"},
+        {"action":"set-transform","path":"@ink","matrix":[1,0,0,1,2,3]},
+        {"action":"frame","delay_cs":4}
+    ])json";
+    std::istringstream input(script);
+    auto* in = std::cin.rdbuf(input.rdbuf());
+    int status = runCLIArgs({"image_flow", "ops", "--width", "4", "--height", "4", "--ops-json", "-",
+                             "--out", project, "--animate", file + ".gif"});
+    std::cin.rdbuf(in);
+    require(status == 0 && GIFImage::loadAnimated(file + ".gif").front().delayCs == 4, "JSON stdin and frames");
+    const auto doc = loadDocumentIFLOW(project);
+    require(doc.node(0).asGroup().layer(0).image().getPixel(0, 0).g == 20, "JSON points and RGBA");
+    std::ostringstream output;
+    auto* out = std::cout.rdbuf(output.rdbuf());
+    status = runCLIArgs({"image_flow", "info", "--in", project, "--json"});
+    std::cout.rdbuf(out);
+    const auto info = nlohmann::json::parse(output.str());
+    const auto& group = info.at("root").at("children").at(0);
+    const auto& ink = group.at("children").at(0);
+    require(status == 0 && info.at("width") == 4 && group.at("opacity") == 0.5 &&
+            group.at("visible") == true && group.at("offset").at(1) == -2 &&
+            ink.at("id") == "ink" && ink.at("path") == "/0/0" && ink.at("selector") == "@ink" &&
+            ink.at("has_mask") == true && ink.at("matrix").at(4) == 2 &&
+            ink.at("name") == "Café \"A\" \\ path=/9", "Parseable and reusable JSON inspection");
+    std::ofstream(file) << script;
+    require(runCLIArgs({"image_flow", "ops", "--check", "--ops-json", file}) == 0, "JSON file");
+    require(runCLIArgs({"image_flow", "ops", "--check", "--ops-json", file, "--stdin"}) != 0, "Mixed syntax");
+    for (const char* invalid : {"{", "{}", "[]", "[null]", R"([{"action":"add-layer","id":"a","id":"b"}])",
+                                R"([{"action":"add-layer","name":["a"]}])", R"([{"action":"add-layer","id":null}])",
+                                R"([{"action":"add-layer","fill":[0,0,0,999]}])", R"([{"action":"add-layer","oops":3}])"}) {
+        std::ofstream(file) << invalid;
+        require(runCLIArgs({"image_flow", "ops", "--check", "--ops-json", file}) != 0, "Reject invalid JSON op");
+    }
+    std::ofstream(file) << R"([{"action":"emit","file":")" << file << R"(.png"},{"action":"set-layer","path":"/0","opacity":2}])";
+    std::ostringstream errors;
+    auto* previous = std::cerr.rdbuf(errors.rdbuf());
+    status = runCLIArgs({"image_flow", "ops", "--in", project, "--ops-json", file});
+    std::cerr.rdbuf(previous);
+    require(status != 0 && errors.str().find(file + "[1]") != std::string::npos &&
+            !std::filesystem::exists(file + ".png"), "JSON preflight and error index");
+}
+
 void testOpsPreflight() {
     const auto path = uniqueTestPath("build/output/test-images", "check", ".ops");
     std::ofstream(path) << "# header\n\nadd-layer\nemit file=" << path << ".png\nset-layer path=/0 opactiy=0.2\n";
@@ -1168,6 +1220,7 @@ int main() {
         testPNGAlpha();
         testResizeMaskedLayer();
         testOpsPreflight();
+        testJsonCli();
         testDirectEdits();
         testSVGShapes();
         testNodeEditing();

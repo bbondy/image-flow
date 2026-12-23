@@ -21,6 +21,8 @@ void copyBufferToImage(const ImageBuffer& source, Image& destination) {
     }
 }
 
+} // namespace
+
 const char* blendModeName(BlendMode mode) {
     switch (mode) {
         case BlendMode::Normal:
@@ -47,7 +49,6 @@ const char* blendModeName(BlendMode mode) {
             return "unknown";
     }
 }
-} // namespace
 
 std::string toLower(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {

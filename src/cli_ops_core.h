@@ -10,7 +10,10 @@
 struct Operation {
     std::string action;
     std::unordered_map<std::string, std::string> params;
+    std::string location{};
 };
+void validateOperation(const Operation& op);
+std::string parameterType(const std::string& action, const std::string& key);
 Operation parseOperation(const std::string& spec);
 std::string operationHelp(const std::string& action);
 

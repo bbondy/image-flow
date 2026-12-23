@@ -37,15 +37,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     const bool hasHeight = getFlagValue(args, "--height", heightValue);
     const bool hasRender = getFlagValue(args, "--render", renderPath);
     const bool check = std::find(args.begin(), args.end(), "--check") != args.end();
-    const auto opSpecs = gatherOps(args);
-    std::vector<Operation> ops;
-    for (const auto& source : opSpecs) {
-        try {
-            ops.push_back(parseOperation(source.text));
-        } catch (const std::exception& ex) {
-            throw std::runtime_error(source.location + ": " + ex.what());
-        }
-    }
+    const auto ops = gatherOps(args);
     std::string animation, loops, interval, delay;
     const bool animate = getFlagValue(args, "--animate", animation);
     const bool hasLoops = getFlagValue(args, "--loop-count", loops);
@@ -114,20 +106,20 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         }
         std::cout << "Emitted " << outputPath << "\n";
     };
-    for (std::size_t i = 0; i < opSpecs.size(); ++i) {
+    for (const auto& op : ops) {
         try {
-            if (ops[i].action == "frame") {
-                const auto& params = ops[i].params;
+            if (op.action == "frame") {
+                const auto& params = op.params;
                 capture(params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : defaultDelay);
             } else {
-                applyDocumentOperation(document, ops[i], emitOutput);
-                if (automatic && ops[i].action != "emit" && ++pendingEdits == every) {
+                applyDocumentOperation(document, op, emitOutput);
+                if (automatic && op.action != "emit" && ++pendingEdits == every) {
                     capture(defaultDelay);
                     pendingEdits = 0;
                 }
             }
         } catch (const std::exception& ex) {
-            throw std::runtime_error(opSpecs[i].location + " (" + ops[i].action + "): " + ex.what());
+            throw std::runtime_error(op.location + " (" + op.action + "): " + ex.what());
         }
     }
 

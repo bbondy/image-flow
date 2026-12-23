@@ -1,6 +1,7 @@
 #include "cli_project_cmds.h"
 
 #include "cli_args.h"
+#include "cli_json.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
 #include "layer.h"
@@ -13,6 +14,7 @@
 #include "webp.h"
 #include "svg.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -109,11 +111,15 @@ int runIFLOWNew(const std::vector<std::string>& args) {
 int runIFLOWInfo(const std::vector<std::string>& args) {
     std::string inPath;
     if (!getFlagValue(args, "--in", inPath)) {
-        std::cerr << "Usage: image_flow info --in <project.iflow>\n";
+        std::cerr << "Usage: image_flow info --in <project.iflow> [--json]\n";
         return 1;
     }
 
     Document document = loadDocumentIFLOW(inPath);
+    if (std::find(args.begin(), args.end(), "--json") != args.end()) {
+        std::cout << documentJson(document) << "\n";
+        return 0;
+    }
     std::cout << "Document: " << inPath << "\n";
     std::cout << "Size: " << document.width() << "x" << document.height() << "\n";
     printGroupInfo(document.rootGroup(), "");

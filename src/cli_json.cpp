@@ -1,0 +1,143 @@
+#include "cli_json.h"
+#include "cli_shared.h"
+
+#include <nlohmann/json.hpp>
+
+#include <stdexcept>
+#include <unordered_set>
+
+namespace {
+using Json = nlohmann::json;
+
+Json parseJson(std::istream& input) {
+    // A duplicate action or path must not silently replace an earlier one.
+    std::vector<std::unordered_set<std::string>> keys;
+    return Json::parse(input, [&](int depth, Json::parse_event_t event, Json& value) {
+        if (depth > 12) throw std::runtime_error("JSON is too deeply nested");
+        if (event == Json::parse_event_t::object_start) keys.emplace_back();
+        if (event == Json::parse_event_t::object_end) keys.pop_back();
+        if (event == Json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second)
+            throw std::runtime_error("Duplicate JSON key: " + value.get<std::string>());
+        return true;
+    });
+}
+
+std::string stringValue(const Json& value) {
+    if (!value.is_string()) throw std::runtime_error("Expected a string");
+    const auto& text = value.get_ref<const std::string&>();
+    if (text.find('\0') != std::string::npos) throw std::runtime_error("Unexpected null character");
+    return text;
+}
+
+std::string numbers(const Json& value) {
+    if (!value.is_array() || value.empty()) throw std::runtime_error("Expected a numeric array");
+    std::string result;
+    for (const auto& n : value) {
+        if (!n.is_number()) throw std::runtime_error("Expected a number");
+        if (!result.empty()) result += ',';
+        result += n.dump();
+    }
+    return result;
+}
+
+// Convert structured values directly to the existing schema's parameter values.
+// No quoting, tokenization or shell interpolation is involved.
+std::string parameter(const Json& value, const std::string& type) {
+    if (value.is_string()) return stringValue(value);
+    if (value.is_boolean() && type == "bool") return value.dump();
+    if (value.is_number() && (type == "int" || type == "positive" || type == "num" ||
+                              type == "unit" || type == "gamma" || type == "byte" ||
+                              type == "seed" || type == "delay" || type == "font_size" ||
+                              type == "scale")) return value.dump();
+    if (type == "rgba" || type == "color" || type == "xy" || type == "pair" ||
+        type == "matrix" || type == "scale") return numbers(value);
+    if (value.is_array() && (type == "points" || type == "polygon" || type == "colors" || type == "blends")) {
+        std::string result;
+        for (const auto& item : value) {
+            if (!result.empty()) result += ';';
+            if (type == "blends") {
+                const auto blend = stringValue(item);
+                if (blend.empty() || blend.find(';') != std::string::npos)
+                    throw std::runtime_error("Expected a blend mode");
+                result += blend;
+            } else {
+                result += numbers(item);
+            }
+        }
+        return result;
+    }
+    throw std::runtime_error("Unexpected JSON value type");
+}
+
+Operation jsonOperation(const Json& item, const std::string& location) {
+    if (!item.is_object() || !item.contains("action"))
+        throw std::runtime_error("Expected an object with an action");
+    Operation op{stringValue(item.at("action")), {}, location};
+    for (auto it = item.begin(); it != item.end(); ++it) {
+        if (it.key() == "action") continue;
+        try {
+            op.params.emplace(it.key(), parameter(it.value(), parameterType(op.action, it.key())));
+        } catch (const std::exception& error) {
+            throw std::runtime_error(it.key() + ": " + error.what());
+        }
+    }
+    validateOperation(op);
+    return op;
+}
+
+template<class T>
+Json properties(const T& node, const std::string& path, const std::string& id) {
+    const auto& t = node.transform();
+    return {{"id", id.empty() ? Json(nullptr) : Json(id)}, {"path", path.empty() ? "/" : path},
+            {"selector", id.empty() ? "/" : "@" + id}, {"name", node.name()},
+            {"visible", node.visible()}, {"opacity", node.opacity()}, {"blend", blendModeName(node.blendMode())},
+            {"offset", {node.offsetX(), node.offsetY()}}, {"matrix", {t.a(), t.b(), t.c(), t.d(), t.tx(), t.ty()}}};
+}
+
+Json groupJson(const LayerGroup& group, const std::string& path, const std::string& id) {
+    auto result = properties(group, path, id);
+    result["type"] = "group";
+    auto& children = result["children"] = Json::array();
+    for (std::size_t i = 0; i < group.nodeCount(); ++i) {
+        const auto& node = group.node(i);
+        const auto childPath = path + "/" + std::to_string(i);
+        if (node.isGroup()) {
+            children.push_back(groupJson(node.asGroup(), childPath, node.id()));
+        } else {
+            const auto& layer = node.asLayer();
+            auto child = properties(layer, childPath, node.id());
+            child["type"] = "layer";
+            child["width"] = layer.image().width();
+            child["height"] = layer.image().height();
+            child["has_mask"] = layer.hasMask();
+            children.push_back(std::move(child));
+        }
+    }
+    return result;
+}
+} // namespace
+
+std::vector<Operation> readJsonOps(std::istream& input, const std::string& source) {
+    Json data;
+    try {
+        data = parseJson(input);
+    } catch (const std::exception& error) {
+        throw std::runtime_error(source + ": " + error.what());
+    }
+    if (!data.is_array() || data.empty()) throw std::runtime_error(source + ": expected a nonempty array of operations");
+    std::vector<Operation> ops;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        const auto location = source + "[" + std::to_string(i) + "]";
+        try {
+            ops.push_back(jsonOperation(data[i], location));
+        } catch (const std::exception& error) {
+            throw std::runtime_error(location + ": " + error.what());
+        }
+    }
+    return ops;
+}
+
+std::string documentJson(const Document& document) {
+    return Json{{"width", document.width()}, {"height", document.height()},
+                {"root", groupJson(document.rootGroup(), "", "")}}.dump();
+}

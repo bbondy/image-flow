@@ -14,7 +14,7 @@ CXXFLAGS := $(BASE_CXXFLAGS) $(OPT_CXXFLAGS) $(SAN_FLAGS)
 LDFLAGS += $(SAN_FLAGS)
 # pkg-config where available, otherwise use Homebrew or standard system paths.
 BREW_PREFIX := $(firstword $(wildcard /opt/homebrew /usr/local))
-CXXFLAGS += $(shell pkg-config --cflags cairo freetype2 harfbuzz libturbojpeg 2>/dev/null || echo -I$(BREW_PREFIX)/include -I$(BREW_PREFIX)/include/freetype2)
+CXXFLAGS += $(shell pkg-config --cflags cairo freetype2 harfbuzz libturbojpeg nlohmann_json 2>/dev/null || echo -I$(BREW_PREFIX)/include -I$(BREW_PREFIX)/include/freetype2)
 LDLIBS += -lz $(shell pkg-config --libs cairo harfbuzz freetype2 libturbojpeg 2>/dev/null || echo -L$(BREW_PREFIX)/lib -lcairo -lharfbuzz -lfreetype -lturbojpeg)
 DEPFLAGS := -MMD -MP
 ARCH := $(shell uname -m)
@@ -28,7 +28,7 @@ CORE_SRCS := src/text.cpp src/bmp.cpp src/png.cpp src/jpg.cpp src/gif.cpp src/sv
 APP_SRCS := src/main.cpp src/cli.cpp $(CORE_SRCS)
 SAMPLES_SRCS := src/generate_samples_main.cpp src/sample_generator.cpp $(CORE_SRCS)
 TEST_SRCS := src/tests.cpp src/cli.cpp $(CORE_SRCS)
-CLI_SRCS := src/cli_schema.cpp src/cli_args.cpp src/cli_parse.cpp src/cli_help.cpp src/cli_shared.cpp src/cli_project_cmds.cpp src/cli_ops_resolve.cpp src/cli_ops_core.cpp src/cli_ops_effects.cpp src/cli_ops_draw.cpp src/cli_ops.cpp src/cli_impl.cpp
+CLI_SRCS := src/cli_json.cpp src/cli_schema.cpp src/cli_args.cpp src/cli_parse.cpp src/cli_help.cpp src/cli_shared.cpp src/cli_project_cmds.cpp src/cli_ops_resolve.cpp src/cli_ops_core.cpp src/cli_ops_effects.cpp src/cli_ops_draw.cpp src/cli_ops.cpp src/cli_impl.cpp
 OBJS := $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(APP_SRCS) $(CLI_SRCS))
 SAMPLES_OBJS := $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(SAMPLES_SRCS))
 TEST_OBJS := $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(TEST_SRCS) $(CLI_SRCS))

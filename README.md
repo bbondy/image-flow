@@ -1,8 +1,11 @@
 # image-flow
 
-`image-flow` is a scriptable, layered image editor. Replay edits from text, save the layer stack, and render the result from the command line.
+`image-flow` is a scriptable, layered image editor. Replay text or JSON edits, save the layer stack, and render the result from the command line.
 
 ## Features
+- [JSON scripts and project inspection](#json-scripts-and-inspection)
+- [Stable layer and group IDs](#stable-layer-and-group-ids)
+- [Animated GIFs](#animated-gifs) with timed frames or automatic capture
 - BMP, PNG, GIF and JPEG input and output (JPEG via libjpeg-turbo)
 - WebP encode and decode via `cwebp` and `dwebp` tooling (optional)
 - Layer and group compositing with transforms, masks, and blend modes
@@ -11,9 +14,9 @@
 - Procedural drawing, filtering, color grading, texturing, and geometry ops
 
 ## Build
-Install dependencies with `brew install cairo harfbuzz freetype jpeg-turbo` or `apt install pkg-config zlib1g-dev libcairo2-dev libharfbuzz-dev libfreetype-dev libturbojpeg0-dev`.
+Install dependencies with `brew install cairo harfbuzz freetype jpeg-turbo nlohmann-json` or `apt install pkg-config zlib1g-dev libcairo2-dev libharfbuzz-dev libfreetype-dev libturbojpeg0-dev nlohmann-json3-dev`.
 
-Requires a C++17 compiler and development headers for Cairo, HarfBuzz, FreeType, libjpeg-turbo and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
+Requires a C++17 compiler and development headers for Cairo, HarfBuzz, FreeType, libjpeg-turbo, nlohmann/json and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
 
 ```bash
 make
@@ -24,6 +27,39 @@ Binaries:
 - `build/bin/generate_samples`
 - `build/bin/tests`
 
+## JSON scripts and inspection
+
+Run the [paper plane example](samples/flight.json) to produce a GIF and a layered
+project. Inspect the project and use a stable selector to move the plane.
+
+```bash
+bin=./build/bin/image_flow
+"$bin" ops --width 320 --height 180 --ops-json samples/flight.json \
+  --animate build/flight.gif --delay-cs 8 --out build/flight.iflow
+"$bin" info --in build/flight.iflow --json
+"$bin" ops --in build/flight.iflow --ops-json - --render build/landing.png <<'JSON'
+[
+  {"action":"set-group","path":"@plane","offset":[120,80]},
+  {"action":"set-layer","path":"@wings","opacity":0.8,"visible":true}
+]
+JSON
+```
+
+`--ops-json` reads a file or standard input (`-`) as a nonempty array. Each object
+has an `action` and the parameters listed by `image_flow help ops <action>`. Use
+JSON numbers and booleans, arrays for colors and coordinate pairs, nested arrays
+for points and color lists, and an array of names for blend lists. The original
+text parameter values also work as strings. Use JSON as the only operation source
+in a run. `--check` supports the same preflight as text scripts. Errors identify
+the source and the zero-based operation index when available.
+
+`info --json` writes one object with `width`, `height` and a `root` group. Groups
+contain ordered `children`. Each node has a `type`, `name`, `id`, numeric `path`,
+stable `selector`, `visible`, `opacity`, `blend`, `offset` and local transform
+`matrix`. Layers also report `width`, `height` and `has_mask`. Pass `selector`
+directly as a later operation's `path` or `parent`. The root has a null ID and
+selector `/`.
+
 ## CLI Commands
 ```bash
 ./build/bin/image_flow help
@@ -32,7 +68,7 @@ Binaries:
 
 - `image_flow new --width <w> --height <h> --out <project.iflow>`
 - `image_flow new --from-image <file> [--fit <w>x<h>] --out <project.iflow>`
-- `image_flow info --in <project.iflow>`
+- `image_flow info --in <project.iflow> [--json]`
 - `image_flow render --in <project.iflow> --out <image.{png|bmp|jpg|gif|webp|svg}>`
 - `image_flow ops --in <project.iflow> --out <project.iflow> --op "<action key=value ...>" [--op ...]`
 - `image_flow ops --in <project.iflow> --out <project.iflow> --ops-file <ops.txt>`

@@ -10,6 +10,7 @@
 
 #include <string>
 
+const char* blendModeName(BlendMode mode);
 std::string toLower(std::string value);
 std::string extensionLower(const std::string& path);
 bool saveCompositeByExtension(const ImageBuffer& composite, const std::string& outPath);
