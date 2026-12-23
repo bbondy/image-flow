@@ -12,6 +12,7 @@ SAN_FLAGS := -fsanitize=address,undefined -fno-omit-frame-pointer
 endif
 CXXFLAGS := $(BASE_CXXFLAGS) $(OPT_CXXFLAGS) $(SAN_FLAGS)
 LDFLAGS += $(SAN_FLAGS)
+LDLIBS += -lz
 DEPFLAGS := -MMD -MP
 ARCH := $(shell uname -m)
 
@@ -34,18 +35,18 @@ all: $(TARGET) $(SAMPLES_TARGET)
 
 $(TARGET): $(OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(OBJS)
+	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
 
 $(SAMPLES_TARGET): $(SAMPLES_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(SAMPLES_OBJS)
+	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(SAMPLES_OBJS) $(LDLIBS)
 
 test: $(TEST_TARGET)
 	./$(TEST_TARGET)
 
 $(TEST_TARGET): $(TEST_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(TEST_OBJS)
+	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(TEST_OBJS) $(LDLIBS)
 
 run: run-sample
 

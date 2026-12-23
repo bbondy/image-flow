@@ -661,7 +661,7 @@ ImageBuffer fromRasterImage(const RasterImage& source, std::uint8_t alpha) {
     for (int y = 0; y < source.height(); ++y) {
         for (int x = 0; x < source.width(); ++x) {
             const Color& c = source.getPixel(x, y);
-            out.setPixel(x, y, PixelRGBA8(c.r, c.g, c.b, alpha));
+            out.setPixel(x, y, PixelRGBA8(c.r, c.g, c.b, (source.alphaAt(x, y) * alpha + 127) / 255));
         }
     }
     return out;
@@ -676,6 +676,7 @@ void copyToRasterImage(const ImageBuffer& source, RasterImage& destination) {
         for (int x = 0; x < source.width(); ++x) {
             const PixelRGBA8& p = source.getPixel(x, y);
             destination.setPixel(x, y, Color(p.r, p.g, p.b));
+            destination.setAlpha(x, y, p.a);
         }
     }
 }

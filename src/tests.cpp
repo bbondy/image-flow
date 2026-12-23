@@ -767,6 +767,22 @@ void testCLIHelpOpsCommand() {
     require(runCLIArgs({"image_flow", "ops", "--help"}) == 0,
             "CLI should support image_flow ops --help");
 }
+
+void testPNGAlpha() {
+    const auto path = uniqueTestPath("build/output/test-images", "alpha", ".png");
+    PNGImage input(3, 1, Color(255, 0, 0));
+    input.setAlpha(0, 0, 0);
+    input.setAlpha(1, 0, 128);
+    require(input.save(path), "Save RGBA");
+    require(runCLIArgs({"image_flow", "new", "--from-image", path, "--out", path + ".iflow"}) == 0,
+            "Load RGBA");
+    require(runCLIArgs({"image_flow", "render", "--in", path + ".iflow", "--out", path}) == 0,
+            "Export RGBA");
+    auto png = PNGImage::load(path);
+    require(png.alphaAt(0, 0) == 0 && png.alphaAt(1, 0) == 128 && png.alphaAt(2, 0) == 255,
+            "Preserve PNG transparency");
+    require(fromRasterImage(png, 128).getPixel(1, 0).a == 64, "Multiply import alpha");
+}
 } // namespace
 
 int main() {
@@ -803,6 +819,7 @@ int main() {
         testCLIRejectsInvalidNumericInput();
         testCLIOpSupportsQuotedValues();
         testCLIRejectsConflictingFlagCombinations();
+        testPNGAlpha();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

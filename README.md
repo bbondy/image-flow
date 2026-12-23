@@ -11,6 +11,8 @@
 - Procedural drawing, filtering, color grading, texturing, and geometry ops
 
 ## Build
+Requires a C++17 compiler and zlib 1.2.9+ development headers. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
+
 ```bash
 make
 ```

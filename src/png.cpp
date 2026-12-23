@@ -1,6 +1,7 @@
 #include "png.h"
 
-#include <array>
+#include <algorithm>
+#include <zlib.h>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -42,39 +43,6 @@ void writeU32BE(std::vector<std::uint8_t>& out, std::uint32_t value) {
     out.push_back(static_cast<std::uint8_t>(value & 0xFF));
 }
 
-std::uint32_t crc32(const std::uint8_t* data, std::size_t len) {
-    static std::array<std::uint32_t, 256> table{};
-    static bool initialized = false;
-    if (!initialized) {
-        for (std::uint32_t i = 0; i < 256; ++i) {
-            std::uint32_t c = i;
-            for (int k = 0; k < 8; ++k) {
-                c = (c & 1U) ? (0xEDB88320U ^ (c >> 1)) : (c >> 1);
-            }
-            table[i] = c;
-        }
-        initialized = true;
-    }
-
-    std::uint32_t c = 0xFFFFFFFFU;
-    for (std::size_t i = 0; i < len; ++i) {
-        c = table[(c ^ data[i]) & 0xFFU] ^ (c >> 8);
-    }
-    return c ^ 0xFFFFFFFFU;
-}
-
-std::uint32_t adler32(const std::uint8_t* data, std::size_t len) {
-    constexpr std::uint32_t mod = 65521;
-    std::uint32_t a = 1;
-    std::uint32_t b = 0;
-
-    for (std::size_t i = 0; i < len; ++i) {
-        a = (a + data[i]) % mod;
-        b = (b + a) % mod;
-    }
-    return (b << 16) | a;
-}
-
 void appendChunk(std::vector<std::uint8_t>& out, const char type[4], const std::vector<std::uint8_t>& data) {
     writeU32BE(out, static_cast<std::uint32_t>(data.size()));
     const std::size_t chunkStart = out.size();
@@ -83,141 +51,8 @@ void appendChunk(std::vector<std::uint8_t>& out, const char type[4], const std::
     out.push_back(static_cast<std::uint8_t>(type[2]));
     out.push_back(static_cast<std::uint8_t>(type[3]));
     out.insert(out.end(), data.begin(), data.end());
-    const std::uint32_t crc = crc32(out.data() + chunkStart, 4 + data.size());
+    const std::uint32_t crc = crc32_z(0, out.data() + chunkStart, 4 + data.size());
     writeU32BE(out, crc);
-}
-
-std::vector<std::uint8_t> zlibCompressStored(const std::vector<std::uint8_t>& input) {
-    std::vector<std::uint8_t> out;
-    out.reserve(input.size() + input.size() / 65535 + 16);
-
-    out.push_back(0x78); // CMF: deflate, 32K window
-    out.push_back(0x01); // FLG: fastest/low compression
-
-    std::size_t offset = 0;
-    while (offset < input.size()) {
-        const std::size_t remaining = input.size() - offset;
-        const std::uint16_t blockLen = static_cast<std::uint16_t>(remaining > 65535 ? 65535 : remaining);
-        const bool finalBlock = (offset + blockLen == input.size());
-
-        out.push_back(finalBlock ? 0x01 : 0x00); // BFINAL + BTYPE=00 with padding
-
-        const std::uint16_t nlen = static_cast<std::uint16_t>(~blockLen);
-        out.push_back(static_cast<std::uint8_t>(blockLen & 0xFF));
-        out.push_back(static_cast<std::uint8_t>((blockLen >> 8) & 0xFF));
-        out.push_back(static_cast<std::uint8_t>(nlen & 0xFF));
-        out.push_back(static_cast<std::uint8_t>((nlen >> 8) & 0xFF));
-
-        out.insert(out.end(), input.begin() + static_cast<std::ptrdiff_t>(offset),
-                   input.begin() + static_cast<std::ptrdiff_t>(offset + blockLen));
-        offset += blockLen;
-    }
-
-    const std::uint32_t adler = adler32(input.data(), input.size());
-    writeU32BE(out, adler);
-    return out;
-}
-
-class BitReader {
-public:
-    BitReader(const std::uint8_t* bytes, std::size_t length)
-        : m_bytes(bytes), m_length(length), m_pos(0), m_bit(0) {}
-
-    std::uint32_t readBits(int count) {
-        std::uint32_t value = 0;
-        for (int i = 0; i < count; ++i) {
-            if (m_pos >= m_length) {
-                throw std::runtime_error("Unexpected end of deflate stream");
-            }
-            const std::uint8_t current = m_bytes[m_pos];
-            const std::uint32_t bitVal = (current >> m_bit) & 1U;
-            value |= (bitVal << i);
-
-            ++m_bit;
-            if (m_bit == 8) {
-                m_bit = 0;
-                ++m_pos;
-            }
-        }
-        return value;
-    }
-
-    void alignToByte() {
-        if (m_bit != 0) {
-            m_bit = 0;
-            ++m_pos;
-        }
-    }
-
-    std::uint8_t readByteAligned() {
-        if (m_bit != 0) {
-            throw std::runtime_error("Deflate reader not aligned");
-        }
-        if (m_pos >= m_length) {
-            throw std::runtime_error("Unexpected end of deflate stream");
-        }
-        return m_bytes[m_pos++];
-    }
-
-private:
-    const std::uint8_t* m_bytes;
-    std::size_t m_length;
-    std::size_t m_pos;
-    int m_bit;
-};
-
-std::vector<std::uint8_t> zlibDecompressStoredOnly(const std::vector<std::uint8_t>& input) {
-    if (input.size() < 6) {
-        throw std::runtime_error("Invalid zlib stream");
-    }
-
-    const std::uint8_t cmf = input[0];
-    const std::uint8_t flg = input[1];
-    if ((cmf & 0x0F) != 8) {
-        throw std::runtime_error("Unsupported zlib compression method");
-    }
-    if (((static_cast<int>(cmf) << 8) + static_cast<int>(flg)) % 31 != 0) {
-        throw std::runtime_error("Corrupt zlib header");
-    }
-    if ((flg & 0x20) != 0) {
-        throw std::runtime_error("Preset dictionary not supported");
-    }
-
-    const std::size_t deflateOffset = 2;
-    const std::size_t adlerOffset = input.size() - 4;
-    BitReader br(input.data() + deflateOffset, adlerOffset - deflateOffset);
-
-    std::vector<std::uint8_t> out;
-
-    bool finalBlock = false;
-    while (!finalBlock) {
-        finalBlock = br.readBits(1) != 0;
-        const std::uint32_t btype = br.readBits(2);
-        if (btype != 0) {
-            throw std::runtime_error("Only deflate stored blocks are supported");
-        }
-
-        br.alignToByte();
-        const std::uint16_t len = static_cast<std::uint16_t>(br.readByteAligned()) |
-                                  (static_cast<std::uint16_t>(br.readByteAligned()) << 8);
-        const std::uint16_t nlen = static_cast<std::uint16_t>(br.readByteAligned()) |
-                                   (static_cast<std::uint16_t>(br.readByteAligned()) << 8);
-        if (static_cast<std::uint16_t>(~len) != nlen) {
-            throw std::runtime_error("Corrupt deflate stored block");
-        }
-
-        for (std::uint16_t i = 0; i < len; ++i) {
-            out.push_back(br.readByteAligned());
-        }
-    }
-
-    const std::uint32_t expectedAdler = readU32BE(input, adlerOffset);
-    const std::uint32_t actualAdler = adler32(out.data(), out.size());
-    if (expectedAdler != actualAdler) {
-        throw std::runtime_error("zlib Adler-32 mismatch");
-    }
-
-    return out;
 }
 
 std::uint8_t paethPredictor(std::uint8_t a, std::uint8_t b, std::uint8_t c) {
@@ -292,10 +127,23 @@ std::vector<std::uint8_t> unfilterScanlines(const std::vector<std::uint8_t>& fil
 PNGImage::PNGImage() : m_width(0), m_height(0) {}
 
 PNGImage::PNGImage(int width, int height, const Color& fill)
-    : m_width(width), m_height(height), m_pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), fill) {
-    if (width <= 0 || height <= 0) {
-        throw std::invalid_argument("Image dimensions must be positive");
+    : m_width(width), m_height(height) {
+    validatePNGDimensions(width, height);
+    m_pixels.assign(static_cast<std::size_t>(width) * height, fill);
+}
+
+std::uint8_t PNGImage::alphaAt(int x, int y) const {
+    if (!inBounds(x, y)) throw std::out_of_range("Pixel out of bounds");
+    return m_alpha.empty() ? 255 : m_alpha[pixelIndex(x, y, m_width)];
+}
+
+void PNGImage::setAlpha(int x, int y, std::uint8_t alpha) {
+    if (!inBounds(x, y)) return;
+    if (m_alpha.empty()) {
+        if (alpha == 255) return;
+        m_alpha.resize(m_pixels.size(), 255);
     }
+    m_alpha[pixelIndex(x, y, m_width)] = alpha;
 }
 
 int PNGImage::width() const {
@@ -337,14 +185,14 @@ bool PNGImage::save(const std::string& filename) const {
     writeU32BE(ihdr, static_cast<std::uint32_t>(m_width));
     writeU32BE(ihdr, static_cast<std::uint32_t>(m_height));
     ihdr.push_back(8); // bit depth
-    ihdr.push_back(2); // color type RGB
+    ihdr.push_back(m_alpha.empty() ? 2 : 6);
     ihdr.push_back(0); // compression
     ihdr.push_back(0); // filter
     ihdr.push_back(0); // interlace
     appendChunk(file, "IHDR", ihdr);
 
     std::vector<std::uint8_t> raw;
-    const std::size_t rowBytes = static_cast<std::size_t>(m_width) * 3;
+    const std::size_t rowBytes = static_cast<std::size_t>(m_width) * (m_alpha.empty() ? 3 : 4);
     raw.reserve(static_cast<std::size_t>(m_height) * (1 + rowBytes));
 
     for (int y = 0; y < m_height; ++y) {
@@ -354,10 +202,14 @@ bool PNGImage::save(const std::string& filename) const {
             raw.push_back(px.r);
             raw.push_back(px.g);
             raw.push_back(px.b);
+            if (!m_alpha.empty()) raw.push_back(alphaAt(x, y));
         }
     }
 
-    std::vector<std::uint8_t> compressed = zlibCompressStored(raw);
+    uLongf size = compressBound(raw.size());
+    std::vector<std::uint8_t> compressed(size);
+    if (compress(compressed.data(), &size, raw.data(), raw.size()) != Z_OK) return false;
+    compressed.resize(size);
     appendChunk(file, "IDAT", compressed);
     appendChunk(file, "IEND", {});
 
@@ -411,7 +263,7 @@ PNGImage PNGImage::load(const std::string& filename) {
         const std::size_t dataSize = length;
 
         const std::uint32_t expectedCRC = readU32BE(bytes, pos + dataSize);
-        const std::uint32_t actualCRC = crc32(bytes.data() + chunkStart, 4 + dataSize);
+        const std::uint32_t actualCRC = crc32_z(0, bytes.data() + chunkStart, 4 + dataSize);
         if (expectedCRC != actualCRC) {
             throw std::runtime_error("PNG CRC mismatch");
         }
@@ -429,8 +281,8 @@ PNGImage PNGImage::load(const std::string& filename) {
             interlace = bytes[pos + 12];
 
             validatePNGDimensions(width, height);
-            if (bitDepth != 8 || colorType != 2) {
-                throw std::runtime_error("Only 24-bit RGB PNG is supported");
+            if (bitDepth != 8 || (colorType != 2 && colorType != 6)) {
+                throw std::runtime_error("Only 8-bit per channel RGB or RGBA PNG is supported");
             }
             if (compression != 0 || filterMethod != 0 || interlace != 0) {
                 throw std::runtime_error("Unsupported PNG compression/filter/interlace");
@@ -454,15 +306,24 @@ PNGImage PNGImage::load(const std::string& filename) {
         throw std::runtime_error("PNG missing IDAT");
     }
 
-    std::vector<std::uint8_t> filtered = zlibDecompressStoredOnly(idat);
-    std::vector<std::uint8_t> raw = unfilterScanlines(filtered, width, height, 3);
+    const int stride = colorType == 6 ? 4 : 3;
+    const std::size_t expected = (static_cast<std::size_t>(width) * stride + 1) * height;
+    std::vector<std::uint8_t> filtered(expected);
+    uLongf size = expected;
+    uLong inputSize = idat.size();
+    if (uncompress2(filtered.data(), &size, idat.data(), &inputSize) != Z_OK ||
+        size != expected || inputSize != idat.size()) {
+        throw std::runtime_error("Invalid PNG compressed data or scanline size");
+    }
+    auto raw = unfilterScanlines(filtered, width, height, stride);
 
     PNGImage image(width, height, Color(0, 0, 0));
     std::size_t i = 0;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             image.setPixel(x, y, Color(raw[i], raw[i + 1], raw[i + 2]));
-            i += 3;
+            if (stride == 4) image.setAlpha(x, y, raw[i + 3]);
+            i += stride;
         }
     }
 

@@ -21,6 +21,8 @@ public:
     virtual int height() const = 0;
     virtual bool inBounds(int x, int y) const = 0;
     virtual const Color& getPixel(int x, int y) const = 0;
+    virtual std::uint8_t alphaAt(int, int) const { return 255; }
+    virtual void setAlpha(int, int, std::uint8_t) {}
     virtual void setPixel(int x, int y, const Color& color) = 0;
 };
 
