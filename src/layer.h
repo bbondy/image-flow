@@ -109,14 +109,15 @@ public:
         Group
     };
 
-    explicit LayerNode(const Layer& layer);
-    explicit LayerNode(const LayerGroup& group);
+    explicit LayerNode(const Layer& layer, const std::string& id = {});
+    explicit LayerNode(const LayerGroup& group, const std::string& id = {});
     LayerNode(const LayerNode& other);
     LayerNode& operator=(const LayerNode& other);
     LayerNode(LayerNode&& other) noexcept;
     LayerNode& operator=(LayerNode&& other) noexcept;
     ~LayerNode();
 
+    const std::string& id() const { return m_id; }
     Kind kind() const;
     bool isLayer() const;
     bool isGroup() const;
@@ -128,6 +129,8 @@ public:
     const LayerGroup& asGroup() const;
 
 private:
+    friend class Document;
+    std::string m_id;
     Kind m_kind;
     Layer m_layer;
     std::unique_ptr<LayerGroup> m_group;
@@ -201,12 +204,20 @@ public:
 
     ImageBuffer composite() const;
 
+    // New subtrees get fresh identities. Moves preserve their existing identities.
+    void assignNewIds(LayerNode& node, const std::string& id = {});
+    std::vector<std::size_t> pathForId(const std::string& id) const;
+
 private:
     int m_width;
     int m_height;
     LayerGroup m_root;
+    std::uint64_t m_nextId = 1;
+    friend bool saveDocumentIFLOW(const Document&, const std::string&);
+    friend Document loadDocumentIFLOW(const std::string&);
 };
 
+bool validNodeId(const std::string& id, bool allowGenerated = true);
 ImageBuffer fromRasterImage(const RasterImage& source, std::uint8_t alpha = 255);
 void copyToRasterImage(const ImageBuffer& source, RasterImage& destination);
 bool saveDocumentIFLOW(const Document& document, const std::string& path);

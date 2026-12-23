@@ -17,11 +17,11 @@ const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square
                                   "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
-    {"duplicate-node", "path parent=/ index:int="},
+    {"duplicate-node", "path parent=/ index:int= id="},
     {"move-node", "path parent=/ index:int="},
     {"delete-node", "path"},
-    {"add-layer", "name=Layer width:positive= height:positive= fill:rgba= parent=/"},
-    {"add-group", "name=Group parent=/"},
+    {"add-layer", "id= name=Layer width:positive= height:positive= fill:rgba= parent=/"},
+    {"add-group", "id= name=Group parent=/"},
     {"add-grid-layers", "parent=/ name_prefix=Tile rows:positive=1 cols:positive=1 border:int=0 start_x:int=0 start_y:int=0 tile_width:positive= tile_height:positive= opacity:unit=1 blend:blend=normal fill:rgba= fills:colors= blends:blends="},
     {"set-layer", properties}, {"set-group", properties},
     {"set-transform", transform}, {"concat-transform", transform}, {"clear-transform", "path"},
@@ -75,7 +75,10 @@ const std::string& schema(const std::string& action) {
 
 void validate(const std::string& key, const std::string& type, const std::string& value) {
     auto invalid = [&]() { throw std::runtime_error("Invalid " + key + "=" + value + " (expected " + type + ")"); };
-    if (type == "int") parseIntStrict(value, key);
+    if (value.empty()) invalid();
+    if (key == "id") {
+        if (!validNodeId(value, false)) throw std::runtime_error("Invalid node ID: " + value);
+    } else if (type == "int") parseIntStrict(value, key);
     else if (type == "delay") parseIntInRange(value, key, 1, 65535);
     else if (type == "font_size") parseIntInRange(value, key, 1, 4096);
     else if (type == "positive") parseIntInRange(value, key, 1, std::numeric_limits<int>::max());
@@ -101,7 +104,8 @@ void validate(const std::string& key, const std::string& type, const std::string
         const auto options = splitByChar(type == "blend" ? blend : type, '|');
         if (std::find(options.begin(), options.end(), toLower(value)) == options.end()) invalid();
     } else if (key == "path" || key == "parent") {
-        if (value.front() != '/') invalid();
+        if (value.front() == '@' && validNodeId(value.substr(1))) return;
+        if (value.front() != '/') throw std::runtime_error("Expected numeric path or @id for " + key);
         if (value != "/") {
             if (value.back() == '/') invalid();
             for (auto& part : splitByChar(value.substr(1), '/')) {

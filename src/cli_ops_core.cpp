@@ -348,7 +348,10 @@ void applyDocumentOperation(Document& document, const Operation& op,
         const int width = kv.find("width") == kv.end() ? document.width() : std::stoi(kv.at("width"));
         const int height = kv.find("height") == kv.end() ? document.height() : std::stoi(kv.at("height"));
         const PixelRGBA8 fill = kv.find("fill") == kv.end() ? PixelRGBA8(0, 0, 0, 0) : parseRGBA(kv.at("fill"));
-        resolveGroupPath(document, parentPath).addLayer(Layer(name, width, height, fill));
+        auto& parent = resolveGroupPath(document, parentPath);
+        LayerNode node{Layer(name, width, height, fill)};
+        document.assignNewIds(node, kv.count("id") ? kv.at("id") : "");
+        parent.insertNode(parent.nodeCount(), std::move(node));
         return;
     }
 
@@ -413,6 +416,7 @@ void applyDocumentOperation(Document& document, const Operation& op,
                 layer.setBlendMode(layerBlend);
                 layer.setOffset(x, y);
                 group.addLayer(layer);
+                document.assignNewIds(group.node(group.nodeCount() - 1));
                 ++sequenceIndex;
             }
         }
@@ -423,7 +427,10 @@ void applyDocumentOperation(Document& document, const Operation& op,
         const auto parentIt = kv.find("parent");
         const std::string parentPath = parentIt == kv.end() ? "/" : parentIt->second;
         const std::string name = kv.find("name") == kv.end() ? "Group" : kv.at("name");
-        resolveGroupPath(document, parentPath).addGroup(LayerGroup(name));
+        auto& parent = resolveGroupPath(document, parentPath);
+        LayerNode node{LayerGroup(name)};
+        document.assignNewIds(node, kv.count("id") ? kv.at("id") : "");
+        parent.insertNode(parent.nodeCount(), std::move(node));
         return;
     }
 

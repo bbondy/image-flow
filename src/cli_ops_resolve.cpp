@@ -9,7 +9,8 @@
 #include <vector>
 
 namespace {
-std::vector<std::size_t> parsePathIndices(const std::string& path) {
+std::vector<std::size_t> parsePathIndices(const Document& document, const std::string& path) {
+    if (!path.empty() && path.front() == '@') return document.pathForId(path.substr(1));
     if (path.empty() || path[0] != '/') {
         throw std::runtime_error("Path must start with '/': " + path);
     }
@@ -41,7 +42,7 @@ std::vector<std::size_t> parsePathIndices(const std::string& path) {
 
 void editNode(Document& document, const std::string& action,
               const std::unordered_map<std::string, std::string>& kv) {
-    const auto source = parsePathIndices(kv.at("path"));
+    const auto source = parsePathIndices(document, kv.at("path"));
     if (source.empty()) throw std::runtime_error("Cannot edit the root node");
     auto* parent = &document.rootGroup();
     for (std::size_t i = 0; i + 1 < source.size(); ++i)
@@ -55,7 +56,7 @@ void editNode(Document& document, const std::string& action,
     auto& destination = resolveGroupPath(document, kv.count("parent") ? kv.at("parent") : "/");
     const bool moving = action == "move-node";
     if (moving && node.isGroup()) {
-        const auto path = parsePathIndices(kv.count("parent") ? kv.at("parent") : "/");
+        const auto path = parsePathIndices(document, kv.count("parent") ? kv.at("parent") : "/");
         if (path.size() >= source.size() && std::equal(source.begin(), source.end(), path.begin()))
             throw std::runtime_error("Cannot move a group into its own subtree");
     }
@@ -63,12 +64,16 @@ void editNode(Document& document, const std::string& action,
     const auto target = kv.count("index") ? static_cast<std::size_t>(parseIntStrict(kv.at("index"), "index")) : last;
     if (target > last) throw std::runtime_error("Destination index out of range");
     if (moving) destination.insertNode(target, parent->extractNode(index));
-    else destination.insertNode(target, node);
+    else {
+        LayerNode copy(node);
+        document.assignNewIds(copy, kv.count("id") ? kv.at("id") : "");
+        destination.insertNode(target, std::move(copy));
+    }
 }
 
 LayerGroup& resolveGroupPath(Document& document, const std::string& path) {
     LayerGroup* group = &document.rootGroup();
-    const std::vector<std::size_t> indices = parsePathIndices(path);
+    const std::vector<std::size_t> indices = parsePathIndices(document, path);
     for (std::size_t index : indices) {
         LayerNode& node = group->node(index);
         if (!node.isGroup()) {
@@ -80,7 +85,7 @@ LayerGroup& resolveGroupPath(Document& document, const std::string& path) {
 }
 
 LayerNode& resolveNodePath(Document& document, const std::string& path) {
-    const std::vector<std::size_t> indices = parsePathIndices(path);
+    const std::vector<std::size_t> indices = parsePathIndices(document, path);
     if (indices.empty()) {
         throw std::runtime_error("Path '/' resolves to root group, not a node");
     }

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <unordered_set>
 
 namespace {
 constexpr std::size_t kMaxImagePixels = 100000000;
@@ -402,13 +403,13 @@ const ImageBuffer& Layer::image() const {
     return m_image;
 }
 
-LayerNode::LayerNode(const Layer& layer) : m_kind(Kind::Layer), m_layer(layer) {}
+LayerNode::LayerNode(const Layer& layer, const std::string& id) : m_id(id), m_kind(Kind::Layer), m_layer(layer) {}
 
-LayerNode::LayerNode(const LayerGroup& group)
-    : m_kind(Kind::Group),
+LayerNode::LayerNode(const LayerGroup& group, const std::string& id)
+    : m_id(id), m_kind(Kind::Group),
       m_group(std::make_unique<LayerGroup>(group)) {}
 
-LayerNode::LayerNode(const LayerNode& other) : m_kind(other.m_kind), m_layer(other.m_layer) {
+LayerNode::LayerNode(const LayerNode& other) : m_id(other.m_id), m_kind(other.m_kind), m_layer(other.m_layer) {
     if (other.m_group) {
         m_group = std::make_unique<LayerGroup>(*other.m_group);
     }
@@ -419,6 +420,7 @@ LayerNode& LayerNode::operator=(const LayerNode& other) {
         return *this;
     }
 
+    m_id = other.m_id;
     m_kind = other.m_kind;
     m_layer = other.m_layer;
     if (other.m_group) {
@@ -612,6 +614,51 @@ const Layer& LayerGroup::layer(std::size_t index) const {
     throw std::out_of_range("LayerGroup layer index out of range");
 }
 
+namespace {
+bool findId(const LayerGroup& group, const std::string& id, std::vector<std::size_t>& path) {
+    for (std::size_t i = 0; i < group.nodeCount(); ++i) {
+        path.push_back(i);
+        const auto& node = group.node(i);
+        if (node.id() == id || (node.isGroup() && findId(node.asGroup(), id, path))) return true;
+        path.pop_back();
+    }
+    return false;
+}
+
+std::string generateId(std::uint64_t& next) {
+    if (next == UINT64_MAX) throw std::runtime_error("Node ID space exhausted");
+    return std::to_string(next++);
+}
+} // namespace
+
+bool validNodeId(const std::string& id, bool allowGenerated) {
+    if (id.empty() || id.size() > 128) return false;
+    if (id.front() >= '0' && id.front() <= '9')
+        return allowGenerated && id.front() != '0' && id.find_first_not_of("0123456789") == std::string::npos;
+    const std::string letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_";
+    return letters.find(id.front()) != std::string::npos &&
+           id.find_first_not_of(letters + "0123456789-.") == std::string::npos;
+}
+
+std::vector<std::size_t> Document::pathForId(const std::string& id) const {
+    std::vector<std::size_t> path;
+    if (!findId(m_root, id, path)) throw std::runtime_error("Unknown node ID: @" + id);
+    return path;
+}
+
+void Document::assignNewIds(LayerNode& node, const std::string& id) {
+    if (!id.empty()) {
+        std::vector<std::size_t> path;
+        if (!validNodeId(id, false)) throw std::runtime_error("Invalid node ID: " + id);
+        if (findId(m_root, id, path)) throw std::runtime_error("Duplicate node ID: " + id);
+    }
+    node.m_id = id.empty() ? generateId(m_nextId) : id;
+    if (node.isGroup()) {
+        auto& group = node.asGroup();
+        for (std::size_t i = 0; i < group.nodeCount(); ++i) assignNewIds(group.node(i));
+    }
+}
+
 Document::Document(int width, int height) : m_width(width), m_height(height), m_root("Root") {
     if (width <= 0 || height <= 0) {
         throw std::invalid_argument("Document dimensions must be positive");
@@ -627,11 +674,15 @@ int Document::height() const {
 }
 
 Layer& Document::addLayer(const Layer& layer) {
-    return m_root.addLayer(layer);
+    auto& result = m_root.addLayer(layer);
+    assignNewIds(m_root.node(nodeCount() - 1));
+    return result;
 }
 
 LayerGroup& Document::addGroup(const LayerGroup& group) {
-    return m_root.addGroup(group);
+    auto& result = m_root.addGroup(group);
+    assignNewIds(m_root.node(nodeCount() - 1));
+    return result;
 }
 
 std::size_t Document::nodeCount() const {
@@ -709,7 +760,7 @@ void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
 
 namespace {
 constexpr char kIFLOWMagic[8] = {'I', 'F', 'L', 'O', 'W', '0', '1', '\0'};
-constexpr std::uint32_t kIFLOWVersion = 2;
+constexpr std::uint32_t kIFLOWVersion = 3;
 
 template <typename T>
 void writeBinary(std::ostream& out, const T& value) {
@@ -865,7 +916,24 @@ Layer readLayer(std::istream& in, std::uint32_t version) {
     return layer;
 }
 
-void writeGroup(std::ostream& out, const LayerGroup& group) {
+// Numeric IDs are allocated monotonically, including when upgrading old files
+// and when serializing nodes built directly with LayerGroup's low-level API.
+struct NodeIds {
+    std::uint64_t next = 1;
+    std::unordered_set<std::string> seen;
+
+    void record(const std::string& id) {
+        if (!validNodeId(id) || !seen.insert(id).second)
+            throw std::runtime_error("Invalid or duplicate IFLOW node ID: " + id);
+        if (id.front() >= '0' && id.front() <= '9') {
+            const std::uint64_t number = std::stoull(id);
+            if (number == UINT64_MAX) throw std::runtime_error("Invalid IFLOW numeric ID");
+            next = std::max(next, number + 1);
+        }
+    }
+};
+
+void writeGroup(std::ostream& out, const LayerGroup& group, NodeIds& ids) {
     writeString(out, group.name());
     writeBinary(out, static_cast<std::uint8_t>(group.visible() ? 1 : 0));
     writeBinary(out, group.opacity());
@@ -882,22 +950,26 @@ void writeGroup(std::ostream& out, const LayerGroup& group) {
 
     for (std::size_t i = 0; i < group.nodeCount(); ++i) {
         const LayerNode& node = group.node(i);
+        const auto id = node.id().empty() ? generateId(ids.next) : node.id();
+        ids.record(id);
+        writeString(out, id);
         if (node.isLayer()) {
             writeBinary(out, static_cast<std::uint8_t>(0));
             writeLayer(out, node.asLayer());
         } else {
             writeBinary(out, static_cast<std::uint8_t>(1));
-            writeGroup(out, node.asGroup());
+            writeGroup(out, node.asGroup(), ids);
         }
     }
 }
 
-LayerGroup readGroup(std::istream& in, std::uint32_t version) {
+LayerGroup readGroup(std::istream& in, std::uint32_t version, NodeIds& ids) {
     LayerGroup group(readString(in));
     group.setVisible(readBinary<std::uint8_t>(in) != 0);
     group.setOpacity(readBinary<float>(in));
     group.setBlendMode(intToBlendMode(readBinary<std::int32_t>(in)));
-    group.setOffset(readBinary<std::int32_t>(in), readBinary<std::int32_t>(in));
+    const auto offsetX = readBinary<std::int32_t>(in);
+    group.setOffset(offsetX, readBinary<std::int32_t>(in));
     if (version >= 2) {
         const double a = readBinary<float>(in);
         const double b = readBinary<float>(in);
@@ -913,11 +985,13 @@ LayerGroup readGroup(std::istream& in, std::uint32_t version) {
         throw std::runtime_error("IFLOW group has too many nodes");
     }
     for (std::uint32_t i = 0; i < nodeCount; ++i) {
+        const auto id = version >= 3 ? readString(in) : generateId(ids.next);
+        ids.record(id);
         const std::uint8_t nodeType = readBinary<std::uint8_t>(in);
         if (nodeType == 0) {
-            group.addLayer(readLayer(in, version));
+            group.insertNode(i, LayerNode(readLayer(in, version), id));
         } else if (nodeType == 1) {
-            group.addGroup(readGroup(in, version));
+            group.insertNode(i, LayerNode(readGroup(in, version, ids), id));
         } else {
             throw std::runtime_error("Invalid IFLOW node type");
         }
@@ -938,7 +1012,10 @@ bool saveDocumentIFLOW(const Document& document, const std::string& path) {
         writeBinary(out, kIFLOWVersion);
         writeBinary(out, static_cast<std::int32_t>(document.width()));
         writeBinary(out, static_cast<std::int32_t>(document.height()));
-        writeGroup(out, document.rootGroup());
+        NodeIds ids;
+        ids.next = document.m_nextId;
+        writeGroup(out, document.rootGroup(), ids);
+        writeBinary(out, ids.next);
     } catch (const std::exception& ex) {
         std::cerr << "saveDocumentIFLOW failed for '" << path << "': " << ex.what() << "\n";
         return false;
@@ -965,7 +1042,7 @@ Document loadDocumentIFLOW(const std::string& path) {
     }
 
     const std::uint32_t version = readBinary<std::uint32_t>(in);
-    if (version != kIFLOWVersion && version != 1) {
+    if (version < 1 || version > kIFLOWVersion) {
         throw std::runtime_error("Unsupported IFLOW version");
     }
 
@@ -974,6 +1051,9 @@ Document loadDocumentIFLOW(const std::string& path) {
     checkedPixelCount(width, height, "IFLOW document");
 
     Document document(width, height);
-    document.rootGroup() = readGroup(in, version);
+    NodeIds ids;
+    document.rootGroup() = readGroup(in, version, ids);
+    document.m_nextId = version >= 3 ? readBinary<std::uint64_t>(in) : ids.next;
+    if (document.m_nextId < ids.next) throw std::runtime_error("Invalid IFLOW next node ID");
     return document;
 }

@@ -866,6 +866,53 @@ void testSVGShapes() {
     require(failed, "Unsupported element diagnostic");
 }
 
+void testStableNodeIds() {
+    Document doc(2, 2);
+    auto run = [&](const std::string& op) { applyDocumentOperation(doc, parseOperation(op), {}); };
+    auto rejects = [&](const std::string& op) {
+        try { run(op); } catch (const std::exception&) { return; }
+        throw std::runtime_error("Expected ID error for " + op);
+    };
+    run("add-layer");
+    run("add-group id=scene");
+    run("add-layer parent=@scene id=ink");
+    run("duplicate-node path=@scene id=copy index=0");
+    const auto copiedId = doc.node(0).asGroup().node(0).id();
+    require(!copiedId.empty() && copiedId != "ink", "Duplicated children get distinct IDs");
+    rejects("move-node path=/0 parent=@copy");
+    rejects("add-layer id=scene");
+    rejects("add-group id=123");
+    rejects("duplicate-node path=@ink id=ink");
+    rejects("set-layer path=@missing visible=false");
+    rejects("draw-fill path=@bad/path rgba=1,2,3,4");
+    run("delete-node path=@1");
+    run("move-node path=@ink parent=@copy");
+    run("set-layer path=@ink name=Renamed");
+    run("mask-enable path=@ink");
+    run("set-group path=@copy offset=1,2");
+    run("draw-fill path=@ink rgba=9,8,7,255");
+    run("delete-node path=@" + copiedId);
+    const auto path = uniqueTestPath("build/output/test-images", "stable", ".iflow");
+    require(saveDocumentIFLOW(doc, path), "Save stable IDs");
+    doc = loadDocumentIFLOW(path);
+    run("apply-effect path=@ink effect=invert");
+    const auto& group = doc.node(0).asGroup();
+    require(group.offsetX() == 1 && group.offsetY() == 2 && group.node(0).id() == "ink" &&
+            group.layer(0).name() == "Renamed" && group.layer(0).hasMask() &&
+            group.layer(0).image().getPixel(0, 0).r == 246, "Stable references survive structural changes and reload");
+    run("add-grid-layers rows=1 cols=2");
+    rejects("delete-node path=@" + copiedId);
+    require(!doc.node(2).id().empty() && doc.node(2).id() != doc.node(3).id(), "Unique grid IDs");
+
+    doc = loadDocumentIFLOW("tests/fixtures/layers-v2.iflow");
+    run("set-layer path=@2 name=Upgraded");
+    run("add-layer parent=@1");
+    require(saveDocumentIFLOW(doc, path), "Upgrade version 2 with IDs");
+    doc = loadDocumentIFLOW(path);
+    require(doc.node(0).asGroup().layer(0).name() == "Upgraded" &&
+            doc.pathForId("3") == std::vector<std::size_t>({0, 1}), "Legacy IDs survive upgrade");
+}
+
 void testNodeEditing() {
     Document doc(1, 1);
     auto run = [&](const std::string& op) { applyDocumentOperation(doc, parseOperation(op), {}); };
@@ -1124,6 +1171,7 @@ int main() {
         testDirectEdits();
         testSVGShapes();
         testNodeEditing();
+        testStableNodeIds();
         testStyledLines();
         testFitModes();
         testTextLabels();

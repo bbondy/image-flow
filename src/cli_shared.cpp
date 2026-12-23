@@ -133,8 +133,9 @@ RasterImage* loadImageByExtension(const std::string& imagePath, BMPImage& bmp, P
     throw std::runtime_error("Unsupported image format for --from-image: " + imagePath);
 }
 
-void printGroupInfo(const LayerGroup& group, const std::string& indent, const std::string& path) {
+void printGroupInfo(const LayerGroup& group, const std::string& indent, const std::string& path, const std::string& id) {
     std::cout << indent << (path.empty() ? "/" : path) << " Group '" << group.name() << "'"
+              << (id.empty() ? "" : " @" + id)
               << " nodes=" << group.nodeCount()
               << " visible=" << (group.visible() ? "true" : "false")
               << " opacity=" << group.opacity()
@@ -145,12 +146,12 @@ void printGroupInfo(const LayerGroup& group, const std::string& indent, const st
         const LayerNode& node = group.node(i);
         const auto childPath = path + "/" + std::to_string(i);
         if (node.isGroup()) {
-            printGroupInfo(node.asGroup(), indent + "  ", childPath);
+            printGroupInfo(node.asGroup(), indent + "  ", childPath, node.id());
             continue;
         }
         const Layer& layer = node.asLayer();
         std::cout << indent << "  " << childPath << " Layer '" << layer.name() << "'"
-                  << " size=" << layer.image().width() << "x" << layer.image().height()
+                  << " @" << node.id() << " size=" << layer.image().width() << "x" << layer.image().height()
                   << " visible=" << (layer.visible() ? "true" : "false")
                   << " opacity=" << layer.opacity()
                   << " blendMode=" << blendModeName(layer.blendMode())

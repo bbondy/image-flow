@@ -258,6 +258,25 @@ Use `--out` to also keep the layered project. Scripts using `emit` may omit both
 ## SVG import
  Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.
 
+## Stable layer and group IDs
+Use `info` to see both the current path and the stable ID for each node. All `path` and
+`parent` arguments accept either form. The root is always `/`.
+
+```bash
+./build/bin/image_flow ops --width 320 --height 180 --out scene.iflow \
+  --op "add-group id=scene" --op "add-layer parent=@scene id=ink" \
+  --op "duplicate-node path=@scene id=backup index=0" \
+  --op "draw-line path=@ink x0=10 y0=10 x1=300 y1=120 rgba=5,10,30,255"
+./build/bin/image_flow info --in scene.iflow
+```
+
+IDs are case-sensitive and unique within a project. Choose up to 128 ASCII letters,
+digits, underscores, dots and hyphens, starting with a letter or underscore. Omit
+`id` for an automatic number. Moves and renames preserve IDs. Duplicating a group
+gives all its descendants new IDs. Older IFLOW files receive numeric IDs in tree
+order and save as version 3, which requires an updated reader. Combine agents'
+edits into one stream or serialize writes to the same project file.
+
 ## Editing the layer stack
 `info` prints numeric paths. Use `duplicate-node path=/0 parent=/1 index=0`, `move-node path=/1/0 index=0` or `delete-node path=/2`. The destination defaults to the root and its last position. Indices are zero-based and refer to the final order after removal. Paths are resolved at each step. Duplicates have independent pixels, masks and children.
 
