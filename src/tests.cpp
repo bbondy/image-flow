@@ -133,6 +133,10 @@ void testCodecRoundtripAgainstReference() {
     const std::string jpgPath = uniqueTestPath(testOutDir, "test_ref", ".jpg");
     require(jpg.save(jpgPath), "Failed saving JPG in test");
     JPGImage jpgDecoded = JPGImage::load(jpgPath);
+    std::filesystem::resize_file(jpgPath, std::filesystem::file_size(jpgPath) / 2);
+    bool rejected = false;
+    try { JPGImage::load(jpgPath); } catch (const std::runtime_error&) { rejected = true; }
+    require(rejected, "Truncated JPEG must be rejected");
     {
         const DiffStats s = compareImages(reference, jpgDecoded);
         std::cout << "JPEG diff stats mean=" << s.meanAbs << " max=" << s.maxAbs << "\n";

@@ -14,8 +14,8 @@ CXXFLAGS := $(BASE_CXXFLAGS) $(OPT_CXXFLAGS) $(SAN_FLAGS)
 LDFLAGS += $(SAN_FLAGS)
 # pkg-config where available, otherwise use Homebrew or standard system paths.
 BREW_PREFIX := $(firstword $(wildcard /opt/homebrew /usr/local))
-CXXFLAGS += $(shell pkg-config --cflags cairo freetype2 harfbuzz 2>/dev/null || echo -I$(BREW_PREFIX)/include -I$(BREW_PREFIX)/include/freetype2)
-LDLIBS += -lz $(shell pkg-config --libs cairo harfbuzz freetype2 2>/dev/null || echo -L$(BREW_PREFIX)/lib -lcairo -lharfbuzz -lfreetype)
+CXXFLAGS += $(shell pkg-config --cflags cairo freetype2 harfbuzz libturbojpeg 2>/dev/null || echo -I$(BREW_PREFIX)/include -I$(BREW_PREFIX)/include/freetype2)
+LDLIBS += -lz $(shell pkg-config --libs cairo harfbuzz freetype2 libturbojpeg 2>/dev/null || echo -L$(BREW_PREFIX)/lib -lcairo -lharfbuzz -lfreetype -lturbojpeg)
 DEPFLAGS := -MMD -MP
 ARCH := $(shell uname -m)
 

@@ -1,9 +1,9 @@
 # image-flow
 
-`image-flow` is a C++ image toolkit with raster codecs, a layered compositor, and a deterministic CLI ops engine for procedural image editing.
+`image-flow` is a scriptable, layered image editor. Replay edits from text, save the layer stack, and render the result from the command line.
 
 ## Features
-- BMP/PNG/JPG/GIF encode and decode
+- BMP, PNG, GIF and JPEG input and output (JPEG via libjpeg-turbo)
 - WebP encode and decode via `cwebp` and `dwebp` tooling (optional)
 - Layer and group compositing with transforms, masks, and blend modes
 - IFLOW project format for full layer-stack serialization
@@ -11,9 +11,9 @@
 - Procedural drawing, filtering, color grading, texturing, and geometry ops
 
 ## Build
-Install dependencies with `brew install cairo harfbuzz freetype` or `apt install pkg-config zlib1g-dev libcairo2-dev libharfbuzz-dev libfreetype-dev`.
+Install dependencies with `brew install cairo harfbuzz freetype jpeg-turbo` or `apt install pkg-config zlib1g-dev libcairo2-dev libharfbuzz-dev libfreetype-dev libturbojpeg0-dev`.
 
-Requires a C++17 compiler and development headers for Cairo, HarfBuzz, FreeType and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
+Requires a C++17 compiler and development headers for Cairo, HarfBuzz, FreeType, libjpeg-turbo and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
 
 ```bash
 make
