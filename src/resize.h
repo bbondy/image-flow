@@ -188,17 +188,34 @@ inline PixelRGBA8 sampleRGBA(const ImageBuffer& image, double x, double y,
                       detail::toByte(b / alpha), detail::toByte(alpha / (wx * wy)));
 }
 
-inline void resizeLayer(Layer& layer, int width, int height, ResizeFilter filter) {
+enum class FitMode { Stretch, Contain, Cover };
+struct FitOptions {
+    FitMode mode = FitMode::Stretch;
+    double anchorX = 0.5, anchorY = 0.5;
+    PixelRGBA8 background;
+};
+
+inline void resizeLayer(Layer& layer, int width, int height, ResizeFilter filter,
+                        const FitOptions& fit = {}) {
     if (width == layer.image().width() && height == layer.image().height()) return;
-    ImageBuffer result(width, height);
+    ImageBuffer result(width, height, fit.background);
     ImageBuffer mask;
-    if (layer.hasMask()) mask = ImageBuffer(width, height);
-    const double sx = double(layer.image().width()) / width;
-    const double sy = double(layer.image().height()) / height;
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const double u = (x + 0.5) * sx - 0.5;
-            const double v = (y + 0.5) * sy - 0.5;
+    if (layer.hasMask()) mask = ImageBuffer(width, height, PixelRGBA8(255, 255, 255, 255));
+    double sx = double(layer.image().width()) / width;
+    double sy = double(layer.image().height()) / height;
+    double left = 0, top = 0, scaledWidth = width, scaledHeight = height;
+    if (fit.mode != FitMode::Stretch) {
+        sx = sy = fit.mode == FitMode::Contain ? std::max(sx, sy) : std::min(sx, sy);
+        scaledWidth = std::max(1., std::round(layer.image().width() / sx));
+        scaledHeight = std::max(1., std::round(layer.image().height() / sy));
+        left = std::trunc((width - scaledWidth) * fit.anchorX);
+        top = std::trunc((height - scaledHeight) * fit.anchorY);
+    }
+    // Inverse-map into the visible rectangle without allocating an oversized crop.
+    for (int y = std::max(0., top); y < std::min(double(height), top + scaledHeight); ++y) {
+        for (int x = std::max(0., left); x < std::min(double(width), left + scaledWidth); ++x) {
+            const double u = (x - left + 0.5) * sx - 0.5;
+            const double v = (y - top + 0.5) * sy - 0.5;
             result.setPixel(x, y, sampleRGBA(layer.image(), u, v, sx, sy, filter));
             if (layer.hasMask()) mask.setPixel(x, y, sampleRGBA(layer.mask(), u, v, sx, sy, filter));
         }

@@ -26,7 +26,8 @@ const std::unordered_map<std::string, std::string> schemas = {
     {"set-layer", properties}, {"set-group", properties},
     {"set-transform", transform}, {"concat-transform", transform}, {"clear-transform", "path"},
     {"import-image", "path file alpha:byte=255 width:positive= height:positive="},
-    {"resize-layer", "path width:positive height:positive filter:nearest|bilinear|box|boxaverage|box_average=bilinear"},
+    {"resize-layer", "path width:positive height:positive filter:nearest|bilinear|box|boxaverage|box_average=bilinear "
+                     "fit_mode:stretch|contain|cover=stretch anchor:center|top|bottom|left|right=center background:color="},
     {"fill-layer", "path rgba:rgba"}, {"mask-clear", "path"}, {"mask-enable", "path fill:rgba="},
     {"set-pixel", "path x:int y:int rgba:rgba"}, {"mask-set-pixel", "path x:int y:int rgba:rgba"},
     {"gradient-layer", "path type:linear|radial=linear from:color= to:color= from_point:pair= to_point:pair= center:pair= radius:num="},

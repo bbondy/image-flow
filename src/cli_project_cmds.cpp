@@ -29,6 +29,14 @@ Document createProject(const std::vector<std::string>& args) {
     const bool hasFromImage = getFlagValue(args, "--from-image", fromImagePath);
     const bool hasFit = getFlagValue(args, "--fit", fitValue);
 
+    std::string mode = "stretch", anchor = "center", background;
+    const bool hasMode = getFlagValue(args, "--fit-mode", mode);
+    const bool hasAnchor = getFlagValue(args, "--anchor", anchor);
+    const bool hasBackground = getFlagValue(args, "--background", background);
+    if (!hasFit && (hasMode || hasAnchor || hasBackground))
+        throw std::runtime_error("--fit-mode, --anchor and --background require --fit");
+    const auto fit = parseFitOptions(mode, anchor, background);
+
     if (hasFromImage == (hasWidth || hasHeight) || hasWidth != hasHeight)
         throw std::runtime_error("Choose --from-image or both --width and --height");
     if (hasFit && !hasFromImage) throw std::runtime_error("--fit requires --from-image");
@@ -67,7 +75,7 @@ Document createProject(const std::vector<std::string>& args) {
             width = parseIntInRange(fitValue.substr(0, split), "fit width", 1, std::numeric_limits<int>::max());
             height = parseIntInRange(fitValue.substr(split + 1), "fit height", 1, std::numeric_limits<int>::max());
             const ResizeFilter filter = ResizeFilter::Bilinear;
-            resizeLayer(baseLayer, width, height, filter);
+            resizeLayer(baseLayer, width, height, filter, fit);
         }
     } else {
         width = parseIntInRange(widthValue, "width", 1, std::numeric_limits<int>::max());

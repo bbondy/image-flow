@@ -2,6 +2,7 @@
 #define CLI_PARSE_H
 
 #include "layer.h"
+#include "resize.h"
 
 #include <cstdint>
 #include <string>
@@ -20,5 +21,7 @@ std::pair<int, int> parseIntPair(const std::string& text);
 std::pair<double, double> parseDoublePair(const std::string& text);
 std::vector<std::pair<int, int>> parseDrawPoints(const std::string& text, std::size_t minPoints, const std::string& action);
 PixelRGBA8 parseRGBA(const std::string& text, bool allowRgb = false);
+
+FitOptions parseFitOptions(std::string mode, std::string anchor, const std::string& background);
 
 #endif

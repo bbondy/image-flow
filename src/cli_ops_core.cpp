@@ -635,7 +635,9 @@ void applyDocumentOperation(Document& document, const Operation& op,
         resizeLayer(layer,
                     parseIntInRange(kv.at("width"), "width", 1, std::numeric_limits<int>::max()),
                     parseIntInRange(kv.at("height"), "height", 1, std::numeric_limits<int>::max()),
-                    filter);
+                    filter, parseFitOptions(kv.count("fit_mode") ? kv.at("fit_mode") : "stretch",
+                                            kv.count("anchor") ? kv.at("anchor") : "center",
+                                            kv.count("background") ? kv.at("background") : ""));
         return;
     }
 

@@ -1,6 +1,7 @@
 #include "example_api.h"
 #include "bmp.h"
 #include "cli.h"
+#include "cli_parse.h"
 #include "cli_ops_core.h"
 #include "drawable.h"
 #include "effects.h"
@@ -906,6 +907,28 @@ void testStyledLines() {
     }
     require(partial, "Antialiased edge");
 }
+
+void testFitModes() {
+    auto out = uniqueTestPath("build/output/test-images", "contain", ".iflow");
+    require(runCLIArgs({"image_flow", "new", "--from-image", "samples/smiley.png", "--fit", "320x180",
+                        "--fit-mode", "contain", "--out", out}) == 0, "Contain import");
+    const auto p = loadDocumentIFLOW(out).composite();
+    require(!p.getPixel(69, 20).a && p.getPixel(70, 20).a && p.getPixel(249, 20).a &&
+            !p.getPixel(250, 20).a, "Centered square with padding");
+    int expected = 1;
+    for (auto anchor : {"top", "center", "bottom"}) {
+        Layer layer("bands", 1, 3);
+        layer.enableMask();
+        for (int i = 0; i < 3; ++i) {
+            layer.image().setPixel(0, i, PixelRGBA8(i+1, 0, 0, 255));
+            layer.mask().setPixel(0, i, PixelRGBA8(i+1, 0, 0, 255));
+        }
+        resizeLayer(layer, 1, 1, ResizeFilter::Nearest, parseFitOptions("cover", anchor, ""));
+        require(layer.image().getPixel(0, 0).r == expected && layer.mask().getPixel(0, 0).r == expected,
+                "Cropped bands and mask");
+        ++expected;
+    }
+}
 } // namespace
 
 int main() {
@@ -949,6 +972,7 @@ int main() {
         testSVGShapes();
         testNodeEditing();
         testStyledLines();
+        testFitModes();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

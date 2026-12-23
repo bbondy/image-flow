@@ -266,3 +266,6 @@ Lines, polylines, polygon outlines and both Bézier operations accept `stroke_wi
 draw-quadratic-bezier path=/0 x0=10 y0=50 cx=80 cy=0 x1=150 y1=50 rgba=40,90,150,255 stroke_width=9 cap=round antialias=true
 draw-line path=/0 x0=10 y0=70 x1=150 y1=70 rgba=40,90,150,255 stroke_width=9 cap=butt
 ```
+
+## Fit and crop
+With `new` or `ops --from-image`, add `--fit 320x180 --fit-mode contain --background 255,255,255,255` to pad the image, or `--fit-mode cover --anchor top` to fill and crop. Defaults are stretch, transparent padding and center. Anchors are center, left, right, top and bottom. Centering leaves the extra pixel on the right or bottom when padding or cropping odd differences. `resize-layer` accepts `fit_mode`, `background` and `anchor` with the same meanings.

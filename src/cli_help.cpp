@@ -9,7 +9,7 @@ void writeUsage() {
         << "  image_flow help\n"
         << "  image_flow help ops\n"
         << "  image_flow new --width <w> --height <h> --out <project.iflow>\n"
-        << "  image_flow new --from-image <file> [--fit <w>x<h>] --out <project.iflow>\n"
+        << "  image_flow new --from-image <file> [--fit <w>x<h> --fit-mode stretch|contain|cover] --out <project.iflow>\n"
         << "  image_flow info --in <project.iflow>\n"
         << "  image_flow render --in <project.iflow> --out <image.{png|bmp|jpg|gif|webp|svg}>\n"
         << "  image_flow ops --from-image <image> [--fit WxH] --render <image> --op \"...\"\n"

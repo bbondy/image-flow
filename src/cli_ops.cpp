@@ -50,7 +50,9 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         std::cout << "Syntax checked for " << ops.size() << " operations\n";
         return 0;
     }
-    if (hasIn && (hasImage || hasWidth || hasHeight || getFlagValue(args, "--fit", fit)))
+    if (hasIn && (hasImage || hasWidth || hasHeight || getFlagValue(args, "--fit", fit) ||
+                  getFlagValue(args, "--fit-mode", fit) || getFlagValue(args, "--anchor", fit) ||
+                  getFlagValue(args, "--background", fit)))
         throw std::runtime_error("--in cannot be combined with another input mode");
     const bool hasEmit = std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
         return op.action == "emit";

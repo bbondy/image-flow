@@ -181,3 +181,19 @@ PixelRGBA8 parseRGBA(const std::string& text, bool allowRgb) {
                       parseByte(parts[2], "b"),
                       parseByte(parts[3], "a"));
 }
+
+FitOptions parseFitOptions(std::string mode, std::string anchor, const std::string& background) {
+    FitOptions fit;
+    mode = toLower(mode);
+    anchor = toLower(anchor);
+    if (mode == "contain") fit.mode = FitMode::Contain;
+    else if (mode == "cover") fit.mode = FitMode::Cover;
+    else if (mode != "stretch") throw std::runtime_error("Expected stretch, contain or cover");
+    if (anchor == "top") fit.anchorY = 0;
+    else if (anchor == "bottom") fit.anchorY = 1;
+    else if (anchor == "left") fit.anchorX = 0;
+    else if (anchor == "right") fit.anchorX = 1;
+    else if (anchor != "center") throw std::runtime_error("Expected center, top, bottom, left or right");
+    if (!background.empty()) fit.background = parseRGBA(background, true);
+    return fit;
+}
