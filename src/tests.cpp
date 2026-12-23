@@ -836,6 +836,29 @@ void testDirectEdits() {
     require(runCLIArgs({"image_flow", "ops", "--from-image", "samples/smiley.png", "--op", op}) != 0,
             "Output required");
 }
+
+void testSVGShapes() {
+    auto path = uniqueTestPath("build/output/test-images", "shapes", ".svg");
+    std::ofstream(path) << R"xml(<svg viewBox="0 0 16 16"><circle cx="4" cy="4" r="3"/>
+        <g transform="translate(8 0)" stroke="#f00" stroke-width="2" fill="none" opacity="0.5">
+        <path d="M0 8 q2 -4 4 0 C5 8 6 8 7 8"/></g></svg>)xml";
+    require(runCLIArgs({"image_flow", "new", "--from-image", path, "--out", path + ".iflow"}) == 0,
+            "SVG input");
+    const auto image = loadDocumentIFLOW(path + ".iflow").composite();
+    require(image.getPixel(4, 4).a == 255 && image.getPixel(0, 0).a == 0, "Filled circle");
+    require(runCLIArgs({"image_flow", "ops", "--width", "32", "--height", "32",
+                        "--op", "add-layer", "--op", "import-image path=/0 file=" + path,
+                        "--out", path + ".iflow"}) == 0, "SVG layer input");
+    require(loadDocumentIFLOW(path + ".iflow").composite().getPixel(26, 16).a == 128, "Scaled curve");
+    auto p = image.getPixel(13, 8);
+    require(p.r == 255 && p.a == 128, "Nested transformed curve");
+    std::ofstream(path) << R"(<svg width="10" height="10"><text/></svg>)";
+    bool failed = false;
+    try { SVGImage::load(path); } catch (const std::exception& e) {
+        failed = std::string(e.what()).find("text") != std::string::npos;
+    }
+    require(failed, "Unsupported element diagnostic");
+}
 } // namespace
 
 int main() {
@@ -876,6 +899,7 @@ int main() {
         testResizeMaskedLayer();
         testOpsPreflight();
         testDirectEdits();
+        testSVGShapes();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

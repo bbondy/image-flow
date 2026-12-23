@@ -11,7 +11,7 @@
 - Procedural drawing, filtering, color grading, texturing, and geometry ops
 
 ## Build
-Requires a C++17 compiler and zlib 1.2.9+ development headers. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
+Requires a C++17 compiler and development headers for Cairo and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
 
 ```bash
 make
@@ -252,3 +252,6 @@ Use `image_flow ops --check --ops-file edits.ops` for syntax and value checks. S
 `image_flow ops --from-image samples/smiley.png --op "apply-effect path=/0 effect=grayscale" --render gray.png`
 
 Use `--out` to also keep the layered project. Scripts using `emit` may omit both final output flags.
+
+## SVG import
+Install Cairo with `brew install cairo` or `apt install libcairo2-dev`. Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.

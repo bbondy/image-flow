@@ -11,6 +11,7 @@
 #include "jpg.h"
 #include "png.h"
 #include "webp.h"
+#include "svg.h"
 
 #include <filesystem>
 #include <iostream>
@@ -38,17 +39,25 @@ Document createProject(const std::vector<std::string>& args) {
     bool addBaseLayer = false;
 
     if (hasFromImage) {
-        BMPImage bmp;
-        PNGImage png;
-        JPGImage jpg;
-        GIFImage gif;
-        WEBPImage webp;
-        RasterImage* source = loadImageByExtension(fromImagePath, bmp, png, jpg, gif, webp);
-        width = source->width();
-        height = source->height();
         addBaseLayer = true;
-        baseLayer = Layer("Base", width, height, PixelRGBA8(0, 0, 0, 0));
-        baseLayer.setImageFromRaster(*source, 255);
+        if (extensionLower(fromImagePath) == "svg") {
+            auto svg = SVGImage::load(fromImagePath);
+            width = svg.width();
+            height = svg.height();
+            baseLayer = Layer("Base", width, height);
+            copyToLayer(svg, baseLayer);
+        } else {
+            BMPImage bmp;
+            PNGImage png;
+            JPGImage jpg;
+            GIFImage gif;
+            WEBPImage webp;
+            auto* source = loadImageByExtension(fromImagePath, bmp, png, jpg, gif, webp);
+            width = source->width();
+            height = source->height();
+            baseLayer = Layer("Base", width, height);
+            baseLayer.setImageFromRaster(*source, 255);
+        }
 
         if (hasFit) {
             const std::size_t split = fitValue.find('x');

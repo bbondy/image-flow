@@ -218,14 +218,8 @@ void importImageIntoLayer(Layer& layer, const std::string& imagePath, std::uint8
             rasterHeight = std::stoi(heightIt->second);
         }
         SVGImage svg = SVGImage::load(imagePath, rasterWidth, rasterHeight);
-        ImageBuffer buffer(svg.width(), svg.height(), PixelRGBA8(0, 0, 0, alpha));
-        for (int y = 0; y < svg.height(); ++y) {
-            for (int x = 0; x < svg.width(); ++x) {
-                const Color& c = svg.getPixel(x, y);
-                buffer.setPixel(x, y, PixelRGBA8(c.r, c.g, c.b, alpha));
-            }
-        }
-        layer.image() = buffer;
+        layer.image() = ImageBuffer(svg.width(), svg.height());
+        copyToLayer(svg, layer, alpha);
         if (layer.hasMask()) {
             layer.clearMask();
         }

@@ -1,4 +1,6 @@
 #include "svg.h"
+#include "cairo_surface.h"
+#include <cstdlib>
 
 #include "layer.h"
 #include "transform.h"
@@ -291,18 +293,22 @@ Transform2D parseTransform(const std::unordered_map<std::string, std::string>& a
             const double dx = args[0];
             const double dy = args.size() > 1 ? args[1] : 0.0;
             Transform2D op = Transform2D::translation(dx, dy);
-            total = op * total;
+            total *= op;
         } else if (name == "rotate" && !args.empty()) {
             const double angle = args[0];
             if (args.size() >= 3) {
                 Transform2D op = Transform2D::rotationRadians(angle * 3.14159265358979323846 / 180.0, args[1], args[2]);
-                total = op * total;
+                total *= op;
             } else {
                 Transform2D op = Transform2D::rotationRadians(angle * 3.14159265358979323846 / 180.0);
-                total = op * total;
+                total *= op;
             }
+        } else if (name == "scale" && !args.empty()) {
+            total *= Transform2D::scaling(args[0], args.size() > 1 ? args[1] : args[0]);
+        } else if (name == "matrix" && args.size() == 6) {
+            total *= Transform2D::fromMatrix(args[0], args[1], args[2], args[3], args[4], args[5]);
         } else {
-            // Skip unsupported transform types.
+            throw std::runtime_error("Unsupported SVG transform: " + name);
         }
     }
 
@@ -383,6 +389,18 @@ bool parseColorAttr(const std::unordered_map<std::string, std::string>& attrs, C
         return false;
     }
     const std::string& value = it->second;
+    static const std::unordered_map<std::string, Color> colors = {
+        {"black", {0,0,0}}, {"white", {255,255,255}}, {"red", {255,0,0}},
+        {"green", {0,128,0}}, {"blue", {0,0,255}}, {"yellow", {255,255,0}}, {"gray", {128,128,128}}
+    };
+    if (colors.count(value)) {
+        out = colors.at(value);
+        return true;
+    }
+    if (value.size() == 4 && value[0] == '#') {
+        out = Color(hexValue(value[1])*17, hexValue(value[2])*17, hexValue(value[3])*17);
+        return true;
+    }
     if (value.compare(0, 4, "rgb(") == 0) {
         std::size_t start = 4;
         std::size_t end = value.find(')', start);
@@ -451,6 +469,15 @@ void SVGImage::setPixel(int x, int y, const Color& color) {
     m_pixels[pixelIndex(x, y, m_width)] = color;
 }
 
+std::uint8_t SVGImage::alphaAt(int x, int y) const {
+    return m_alpha.empty() ? 255 : m_alpha.at(pixelIndex(x, y, m_width));
+}
+
+void SVGImage::setAlpha(int x, int y, std::uint8_t alpha) {
+    if (m_alpha.empty()) m_alpha.resize(m_pixels.size(), 255);
+    m_alpha.at(pixelIndex(x, y, m_width)) = alpha;
+}
+
 bool SVGImage::save(const std::string& filename) const {
     if (m_width <= 0 || m_height <= 0) {
         return false;
@@ -486,6 +513,66 @@ bool SVGImage::save(const std::string& filename) const {
 }
 
 namespace {
+double svgNumber(const std::string& value) {
+    std::size_t used;
+    double n = std::stod(value, &used);
+    if (!std::isfinite(n) || (used != value.size() && value.substr(used) != "px"))
+        throw std::runtime_error("Invalid SVG number " + value);
+    return n;
+}
+
+void svgPath(cairo_t* cr, const std::string& data) {
+    const char* p = data.c_str();
+    auto skip = [&]() { while (*p == ',' || std::isspace(static_cast<unsigned char>(*p))) ++p; };
+    auto read = [&]() {
+        skip();
+        char* end;
+        double n = std::strtod(p, &end);
+        if (p == end || !std::isfinite(n)) throw std::runtime_error("Invalid SVG path coordinate");
+        p = end;
+        return n;
+    };
+    char command = 0;
+    for (;;) {
+        skip();
+        if (!*p) return;
+        if (std::isalpha(static_cast<unsigned char>(*p))) command = *p++;
+        if (!command) throw std::runtime_error("Missing SVG path command");
+        double x, y;
+        cairo_get_current_point(cr, &x, &y);
+        const bool relative = command >= 'a';
+        auto nextX = [&] { return read() + (relative ? x : 0); };
+        auto nextY = [&] { return read() + (relative ? y : 0); };
+        switch (std::toupper(command)) {
+            case 'M': {
+                double u = nextX(), v = nextY();
+                cairo_move_to(cr, u, v);
+                command = relative ? 'l' : 'L';
+                break;
+            }
+            case 'L': {
+                double u = nextX(), v = nextY();
+                cairo_line_to(cr, u, v);
+                break;
+            }
+            case 'H': cairo_line_to(cr, nextX(), y); break;
+            case 'V': cairo_line_to(cr, x, nextY()); break;
+            case 'C': {
+                double a = nextX(), b = nextY(), c = nextX(), d = nextY(), u = nextX(), v = nextY();
+                cairo_curve_to(cr, a, b, c, d, u, v);
+                break;
+            }
+            case 'Q': {
+                double a = nextX(), b = nextY(), u = nextX(), v = nextY();
+                cairo_curve_to(cr, (x + 2*a)/3, (y + 2*b)/3, (u + 2*a)/3, (v + 2*b)/3, u, v);
+                break;
+            }
+            case 'Z': cairo_close_path(cr); command = 0; break;
+            default: throw std::runtime_error(std::string("Unsupported SVG path command: ") + command);
+        }
+    }
+}
+
 SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHeight, bool useForcedSize) {
     std::ifstream in(filename);
     if (!in) {
@@ -507,10 +594,17 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
     double viewMinY = 0.0;
     double viewW = 0.0;
     double viewH = 0.0;
-    const bool hasViewBox = parseViewBox(root.attrs, viewMinX, viewMinY, viewW, viewH);
+    bool hasViewBox = parseViewBox(root.attrs, viewMinX, viewMinY, viewW, viewH);
     if (useForcedSize) {
         if (forcedWidth <= 0 || forcedHeight <= 0) {
             throw std::runtime_error("Invalid forced raster size");
+        }
+        int naturalWidth, naturalHeight;
+        if (!hasViewBox && parseIntAttr(root.attrs, "width", naturalWidth) &&
+            parseIntAttr(root.attrs, "height", naturalHeight) && naturalWidth > 0 && naturalHeight > 0) {
+            viewW = naturalWidth;
+            viewH = naturalHeight;
+            hasViewBox = true;
         }
         width = forcedWidth;
         height = forcedHeight;
@@ -532,6 +626,8 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
         }
     }
 
+    if (static_cast<std::uint64_t>(width) * height > 100000000)
+        throw std::runtime_error("SVG exceeds maximum pixel count");
     SVGImage image(width, height, Color(255, 255, 255));
 
     PreserveAspectRatio par = parsePreserveAspectRatio(root.attrs);
@@ -571,69 +667,93 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
         viewTransform = scale * viewTransform;
     }
 
-    std::function<void(const XmlNode&, const Transform2D&)> visit = [&](const XmlNode& node, const Transform2D& parentTransform) {
-        const Transform2D localTransform = parseTransform(node.attrs);
-        const Transform2D combinedTransform = parentTransform * localTransform;
-        if (node.name == "rect") {
-            int rectW = 0;
-            int rectH = 0;
-            int rectX = 0;
-            int rectY = 0;
-            const bool hasW = parseIntAttr(node.attrs, "width", rectW);
-            const bool hasH = parseIntAttr(node.attrs, "height", rectH);
-            const bool hasX = parseIntAttr(node.attrs, "x", rectX);
-            const bool hasY = parseIntAttr(node.attrs, "y", rectY);
-            Color fill;
-            const bool hasFill = parseColorAttr(node.attrs, fill);
+    CairoSurface surface(CAIRO_FORMAT_ARGB32, width, height);
+    auto* cr = surface.get();
+    auto transform = [&](const Transform2D& t) {
+        cairo_matrix_t matrix{t.a(), t.b(), t.c(), t.d(), t.tx(), t.ty()};
+        cairo_transform(cr, &matrix);
+    };
+    transform(viewTransform);
+    using Attributes = std::unordered_map<std::string, std::string>;
+    std::function<void(const XmlNode&, Attributes)> visit = [&](const XmlNode& node, Attributes style) {
+        const auto& tag = node.name;
+        if (tag == "title" || tag == "desc" || tag == "metadata" || tag == "defs") return;
+        if (node.attrs.count("style") || node.attrs.count("class"))
+            throw std::runtime_error("Unsupported SVG CSS. Use presentation attributes.");
+        cairo_save(cr);
+        transform(parseTransform(node.attrs));
+        for (const auto& [key, value] : node.attrs) {
+            if (key == "fill" || key == "stroke" || key == "stroke-width" ||
+                key == "fill-opacity" || key == "stroke-opacity" || key == "fill-rule")
+                style[key] = value;
+        }
+        auto number = [&](const std::string& key, double fallback = 0.) {
+            return node.attrs.count(key) ? svgNumber(node.attrs.at(key)) : fallback;
+        };
+        const double opacity = number("opacity", 1);
+        if (opacity < 1) cairo_push_group(cr);
+        if (tag == "svg" || tag == "g") {
+            for (const auto& child : node.children) visit(child, style);
+        } else {
+            cairo_new_path(cr);
+            if (tag == "rect") {
+                cairo_rectangle(cr, number("x"), number("y"), number("width"), number("height"));
+            } else if (tag == "circle" || tag == "ellipse") {
+                const double rx = number(tag == "circle" ? "r" : "rx");
+                const double ry = number(tag == "circle" ? "r" : "ry");
+                if (rx > 0 && ry > 0) {
+                    cairo_save(cr);
+                    cairo_translate(cr, number("cx"), number("cy"));
+                    cairo_scale(cr, rx, ry);
+                    cairo_arc(cr, 0, 0, 1, 0, 2 * std::acos(-1.));
+                    cairo_restore(cr);
+                }
+            } else if (tag == "line") {
+                cairo_move_to(cr, number("x1"), number("y1"));
+                cairo_line_to(cr, number("x2"), number("y2"));
+            } else if (tag == "polygon" || tag == "polyline" || tag == "path") {
+                const std::string key = tag == "path" ? "d" : "points";
+                if (!node.attrs.count(key)) throw std::runtime_error("Missing SVG " + key);
+                svgPath(cr, (tag == "path" ? "" : "M") + node.attrs.at(key));
+                if (tag == "polygon") cairo_close_path(cr);
+            } else {
+                throw std::runtime_error("Unsupported SVG element: " + tag);
+            }
 
-            if (hasW && hasH && hasFill) {
-                const double x0 = static_cast<double>(hasX ? rectX : 0);
-                const double y0 = static_cast<double>(hasY ? rectY : 0);
-                const double x1 = x0 + static_cast<double>(rectW);
-                const double y1 = y0 + static_cast<double>(rectH);
-
-                const Transform2D totalTransform = viewTransform * combinedTransform;
-
-                const auto c1 = totalTransform.apply(x0, y0);
-                const auto c2 = totalTransform.apply(x1, y0);
-                const auto c3 = totalTransform.apply(x0, y1);
-                const auto c4 = totalTransform.apply(x1, y1);
-
-                double minX = std::min(std::min(c1.first, c2.first), std::min(c3.first, c4.first));
-                double minY = std::min(std::min(c1.second, c2.second), std::min(c3.second, c4.second));
-                double maxX = std::max(std::max(c1.first, c2.first), std::max(c3.first, c4.first));
-                double maxY = std::max(std::max(c1.second, c2.second), std::max(c3.second, c4.second));
-
-                int startX = std::max(0, static_cast<int>(std::floor(minX)));
-                int startY = std::max(0, static_cast<int>(std::floor(minY)));
-                int endX = std::min(width, static_cast<int>(std::ceil(maxX)));
-                int endY = std::min(height, static_cast<int>(std::ceil(maxY)));
-
-                if (startX == 0 && startY == 0 && endX == width && endY == height && combinedTransform.isIdentity()) {
-                    for (int py = 0; py < height; ++py) {
-                        for (int px = 0; px < width; ++px) {
-                            image.setPixel(px, py, fill);
-                        }
-                    }
-                } else {
-                    for (int py = startY; py < endY; ++py) {
-                        for (int px = startX; px < endX; ++px) {
-                            const auto local = totalTransform.applyInverse(static_cast<double>(px) + 0.5, static_cast<double>(py) + 0.5);
-                            if (local.first >= x0 && local.first < x1 && local.second >= y0 && local.second < y1) {
-                                image.setPixel(px, py, fill);
-                            }
-                        }
-                    }
+            cairo_set_fill_rule(cr, style["fill-rule"] == "evenodd" ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING);
+            for (std::string key : {"fill", "stroke"}) {
+                const auto& value = style.at(key);
+                if (value == "none") continue;
+                Color color;
+                if (!parseColorAttr({{"fill", value}}, color)) throw std::runtime_error("Unsupported SVG paint: " + value);
+                cairo_set_source_rgba(cr, color.r / 255., color.g / 255., color.b / 255., svgNumber(style.at(key + "-opacity")));
+                if (key == "fill") cairo_fill_preserve(cr);
+                else {
+                    cairo_set_line_width(cr, svgNumber(style.at("stroke-width")));
+                    cairo_stroke(cr);
                 }
             }
         }
-
-        for (const XmlNode& child : node.children) {
-            visit(child, combinedTransform);
+        if (opacity < 1) {
+            cairo_pop_group_to_source(cr);
+            cairo_paint_with_alpha(cr, opacity);
         }
+        cairo_restore(cr);
     };
-
-    visit(root, Transform2D::identity());
+    visit(root, {{"fill", "black"}, {"stroke", "none"}, {"stroke-width", "1"},
+                 {"fill-opacity", "1"}, {"stroke-opacity", "1"}});
+    for (int y = 0; y < height; ++y) {
+        const auto* row = reinterpret_cast<const std::uint32_t*>(surface.row(y));
+        for (int x = 0; x < width; ++x) {
+            const auto pixel = row[x];
+            const unsigned a = pixel >> 24;
+            auto channel = [&](int shift) {
+                return a ? std::min(255u, (((pixel >> shift) & 255) * 255 + a / 2) / a) : 255u;
+            };
+            image.setPixel(x, y, Color(channel(16), channel(8), channel(0)));
+            image.setAlpha(x, y, a);
+        }
+    }
 
     return image;
 }
@@ -655,6 +775,7 @@ void copyToRasterImage(const SVGImage& source, RasterImage& destination) {
     for (int y = 0; y < source.height(); ++y) {
         for (int x = 0; x < source.width(); ++x) {
             destination.setPixel(x, y, source.getPixel(x, y));
+            destination.setAlpha(x, y, source.alphaAt(x, y));
         }
     }
 }
@@ -667,7 +788,7 @@ void copyToLayer(const SVGImage& source, Layer& destination, std::uint8_t alpha)
     for (int y = 0; y < source.height(); ++y) {
         for (int x = 0; x < source.width(); ++x) {
             const Color& p = source.getPixel(x, y);
-            destination.image().setPixel(x, y, PixelRGBA8(p.r, p.g, p.b, alpha));
+            destination.image().setPixel(x, y, PixelRGBA8(p.r, p.g, p.b, (source.alphaAt(x, y) * alpha + 127) / 255));
         }
     }
 }
