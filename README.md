@@ -276,3 +276,12 @@ With `new` or `ops --from-image`, add `--fit 320x180 --fit-mode contain --backgr
 `draw-text path=/0 text="Café au lait" font="/path/to/font.ttf" size=36 x=160 y=64 align=center rgba=24,36,70,200`
 
 Use an explicit outline font and single-line UTF-8 text. FreeType renders at the requested pixel size (1–4096) and HarfBuzz shapes a single run. The point is the baseline, with left, center or right alignment by advance width. Missing glyphs are errors. Text clips to the target and supports `target=mask`. There is no font fallback, line wrapping or mixed-direction layout.
+
+## Animated GIFs
+Run `./sample_scripts/iflow_animation_example.sh` to animate a layer's position and opacity.
+Use `ops --animate out.gif --loop-count 0` with one or more `frame delay_cs=10` commands.
+The delay is in hundredths of a second (1–65535, default 10). A loop count of zero repeats
+forever. Each frame captures the current composite. Use an opaque background layer for
+predictable GIF colors. The encoder uses a shared palette of up to 256 colors, quantizing
+larger palettes. It stores RGB snapshots in a temporary file, so allow about three bytes
+per pixel per frame on disk. You can still use `emit`, `--render` and `--out` in the same run.

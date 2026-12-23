@@ -46,6 +46,27 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
             throw std::runtime_error(source.location + ": " + ex.what());
         }
     }
+    std::string animation, loops;
+    const bool animate = getFlagValue(args, "--animate", animation);
+    const bool hasLoops = getFlagValue(args, "--loop-count", loops);
+    if (!args.empty() && (args.back() == "--loop-count" || args.back() == "--animate"))
+        throw std::runtime_error("Missing value for " + args.back());
+    const int loopCount = hasLoops ? parseIntInRange(loops, "loop count", 0, 65535) : 0;
+    const bool hasFrames = std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
+        return op.action == "frame";
+    });
+    if (animate && extensionLower(animation) != "gif") throw std::runtime_error("--animate expects a .gif path");
+    if (animate && (animation == renderPath || animation == outPath))
+        throw std::runtime_error("Choose separate paths for animation and still/project outputs");
+    if (hasLoops && !animate) throw std::runtime_error("--loop-count requires --animate");
+    if ((animate && !hasFrames) || (!check && hasFrames && !animate))
+        throw std::runtime_error("Use --animate together with one or more frame operations");
+    if (animate) {
+        for (const auto& op : ops) {
+            if (op.action == "emit" && op.params.at(op.params.count("file") ? "file" : "out") == animation)
+                throw std::runtime_error("Choose separate paths for animation and emit outputs");
+        }
+    }
     if (check && !hasIn && !hasImage && !hasWidth && !hasHeight && !ops.empty()) {
         std::cout << "Syntax checked for " << ops.size() << " operations\n";
         return 0;
@@ -58,10 +79,11 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         return op.action == "emit";
     });
     if (ops.empty()) throw std::runtime_error("Provide at least one operation");
-    if (!check && !hasOut && !hasRender && !hasEmit)
+    if (!check && !hasOut && !hasRender && !hasEmit && !animate)
         throw std::runtime_error("Provide --out, --render or an emit operation");
 
     Document document = hasIn ? loadDocumentIFLOW(inPath) : createProject(args);
+    GIFRecorder recorder;
     const auto emitOutput = [&](const std::string& outputPath) {
         if (check) return;
         const ImageBuffer composite = document.composite();
@@ -76,7 +98,16 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     };
     for (std::size_t i = 0; i < opSpecs.size(); ++i) {
         try {
-            applyDocumentOperation(document, ops[i], emitOutput);
+            if (ops[i].action == "frame") {
+                if (check) continue;
+                const auto& params = ops[i].params;
+                const int delay = params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : 10;
+                GIFImage frame(document.width(), document.height());
+                copyToRasterImage(document.composite(), frame);
+                recorder.append(frame, delay);
+            } else {
+                applyDocumentOperation(document, ops[i], emitOutput);
+            }
         } catch (const std::exception& ex) {
             throw std::runtime_error(opSpecs[i].location + " (" + ops[i].action + "): " + ex.what());
         }
@@ -91,6 +122,12 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         std::cout << "Saved " << outPath << " after " << ops.size() << " ops\n";
     }
     if (hasRender) emitOutput(renderPath);
+    if (animate) {
+        const auto parent = std::filesystem::path(animation).parent_path();
+        if (!parent.empty()) std::filesystem::create_directories(parent);
+        if (!recorder.save(animation, loopCount)) throw std::runtime_error("Failed to save " + animation);
+        std::cout << "Animated " << animation << "\n";
+    }
     return 0;
 }
 } // namespace

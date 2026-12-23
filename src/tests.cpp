@@ -930,6 +930,78 @@ void testFitModes() {
     }
 }
 
+void testGIFAnimatedRoundtripAndHeaders() {
+    const std::string testOutDir = "build/output/test-images";
+    std::filesystem::create_directories(testOutDir);
+    const std::string animPath = uniqueTestPath(testOutDir, "test_anim", ".gif");
+
+    std::vector<GIFFrame> frames;
+    {
+        GIFImage f0(16, 12, Color(250, 246, 236));
+        f0.setPixel(2, 2, Color(30, 30, 35));
+        frames.emplace_back(f0, 6, 1);
+
+        GIFImage f1 = f0;
+        for (int x = 3; x <= 10; ++x) {
+            f1.setPixel(x, 5, Color(80, 75, 70));
+        }
+        frames.emplace_back(f1, 12, 1);
+
+        GIFImage f2 = f1;
+        for (int y = 2; y <= 9; ++y) {
+            f2.setPixel(12, y, Color(140, 130, 120));
+        }
+        frames.emplace_back(f2, 40, 1);
+    }
+
+    require(GIFImage::saveAnimated(animPath, frames, 0),
+            "saveAnimated(GIFFrame) should succeed");
+
+    {
+        std::ifstream in(animPath, std::ios::binary);
+        require(static_cast<bool>(in), "Animated GIF should exist on disk");
+        const std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        require(raw.size() > 20 && raw.compare(0, 6, "GIF89a") == 0,
+                "Animated GIF must start with GIF89a header");
+        require(raw.find("NETSCAPE2.0") != std::string::npos,
+                "Animated GIF with loopCount>=0 must contain NETSCAPE2.0 extension");
+    }
+
+    const std::vector<GIFFrame> decoded = GIFImage::loadAnimated(animPath);
+    require(decoded.size() == 3, "loadAnimated should decode all 3 frames");
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        const DiffStats s = compareImages(frames[i].image, decoded[i].image);
+        require(s.maxAbs == 0, "Animated GIF frame roundtrip must be pixel-identical");
+        require(decoded[i].delayCs == frames[i].delayCs, "Animated GIF frame delayCs must roundtrip");
+        require(decoded[i].disposal == 1, "Animated GIF frame disposal must roundtrip");
+    }
+
+    const GIFImage firstFrame = GIFImage::load(animPath);
+    require(compareImages(frames[0].image, firstFrame).maxAbs == 0,
+            "GIFImage::load should return first frame of animated GIF");
+
+    const std::string imgAnimPath = uniqueTestPath(testOutDir, "test_anim_imgs", ".gif");
+    std::vector<GIFImage> imgFrames = {frames[0].image, frames[1].image};
+    require(GIFImage::saveAnimated(imgAnimPath, imgFrames, 8, 2),
+            "saveAnimated(GIFImage) overload should succeed");
+    const std::vector<GIFFrame> decodedImgs = GIFImage::loadAnimated(imgAnimPath);
+    require(decodedImgs.size() == 2, "saveAnimated(GIFImage) should encode 2 frames");
+    require(decodedImgs[0].delayCs == 8 && decodedImgs[1].delayCs == 8,
+            "saveAnimated(GIFImage) should apply uniform delayCs");
+    require(compareImages(imgFrames[1], decodedImgs[1].image).maxAbs == 0,
+            "saveAnimated(GIFImage) frame 1 must roundtrip");
+
+    std::vector<GIFFrame> emptyFrames;
+    require(!GIFImage::saveAnimated(animPath, emptyFrames, 0),
+            "saveAnimated should reject empty frame list");
+
+    std::vector<GIFFrame> mismatched;
+    mismatched.emplace_back(GIFImage(8, 8, Color(0, 0, 0)), 5, 1);
+    mismatched.emplace_back(GIFImage(10, 8, Color(0, 0, 0)), 5, 1);
+    require(!GIFImage::saveAnimated(animPath, mismatched, 0),
+            "saveAnimated should reject mismatched frame dimensions");
+}
+
 void testTextLabels() {
     Document doc(100, 32);
     doc.addLayer(Layer("Text", 100, 32));
@@ -953,6 +1025,37 @@ void testTextLabels() {
         missing = std::string(e.what()).find("Missing glyph") != std::string::npos;
     }
     require(missing, "Report missing glyphs");
+}
+
+void testFrameOps() {
+    const auto out = uniqueTestPath("build/output/test-images", "sequence", ".gif");
+    const auto quantized = out + ".quantized.gif";
+    require(runCLIArgs({"image_flow", "ops", "--width", "80", "--height", "80", "--op", "add-layer fill=128,128,128,255",
+                        "--op", "noise-layer path=/0 seed=1 amount=1", "--op", "frame",
+                        "--op", "noise-layer path=/0 seed=2 amount=1", "--op", "frame",
+                        "--animate", quantized}) == 0, "Write a quantized GIF");
+    require(GIFImage::loadAnimated(quantized).size() == 2, "Quantized frame round trip");
+    const std::vector<std::string> args = {"image_flow", "ops", "--width", "5", "--height", "4",
+                                           "--animate", out, "--loop-count", "3", "--op", "add-layer"};
+    for (auto invalid : {"frame delay_cs=0", "frame delay_cs=65536", "set-layer path=/0 visible=true"}) {
+        auto bad = args;
+        bad.insert(bad.end(), {"--op", invalid});
+        require(runCLIArgs(bad) != 0 && !std::filesystem::exists(out), "Invalid sequence produces no GIF");
+    }
+    auto valid = args;
+    valid.insert(valid.end(), {"--op", "fill-layer path=/0 rgba=255,0,0,255", "--op", "frame delay_cs=3",
+                               "--op", "fill-layer path=/0 rgba=0,255,0,255", "--op", "emit file=" + out + ".png",
+                               "--op", "frame delay_cs=9", "--op", "fill-layer path=/0 rgba=0,0,255,255",
+                               "--op", "frame delay_cs=23"});
+    require(runCLIArgs(valid) == 0 && PNGImage::load(out + ".png").getPixel(1, 1).g == 255, "GIF and emit");
+    auto frames = GIFImage::loadAnimated(out);
+    require(frames.size() == 3 && frames[0].delayCs == 3 && frames[1].delayCs == 9 && frames[2].delayCs == 23,
+            "Three timed frames");
+    require(frames[0].image.getPixel(4, 3).r == 255 && frames[1].image.getPixel(4, 3).g == 255 &&
+            frames[2].image.getPixel(4, 3).b == 255, "Capture independent snapshots");
+    std::ifstream stream(out, std::ios::binary);
+    std::string bytes((std::istreambuf_iterator<char>(stream)), {});
+    require(bytes.find(std::string("NETSCAPE2.0\x03\x01\x03\x00", 15)) != std::string::npos, "Loop count");
 }
 } // namespace
 
@@ -999,6 +1102,8 @@ int main() {
         testStyledLines();
         testFitModes();
         testTextLabels();
+        testGIFAnimatedRoundtripAndHeaders();
+        testFrameOps();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

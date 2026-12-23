@@ -49,7 +49,7 @@ void writeOpsUsage() {
         << "  - Effects: apply-effect replace-color channel-mix levels gamma curves gaussian-blur edge-detect morphology\n"
         << "             fractal-noise hatch pencil-strokes noise-layer checker-layer gradient-layer\n"
         << "  - Pixel/mask: fill-layer set-pixel mask-enable mask-clear mask-set-pixel\n"
-        << "  - Output: emit\n\n"
+        << "  - Output: emit, frame delay_cs=10 with --animate output.gif [--loop-count 0]\n\n"
         << "Example:\n"
         << "  image_flow ops --from-image <image> [--fit WxH] --render <image> --op \"...\"\n"
         << "  image_flow ops --in in.iflow --out out.iflow \\\n"

@@ -63,6 +63,7 @@ const std::unordered_map<std::string, std::string> schemas = {
     {"draw-arc", draw + "cx:int cy:int radius:int start_deg:num= end_deg:num= start_rad:num= end_rad:num= counterclockwise:bool=false"},
     {"draw-quadratic-bezier", stroke + "x0:num y0:num cx:num cy:num x1:num y1:num"},
     {"draw-bezier", stroke + "x0:num y0:num cx1:num cy1:num cx2:num cy2:num x1:num y1:num"},
+    {"frame", "delay_cs:delay=10"},
     {"emit", "file= out="}
 };
 
@@ -75,6 +76,7 @@ const std::string& schema(const std::string& action) {
 void validate(const std::string& key, const std::string& type, const std::string& value) {
     auto invalid = [&]() { throw std::runtime_error("Invalid " + key + "=" + value + " (expected " + type + ")"); };
     if (type == "int") parseIntStrict(value, key);
+    else if (type == "delay") parseIntInRange(value, key, 1, 65535);
     else if (type == "font_size") parseIntInRange(value, key, 1, 4096);
     else if (type == "positive") parseIntInRange(value, key, 1, std::numeric_limits<int>::max());
     else if (type == "byte") parseByte(value, key);
