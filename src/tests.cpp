@@ -883,6 +883,29 @@ void testNodeEditing() {
     require(saveDocumentIFLOW(doc, path) && loadDocumentIFLOW(path).composite().getPixel(0, 0).r == 255,
             "Reordered stack survives serialization");
 }
+
+void testStyledLines() {
+    Document doc(20, 20);
+    auto run = [&](const std::string& op) { applyDocumentOperation(doc, parseOperation(op), {}); };
+    run("add-layer");
+    std::string line = "draw-line path=/0 x0=5 y0=8 x1=15 y1=8 stroke_width=5 rgba=255,255,255,128";
+    run(line + " cap=butt");
+    const auto& image = doc.layer(0).image();
+    int rows = 0;
+    for (int i = 0; i < 20; ++i) rows += image.getPixel(10, i).a != 0;
+    require(rows == 5 && !image.getPixel(4, 8).a, "Five rows with a butt cap");
+    run(line + " cap=round target=mask mask_fill=0,0,0,0");
+    require(doc.layer(0).mask().getPixel(4, 8).a == 128, "Round cap mask");
+    run("fill-layer path=/0 rgba=0,0,0,0");
+    run("draw-polyline path=/0 points=1,1;10,13;18,4 rgba=255,0,0,128 antialias=true stroke_width=3 join=round");
+    bool partial = false;
+    for (int y = 0; y < 20; ++y) for (int x = 0; x < 20; ++x) {
+        auto a = image.getPixel(x, y).a;
+        require(a <= 128, "No join overdrawing");
+        if (a && a < 128) partial = true;
+    }
+    require(partial, "Antialiased edge");
+}
 } // namespace
 
 int main() {
@@ -925,6 +948,7 @@ int main() {
         testDirectEdits();
         testSVGShapes();
         testNodeEditing();
+        testStyledLines();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

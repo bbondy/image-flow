@@ -46,6 +46,7 @@ public:
     bool trySetPixel(int x, int y, const PixelRGBA8& pixel);
     void setPixel(int x, int y, const PixelRGBA8& pixel);
     void fill(const PixelRGBA8& pixel);
+    void paint(int x, int y, PixelRGBA8 color, std::uint8_t coverage);
 
 private:
     int m_width;

@@ -258,3 +258,11 @@ Install Cairo with `brew install cairo` or `apt install libcairo2-dev`. Use `new
 
 ## Editing the layer stack
 `info` prints numeric paths. Use `duplicate-node path=/0 parent=/1 index=0`, `move-node path=/1/0 index=0` or `delete-node path=/2`. The destination defaults to the root and its last position. Indices are zero-based and refer to the final order after removal. Paths are resolved at each step. Duplicates have independent pixels, masks and children.
+
+## Styled strokes
+Lines, polylines, polygon outlines and both Bézier operations accept `stroke_width`, `cap`, `join`, `miter_limit` and `antialias`. Styled strokes composite over existing pixels. Omitting all style keys keeps the original pixel replacement behavior.
+
+```text
+draw-quadratic-bezier path=/0 x0=10 y0=50 cx=80 cy=0 x1=150 y1=50 rgba=40,90,150,255 stroke_width=9 cap=round antialias=true
+draw-line path=/0 x0=10 y0=70 x1=150 y1=70 rgba=40,90,150,255 stroke_width=9 cap=butt
+```

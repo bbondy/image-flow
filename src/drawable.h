@@ -6,6 +6,9 @@
 #include <utility>
 #include <vector>
 
+class ImageBuffer;
+struct PixelRGBA8;
+
 class Drawable {
 public:
     enum class LineCap {
@@ -38,6 +41,7 @@ public:
     void setLineJoin(LineJoin join);
     void setMiterLimit(float limit);
     void stroke(const Color& color);
+    void strokeTo(ImageBuffer& target, PixelRGBA8 color, bool antialias) const;
     void fillPath(const Color& color);
     void rect(int x, int y, int width, int height, const Color& color);
     void fillRect(int x, int y, int width, int height, const Color& color);

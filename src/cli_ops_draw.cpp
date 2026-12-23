@@ -2,6 +2,7 @@
 #include "cli_ops_resolve.h"
 
 #include "cli_parse.h"
+#include "cli_shared.h"
 #include "drawable.h"
 
 #include <cmath>
@@ -48,6 +49,42 @@ bool tryApplyDrawOperation(
     const std::string& action,
     Document& document,
     const std::unordered_map<std::string, std::string>& kv) {
+    if (action.rfind("draw-", 0) == 0 && (kv.count("stroke_width") || kv.count("cap") ||
+        kv.count("join") || kv.count("miter_limit") || kv.count("antialias"))) {
+        auto& layer = resolveLayerPath(document, kv.at("path"));
+        auto& target = resolveDrawTargetBuffer(layer, kv);
+        BufferImageView view(target);
+        Drawable pen(view);
+        if (kv.count("stroke_width")) pen.setLineWidth(std::stoi(kv.at("stroke_width")));
+        if (kv.count("miter_limit")) pen.setMiterLimit(std::stof(kv.at("miter_limit")));
+        if (kv.count("cap")) {
+            auto cap = toLower(kv.at("cap"));
+            if (cap == "square") pen.setLineCap(Drawable::LineCap::Square);
+            if (cap == "round") pen.setLineCap(Drawable::LineCap::Round);
+        }
+        if (kv.count("join")) {
+            auto join = toLower(kv.at("join"));
+            if (join == "bevel") pen.setLineJoin(Drawable::LineJoin::Bevel);
+            if (join == "round") pen.setLineJoin(Drawable::LineJoin::Round);
+        }
+        auto n = [&](const char* key) { return std::stof(kv.at(key)); };
+        if (kv.count("points")) {
+            const auto points = parseDrawPoints(kv.at("points"), 2, action);
+            pen.moveTo(points.front().first, points.front().second);
+            for (std::size_t i = 1; i < points.size(); ++i) pen.lineTo(points[i].first, points[i].second);
+            if (action == "draw-polygon") pen.closePath();
+        } else {
+            pen.moveTo(n("x0"), n("y0"));
+            if (action == "draw-bezier")
+                pen.bezierCurveTo(n("cx1"), n("cy1"), n("cx2"), n("cy2"), n("x1"), n("y1"));
+            else if (action == "draw-quadratic-bezier")
+                pen.quadraticCurveTo(n("cx"), n("cy"), n("x1"), n("y1"));
+            else pen.lineTo(n("x1"), n("y1"));
+        }
+        pen.strokeTo(target, parseRGBA(kv.at("rgba"), true), kv.count("antialias") && parseBoolFlag(kv.at("antialias")));
+        return true;
+    }
+
     if (action == "draw-fill") {
         if (kv.find("path") == kv.end() || kv.find("rgba") == kv.end()) {
             throw std::runtime_error("draw-fill requires path= and rgba=");

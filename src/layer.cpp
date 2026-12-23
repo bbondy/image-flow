@@ -277,6 +277,11 @@ void ImageBuffer::setPixel(int x, int y, const PixelRGBA8& pixel) {
     }
 }
 
+void ImageBuffer::paint(int x, int y, PixelRGBA8 color, std::uint8_t coverage) {
+    if (coverage && inBounds(x, y))
+        compositePixel(m_pixels[pixelIndex(x, y, m_width)], color, BlendMode::Normal, coverage / 255.f);
+}
+
 void ImageBuffer::fill(const PixelRGBA8& pixel) {
     std::fill(m_pixels.begin(), m_pixels.end(), pixel);
 }

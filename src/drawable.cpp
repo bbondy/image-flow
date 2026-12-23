@@ -1,4 +1,6 @@
 #include "drawable.h"
+#include "layer.h"
+#include "cairo_surface.h"
 
 #include <algorithm>
 #include <cmath>
@@ -255,6 +257,33 @@ void Drawable::strokeSegment(float x0, float y0, float x1, float y1, const Color
     if (m_lineCap == LineCap::Round) {
         fillCircle(static_cast<int>(std::lround(x0)), static_cast<int>(std::lround(y0)), m_lineWidth / 2, color);
         fillCircle(static_cast<int>(std::lround(x1)), static_cast<int>(std::lround(y1)), m_lineWidth / 2, color);
+    }
+}
+
+void Drawable::strokeTo(ImageBuffer& target, PixelRGBA8 color, bool antialias) const {
+    // Rasterize the whole path once, so translucent joins do not accumulate ink.
+    CairoSurface coverage(CAIRO_FORMAT_A8, target.width(), target.height());
+    auto* cr = coverage.get();
+    cairo_set_antialias(cr, antialias ? CAIRO_ANTIALIAS_GRAY : CAIRO_ANTIALIAS_NONE);
+    cairo_set_line_width(cr, m_lineWidth);
+    cairo_set_line_cap(cr, m_lineCap == LineCap::Round ? CAIRO_LINE_CAP_ROUND :
+                          m_lineCap == LineCap::Square ? CAIRO_LINE_CAP_SQUARE : CAIRO_LINE_CAP_BUTT);
+    cairo_set_line_join(cr, m_lineJoin == LineJoin::Round ? CAIRO_LINE_JOIN_ROUND :
+                           m_lineJoin == LineJoin::Bevel ? CAIRO_LINE_JOIN_BEVEL : CAIRO_LINE_JOIN_MITER);
+    cairo_set_miter_limit(cr, m_miterLimit);
+    if (m_lineWidth % 2) cairo_translate(cr, 0.5, 0.5);
+    for (const auto& sub : m_path) {
+        if (sub.points.empty()) continue;
+        cairo_move_to(cr, sub.points.front().first, sub.points.front().second);
+        for (std::size_t i = 1; i < sub.points.size(); ++i)
+            cairo_line_to(cr, sub.points[i].first, sub.points[i].second);
+        if (sub.closed) cairo_close_path(cr);
+    }
+    cairo_stroke(cr);
+    for (int y = 0; y < target.height(); ++y) {
+        const auto* row = coverage.row(y);
+        for (int x = 0; x < target.width(); ++x)
+            if (row[x]) target.paint(x, y, color, row[x]);
     }
 }
 

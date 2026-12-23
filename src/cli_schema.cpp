@@ -13,6 +13,8 @@ namespace {
 const std::string transform = "path matrix:matrix= translate:pair= scale:scale=1 skew:pair= rotate:num=0 pivot:pair=0,0";
 const std::string properties = "path name= opacity:unit= visible:bool= offset:xy= blend:blend=";
 const std::string draw = "path rgba:color target:image|mask=image mask_fill:color= ";
+const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square=butt join:miter|round|bevel=miter "
+                                  "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
     {"duplicate-node", "path parent=/ index:int="},
@@ -43,22 +45,22 @@ const std::unordered_map<std::string, std::string> schemas = {
     {"replace-color", "path from:color to:color tolerance:num=36 softness:num=24 preserve_luma:bool=true"},
     {"channel-mix", "path rr:num=1 rg:num=0 rb:num=0 gr:num=0 gg:num=1 gb:num=0 br:num=0 bg:num=0 bb:num=1 min:num=0 max:num=255"},
     {"draw-fill", draw},
-    {"draw-line", draw + "x0:int y0:int x1:int y1:int"},
+    {"draw-line", stroke + "x0:int y0:int x1:int y1:int"},
     {"draw-rect", draw + "x:int y:int width:positive height:positive"},
     {"draw-fill-rect", draw + "x:int y:int width:positive height:positive"},
     {"draw-round-rect", draw + "x:int y:int width:positive height:positive radius:int"},
     {"draw-fill-round-rect", draw + "x:int y:int width:positive height:positive radius:int"},
     {"draw-ellipse", draw + "cx:int cy:int rx:int ry:int"},
     {"draw-fill-ellipse", draw + "cx:int cy:int rx:int ry:int"},
-    {"draw-polyline", draw + "points:points"},
-    {"draw-polygon", draw + "points:polygon"},
+    {"draw-polyline", stroke + "points:points"},
+    {"draw-polygon", stroke + "points:polygon"},
     {"draw-fill-polygon", draw + "points:polygon"},
     {"draw-flood-fill", draw + "x:int y:int tolerance:int=0"},
     {"draw-circle", draw + "cx:int cy:int radius:int"},
     {"draw-fill-circle", draw + "cx:int cy:int radius:int"},
     {"draw-arc", draw + "cx:int cy:int radius:int start_deg:num= end_deg:num= start_rad:num= end_rad:num= counterclockwise:bool=false"},
-    {"draw-quadratic-bezier", draw + "x0:num y0:num cx:num cy:num x1:num y1:num"},
-    {"draw-bezier", draw + "x0:num y0:num cx1:num cy1:num cx2:num cy2:num x1:num y1:num"},
+    {"draw-quadratic-bezier", stroke + "x0:num y0:num cx:num cy:num x1:num y1:num"},
+    {"draw-bezier", stroke + "x0:num y0:num cx1:num cy1:num cx2:num cy2:num x1:num y1:num"},
     {"emit", "file= out="}
 };
 
