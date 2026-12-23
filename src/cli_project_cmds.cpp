@@ -18,10 +18,9 @@
 #include <stdexcept>
 #include <string>
 
-int runIFLOWNew(const std::vector<std::string>& args) {
+Document createProject(const std::vector<std::string>& args) {
     std::string widthValue;
     std::string heightValue;
-    std::string outPath;
     std::string fromImagePath;
     std::string fitValue;
     const bool hasWidth = getFlagValue(args, "--width", widthValue);
@@ -29,20 +28,9 @@ int runIFLOWNew(const std::vector<std::string>& args) {
     const bool hasFromImage = getFlagValue(args, "--from-image", fromImagePath);
     const bool hasFit = getFlagValue(args, "--fit", fitValue);
 
-    if (hasFromImage && (hasWidth || hasHeight)) {
-        std::cerr << "Error: --from-image cannot be combined with --width/--height\n";
-        return 1;
-    }
-    if (hasFit && !hasFromImage) {
-        std::cerr << "Error: --fit requires --from-image\n";
-        return 1;
-    }
-
-    if (!getFlagValue(args, "--out", outPath) || ((hasWidth != hasHeight) || (!hasFromImage && (!hasWidth || !hasHeight)))) {
-        std::cerr << "Usage: image_flow new --width <w> --height <h> --out <project.iflow>\n"
-                  << "   or: image_flow new --from-image <file> [--fit <w>x<h>] --out <project.iflow>\n";
-        return 1;
-    }
+    if (hasFromImage == (hasWidth || hasHeight) || hasWidth != hasHeight)
+        throw std::runtime_error("Choose --from-image or both --width and --height");
+    if (hasFit && !hasFromImage) throw std::runtime_error("--fit requires --from-image");
 
     int width = 0;
     int height = 0;
@@ -81,13 +69,20 @@ int runIFLOWNew(const std::vector<std::string>& args) {
     if (addBaseLayer) {
         document.addLayer(baseLayer);
     }
+    return document;
+}
+
+int runIFLOWNew(const std::vector<std::string>& args) {
+    std::string outPath;
+    if (!getFlagValue(args, "--out", outPath)) throw std::runtime_error("new requires --out");
+    auto document = createProject(args);
     if (!saveDocumentIFLOW(document, outPath)) {
         std::cerr << "Failed saving IFLOW document: " << outPath << "\n";
         return 1;
     }
 
-    std::cout << "Created IFLOW project " << outPath << " (" << width << "x" << height << ")";
-    if (addBaseLayer) {
+    std::cout << "Created IFLOW project " << outPath << " (" << document.width() << "x" << document.height() << ")";
+    if (document.nodeCount()) {
         std::cout << " with imported base layer";
     }
     std::cout << "\n";

@@ -822,6 +822,20 @@ void testOpsPreflight() {
             "Check valid ops");
     require(!std::filesystem::exists(path + ".png"), "Preflight and check must not emit");
 }
+
+void testDirectEdits() {
+    auto out = uniqueTestPath("build/output/test-images", "direct", ".png");
+    std::string op = "apply-effect path=/0 effect=grayscale";
+    require(runCLIArgs({"image_flow", "ops", "--from-image", "samples/smiley.png",
+                        "--op", op, "--render", out}) == 0, "Direct render");
+    require(runCLIArgs({"image_flow", "new", "--from-image", "samples/smiley.png",
+                        "--out", out + ".iflow"}) == 0, "Seed project");
+    require(runCLIArgs({"image_flow", "ops", "--in", out + ".iflow", "--op", op,
+                        "--op", "emit file=" + out + ".png"}) == 0, "Emit-only workflow");
+    require(compareImages(PNGImage::load(out), PNGImage::load(out + ".png")).maxAbs == 0, "Equal output");
+    require(runCLIArgs({"image_flow", "ops", "--from-image", "samples/smiley.png", "--op", op}) != 0,
+            "Output required");
+}
 } // namespace
 
 int main() {
@@ -861,6 +875,7 @@ int main() {
         testPNGAlpha();
         testResizeMaskedLayer();
         testOpsPreflight();
+        testDirectEdits();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

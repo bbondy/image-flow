@@ -41,7 +41,8 @@ CLI behavior notes:
   - `--width/--height` for a blank project, or
   - `--from-image` (optionally with `--fit`) to seed from an image.
 - `ops`: choose exactly one input mode:
-  - `--in <project.iflow>`, or
+  - `--in <project.iflow>`,
+  - `--from-image` to edit an image directly, or
   - `--width/--height` to start from an empty in-memory document.
 - `--op` tokenization supports quoted values:
   - `name="Layer One"` or `name='Layer One'`
@@ -246,3 +247,8 @@ make test
 
 ## Checking scripts
 Use `image_flow ops --check --ops-file edits.ops` for syntax and value checks. Supply an input project or dimensions to also run the operations in memory and check paths and assets. Neither form writes outputs. `image_flow help ops <action>` lists the accepted parameters. Normal runs validate syntax before the first op. Runtime errors such as missing assets can still occur during execution.
+
+## Direct edits
+`image_flow ops --from-image samples/smiley.png --op "apply-effect path=/0 effect=grayscale" --render gray.png`
+
+Use `--out` to also keep the layered project. Scripts using `emit` may omit both final output flags.

@@ -29,6 +29,8 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     std::string widthValue;
     std::string heightValue;
     std::string renderPath;
+    std::string imagePath, fit;
+    const bool hasImage = getFlagValue(args, "--from-image", imagePath);
     const bool hasIn = getFlagValue(args, "--in", inPath);
     const bool hasOut = getFlagValue(args, "--out", outPath);
     const bool hasWidth = getFlagValue(args, "--width", widthValue);
@@ -44,26 +46,20 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
             throw std::runtime_error(source.location + ": " + ex.what());
         }
     }
-    if (check && !hasIn && !hasWidth && !hasHeight && !ops.empty()) {
+    if (check && !hasIn && !hasImage && !hasWidth && !hasHeight && !ops.empty()) {
         std::cout << "Syntax checked for " << ops.size() << " operations\n";
         return 0;
     }
-    if (hasIn && (hasWidth || hasHeight)) {
-        std::cerr << "Error: --in cannot be combined with --width/--height for ops\n";
-        return 1;
-    }
+    if (hasIn && (hasImage || hasWidth || hasHeight || getFlagValue(args, "--fit", fit)))
+        throw std::runtime_error("--in cannot be combined with another input mode");
+    const bool hasEmit = std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
+        return op.action == "emit";
+    });
+    if (ops.empty()) throw std::runtime_error("Provide at least one operation");
+    if (!check && !hasOut && !hasRender && !hasEmit)
+        throw std::runtime_error("Provide --out, --render or an emit operation");
 
-    if ((!hasOut && !check) || opSpecs.empty() || (!hasIn && (!hasWidth || !hasHeight))) {
-        std::cerr << "Usage: image_flow ops --in <project.iflow> --out <project.iflow> --op \"<action key=value ...>\" [--op ...]\n"
-                  << "   or: image_flow ops --width <w> --height <h> --out <project.iflow> [--op ...|--ops-file <path>|--stdin]\n";
-        return 1;
-    }
-
-    Document document = hasIn
-                            ? loadDocumentIFLOW(inPath)
-                            : Document(parseIntInRange(widthValue, "width", 1, std::numeric_limits<int>::max()),
-                                       parseIntInRange(heightValue, "height", 1, std::numeric_limits<int>::max()));
-    std::size_t emitCount = 0;
+    Document document = hasIn ? loadDocumentIFLOW(inPath) : createProject(args);
     const auto emitOutput = [&](const std::string& outputPath) {
         if (check) return;
         const ImageBuffer composite = document.composite();
@@ -74,7 +70,6 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         if (!saveCompositeByExtension(composite, outputPath)) {
             throw std::runtime_error("Failed writing emit output: " + outputPath);
         }
-        ++emitCount;
         std::cout << "Emitted " << outputPath << "\n";
     };
     for (std::size_t i = 0; i < opSpecs.size(); ++i) {
@@ -86,34 +81,14 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     }
 
     if (check) return 0;
-    const std::filesystem::path outFsPath(outPath);
-    if (outFsPath.has_parent_path()) {
-        std::filesystem::create_directories(outFsPath.parent_path());
+    if (hasOut) {
+        const auto parent = std::filesystem::path(outPath).parent_path();
+        if (!parent.empty()) std::filesystem::create_directories(parent);
+        if (!saveDocumentIFLOW(document, outPath))
+            throw std::runtime_error("Failed saving IFLOW document: " + outPath);
+        std::cout << "Saved " << outPath << " after " << ops.size() << " ops\n";
     }
-    if (!saveDocumentIFLOW(document, outPath)) {
-        std::cerr << "Failed saving IFLOW document: " << outPath << "\n";
-        return 1;
-    }
-
-    if (hasRender) {
-        const ImageBuffer composite = document.composite();
-        const std::filesystem::path renderFsPath(renderPath);
-        if (renderFsPath.has_parent_path()) {
-            std::filesystem::create_directories(renderFsPath.parent_path());
-        }
-        if (!saveCompositeByExtension(composite, renderPath)) {
-            std::cerr << "Failed writing render output: " << renderPath << "\n";
-            return 1;
-        }
-        std::cout << "Saved " << outPath << " and rendered " << renderPath << "\n";
-        return 0;
-    }
-
-    std::cout << "Saved " << outPath << " after " << opSpecs.size() << " ops";
-    if (emitCount > 0) {
-        std::cout << " and " << emitCount << " emit outputs";
-    }
-    std::cout << "\n";
+    if (hasRender) emitOutput(renderPath);
     return 0;
 }
 } // namespace
