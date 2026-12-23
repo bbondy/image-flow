@@ -278,6 +278,18 @@ With `new` or `ops --from-image`, add `--fit 320x180 --fit-mode contain --backgr
 Use an explicit outline font and single-line UTF-8 text. FreeType renders at the requested pixel size (1–4096) and HarfBuzz shapes a single run. The point is the baseline, with left, center or right alignment by advance width. Missing glyphs are errors. Text clips to the target and supports `target=mask`. There is no font fallback, line wrapping or mixed-direction layout.
 
 ## Animated GIFs
+Turn an existing script into a time lapse without editing the script.
+
+```bash
+./build/bin/image_flow ops --width 600 --height 450 --ops-file drawing.ops \
+  --animate drawing.gif --frame-every 5 --delay-cs 8 --render final.png
+```
+
+This captures every fifth edit and the final state if the last interval is incomplete.
+Use `--frame-every 1` for every edit. `emit` does not count. For manual timing, omit
+`--frame-every` and use explicit frames. `--delay-cs` sets the default duration in
+either mode, and an explicit frame can override it.
+
 Run `./sample_scripts/iflow_animation_example.sh` to animate a layer's position and opacity.
 Use `ops --animate out.gif --loop-count 0` with one or more `frame delay_cs=10` commands.
 The delay is in hundredths of a second (1–65535, default 10). A loop count of zero repeats

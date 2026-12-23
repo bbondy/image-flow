@@ -46,11 +46,16 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
             throw std::runtime_error(source.location + ": " + ex.what());
         }
     }
-    std::string animation, loops;
+    std::string animation, loops, interval, delay;
     const bool animate = getFlagValue(args, "--animate", animation);
     const bool hasLoops = getFlagValue(args, "--loop-count", loops);
-    if (!args.empty() && (args.back() == "--loop-count" || args.back() == "--animate"))
+    const bool automatic = getFlagValue(args, "--frame-every", interval);
+    const bool hasDelay = getFlagValue(args, "--delay-cs", delay);
+    if (!args.empty() && (args.back() == "--loop-count" || args.back() == "--animate" ||
+                          args.back() == "--frame-every" || args.back() == "--delay-cs"))
         throw std::runtime_error("Missing value for " + args.back());
+    const int every = automatic ? parseIntInRange(interval, "frame interval", 1, std::numeric_limits<int>::max()) : 0;
+    const int defaultDelay = hasDelay ? parseIntInRange(delay, "frame delay", 1, 65535) : 10;
     const int loopCount = hasLoops ? parseIntInRange(loops, "loop count", 0, 65535) : 0;
     const bool hasFrames = std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
         return op.action == "frame";
@@ -59,8 +64,14 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     if (animate && (animation == renderPath || animation == outPath))
         throw std::runtime_error("Choose separate paths for animation and still/project outputs");
     if (hasLoops && !animate) throw std::runtime_error("--loop-count requires --animate");
-    if ((animate && !hasFrames) || (!check && hasFrames && !animate))
-        throw std::runtime_error("Use --animate together with one or more frame operations");
+    if (automatic && hasFrames)
+        throw std::runtime_error("Choose --frame-every or explicit frame operations");
+    if (automatic && std::none_of(ops.begin(), ops.end(), [](const Operation& op) { return op.action != "emit"; }))
+        throw std::runtime_error("--frame-every requires at least one edit");
+    if ((animate && !hasFrames && !automatic) || (!check && (hasFrames || automatic) && !animate))
+        throw std::runtime_error("Use --animate with frame operations or --frame-every");
+    if (hasDelay && !automatic && !hasFrames)
+        throw std::runtime_error("--delay-cs requires --frame-every or frame operations");
     if (animate) {
         for (const auto& op : ops) {
             if (op.action == "emit" && op.params.at(op.params.count("file") ? "file" : "out") == animation)
@@ -84,6 +95,13 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
 
     Document document = hasIn ? loadDocumentIFLOW(inPath) : createProject(args);
     GIFRecorder recorder;
+    const auto capture = [&](int delayCs) {
+        if (check) return;
+        GIFImage frame(document.width(), document.height());
+        copyToRasterImage(document.composite(), frame);
+        recorder.append(frame, delayCs);
+    };
+    int pendingEdits = 0;
     const auto emitOutput = [&](const std::string& outputPath) {
         if (check) return;
         const ImageBuffer composite = document.composite();
@@ -99,14 +117,14 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     for (std::size_t i = 0; i < opSpecs.size(); ++i) {
         try {
             if (ops[i].action == "frame") {
-                if (check) continue;
                 const auto& params = ops[i].params;
-                const int delay = params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : 10;
-                GIFImage frame(document.width(), document.height());
-                copyToRasterImage(document.composite(), frame);
-                recorder.append(frame, delay);
+                capture(params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : defaultDelay);
             } else {
                 applyDocumentOperation(document, ops[i], emitOutput);
+                if (automatic && ops[i].action != "emit" && ++pendingEdits == every) {
+                    capture(defaultDelay);
+                    pendingEdits = 0;
+                }
             }
         } catch (const std::exception& ex) {
             throw std::runtime_error(opSpecs[i].location + " (" + ops[i].action + "): " + ex.what());
@@ -114,6 +132,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     }
 
     if (check) return 0;
+    if (pendingEdits) capture(defaultDelay);
     if (hasOut) {
         const auto parent = std::filesystem::path(outPath).parent_path();
         if (!parent.empty()) std::filesystem::create_directories(parent);

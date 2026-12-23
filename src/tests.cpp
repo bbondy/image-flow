@@ -1031,6 +1031,27 @@ void testTextLabels() {
     require(missing, "Report missing glyphs");
 }
 
+void testAutomaticFrames() {
+    const auto out = uniqueTestPath("build/output/test-images", "automatic", ".gif");
+    std::vector<std::string> args = {"image_flow", "ops", "--width", "2", "--height", "1",
+                                    "--animate", out, "--delay-cs", "7", "--frame-every", "2",
+                                    "--op", "add-layer", "--op", "emit file=" + out + ".png",
+                                    "--op", "fill-layer path=/0 rgba=255,0,0,255",
+                                    "--op", "fill-layer path=/0 rgba=0,0,255,255"};
+    auto check = args;
+    check.push_back("--check");
+    require(runCLIArgs(check) == 0 && !std::filesystem::exists(out) && !std::filesystem::exists(out + ".png"),
+            "Animation preflight does not write files");
+    auto mixed = args;
+    mixed.insert(mixed.end(), {"--op", "frame"});
+    require(runCLIArgs(mixed) != 0 && !std::filesystem::exists(out), "Reject ambiguous capture modes");
+    require(runCLIArgs(args) == 0, "Capture intermediate states automatically");
+    auto frames = GIFImage::loadAnimated(out);
+    require(frames.size() == 2 && frames[0].image.getPixel(0, 0).r == 255 &&
+            frames[1].image.getPixel(0, 0).b == 255 && frames[0].delayCs == 7 && frames[1].delayCs == 7,
+            "Ignore emits and include the final partial interval");
+}
+
 void testFrameOps() {
     const auto out = uniqueTestPath("build/output/test-images", "sequence", ".gif");
     const auto quantized = out + ".quantized.gif";
@@ -1108,6 +1129,7 @@ int main() {
         testTextLabels();
         testGIFAnimatedRoundtripAndHeaders();
         testFrameOps();
+        testAutomaticFrames();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";
