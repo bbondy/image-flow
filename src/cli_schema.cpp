@@ -1,0 +1,152 @@
+#include "cli_ops_core.h"
+#include "cli_parse.h"
+#include "cli_shared.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <sstream>
+#include <stdexcept>
+
+namespace {
+// Parameters without '=' are required. Defaults are shown for fixed values.
+const std::string transform = "path matrix:matrix= translate:pair= scale:scale=1 skew:pair= rotate:num=0 pivot:pair=0,0";
+const std::string properties = "path name= opacity:unit= visible:bool= offset:xy= blend:blend=";
+const std::string draw = "path rgba:color target:image|mask=image mask_fill:color= ";
+const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
+const std::unordered_map<std::string, std::string> schemas = {
+    {"add-layer", "name=Layer width:positive= height:positive= fill:rgba= parent=/"},
+    {"add-group", "name=Group parent=/"},
+    {"add-grid-layers", "parent=/ name_prefix=Tile rows:positive=1 cols:positive=1 border:int=0 start_x:int=0 start_y:int=0 tile_width:positive= tile_height:positive= opacity:unit=1 blend:blend=normal fill:rgba= fills:colors= blends:blends="},
+    {"set-layer", properties}, {"set-group", properties},
+    {"set-transform", transform}, {"concat-transform", transform}, {"clear-transform", "path"},
+    {"import-image", "path file alpha:byte=255 width:positive= height:positive="},
+    {"resize-layer", "path width:positive height:positive filter:nearest|bilinear|box|boxaverage|box_average=bilinear"},
+    {"fill-layer", "path rgba:rgba"}, {"mask-clear", "path"}, {"mask-enable", "path fill:rgba="},
+    {"set-pixel", "path x:int y:int rgba:rgba"}, {"mask-set-pixel", "path x:int y:int rgba:rgba"},
+    {"gradient-layer", "path type:linear|radial=linear from:color= to:color= from_point:pair= to_point:pair= center:pair= radius:num="},
+    {"checker-layer", "path cell:positive=32 cell_width:positive= cell_height:positive= a:color= b:color= offset_x:int=0 offset_y:int=0"},
+    {"noise-layer", "path amount:num=0.2 seed:seed=1337 monochrome:bool=false affect_alpha:bool=false"},
+    {"fractal-noise", "path scale:num=64 octaves:positive=5 lacunarity:num=2 gain:num=0.5 amount:num=0.2 seed:seed=1337 monochrome:bool=true"},
+    {"apply-effect", "path effect:grayscale|sepia|invert|threshold strength:num=1 preserve_alpha:bool=true threshold:byte=128 lo:color= hi:color="},
+    {"gaussian-blur", "path radius:int=3 sigma:num=0"},
+    {"edge-detect", "path method:sobel|canny=sobel keep_alpha:bool=true low:int=40 high:int=90"},
+    {"morphology", "path op:erode|dilate=dilate radius:positive=1 iterations:positive=1"},
+    {"gamma", "path value:gamma=1 gamma:gamma="},
+    {"levels", "path in_black:byte=0 in_white:byte=255 gamma:gamma=1 out_black:byte=0 out_white:byte=255"},
+    {"curves", "path rgb:points= r:points= g:points= b:points="},
+    {"hatch", "path spacing:positive=8 line_width:positive=1 ink:color= opacity:unit=0.9 preserve_highlights:bool=true"},
+    {"pencil-strokes", "path spacing:positive=8 length:positive=14 thickness:positive=1 angle:num=28 angle_jitter:num=26 jitter:int=2 ink:color= opacity:unit=0.22 min_darkness:unit=0.15 seed:seed=1337"},
+    {"replace-color", "path from:color to:color tolerance:num=36 softness:num=24 preserve_luma:bool=true"},
+    {"channel-mix", "path rr:num=1 rg:num=0 rb:num=0 gr:num=0 gg:num=1 gb:num=0 br:num=0 bg:num=0 bb:num=1 min:num=0 max:num=255"},
+    {"draw-fill", draw},
+    {"draw-line", draw + "x0:int y0:int x1:int y1:int"},
+    {"draw-rect", draw + "x:int y:int width:positive height:positive"},
+    {"draw-fill-rect", draw + "x:int y:int width:positive height:positive"},
+    {"draw-round-rect", draw + "x:int y:int width:positive height:positive radius:int"},
+    {"draw-fill-round-rect", draw + "x:int y:int width:positive height:positive radius:int"},
+    {"draw-ellipse", draw + "cx:int cy:int rx:int ry:int"},
+    {"draw-fill-ellipse", draw + "cx:int cy:int rx:int ry:int"},
+    {"draw-polyline", draw + "points:points"},
+    {"draw-polygon", draw + "points:polygon"},
+    {"draw-fill-polygon", draw + "points:polygon"},
+    {"draw-flood-fill", draw + "x:int y:int tolerance:int=0"},
+    {"draw-circle", draw + "cx:int cy:int radius:int"},
+    {"draw-fill-circle", draw + "cx:int cy:int radius:int"},
+    {"draw-arc", draw + "cx:int cy:int radius:int start_deg:num= end_deg:num= start_rad:num= end_rad:num= counterclockwise:bool=false"},
+    {"draw-quadratic-bezier", draw + "x0:num y0:num cx:num cy:num x1:num y1:num"},
+    {"draw-bezier", draw + "x0:num y0:num cx1:num cy1:num cx2:num cy2:num x1:num y1:num"},
+    {"emit", "file= out="}
+};
+
+const std::string& schema(const std::string& action) {
+    auto it = schemas.find(action);
+    if (it == schemas.end()) throw std::runtime_error("Unknown action: " + action);
+    return it->second;
+}
+
+void validate(const std::string& key, const std::string& type, const std::string& value) {
+    auto invalid = [&]() { throw std::runtime_error("Invalid " + key + "=" + value + " (expected " + type + ")"); };
+    if (type == "int") parseIntStrict(value, key);
+    else if (type == "positive") parseIntInRange(value, key, 1, std::numeric_limits<int>::max());
+    else if (type == "byte") parseByte(value, key);
+    else if (type == "bool") parseBoolFlag(value);
+    else if (type == "seed") {
+        if (value.find_first_not_of("0123456789") != std::string::npos || std::stoull(value) > UINT32_MAX) invalid();
+    } else if (type == "num" || type == "gamma" || type == "unit") {
+        const auto n = parseDoubleStrict(value, key);
+        if (std::abs(n) > std::numeric_limits<float>::max() || (type == "unit" && (n < 0 || n > 1)) ||
+            (type == "gamma" && n <= 0)) invalid();
+    } else if (type == "color" || type == "rgba") parseRGBA(value, type == "color");
+    else if (type == "xy") parseIntPair(value);
+    else if (type == "pair") parseDoublePair(value);
+    else if (type == "points" || type == "polygon") parseDrawPoints(value, type == "polygon" ? 3 : 2, key);
+    else if (type == "colors" || type == "blends") {
+        for (auto& part : splitByChar(value, ';')) validate(key, type == "colors" ? "rgba" : "blend", part);
+    } else if (type == "matrix" || type == "scale") {
+        auto parts = splitByChar(value, ',');
+        if (type == "matrix" ? parts.size() != 6 : parts.empty() || parts.size() > 2) invalid();
+        for (auto& part : parts) parseDoubleStrict(part, key);
+    } else if (type == "blend" || type.find('|') != std::string::npos) {
+        const auto options = splitByChar(type == "blend" ? blend : type, '|');
+        if (std::find(options.begin(), options.end(), toLower(value)) == options.end()) invalid();
+    } else if (key == "path" || key == "parent") {
+        if (value.front() != '/') invalid();
+        if (value != "/") {
+            if (value.back() == '/') invalid();
+            for (auto& part : splitByChar(value.substr(1), '/')) {
+                if (parseIntStrict(part, key) < 0) invalid();
+            }
+        }
+    }
+}
+} // namespace
+
+std::string operationHelp(const std::string& action) {
+    return action + " " + schema(action) + "\nUse key=value. Parameters marked with = are optional.";
+}
+
+Operation parseOperation(const std::string& spec) {
+    const auto tokens = tokenizeOpSpec(spec);
+    if (tokens.empty()) throw std::runtime_error("Empty operation");
+    Operation op{tokens.front(), {}};
+    auto& kv = op.params;
+    for (std::size_t i = 1; i < tokens.size(); ++i) {
+        auto pos = tokens[i].find('=');
+        if (pos == std::string::npos || !pos || pos + 1 == tokens[i].size())
+            throw std::runtime_error("Expected key=value, got " + tokens[i]);
+        const auto key = tokens[i].substr(0, pos);
+        if (!kv.emplace(key, tokens[i].substr(pos + 1)).second)
+            throw std::runtime_error("Duplicate key: " + key);
+    }
+    std::istringstream fields(schema(op.action));
+    std::vector<std::string> names;
+    std::string field, missing;
+    while (fields >> field) {
+        auto eq = field.find('=');
+        auto colon = field.find(':');
+        auto key = field.substr(0, std::min(eq, colon));
+        names.push_back(key);
+        if (kv.count(key)) {
+            validate(key, colon == std::string::npos ? "" : field.substr(colon + 1, eq - colon - 1), kv.at(key));
+        } else if (eq == std::string::npos) missing = key;
+    }
+    for (const auto& [key, _] : kv) {
+        if (std::find(names.begin(), names.end(), key) != names.end()) continue;
+        std::string hint;
+        for (const auto& name : names) {
+            if (name.size() == key.size() && std::is_permutation(name.begin(), name.end(), key.begin())) {
+                hint = " Did you mean " + name + "?";
+                break;
+            }
+        }
+        throw std::runtime_error("Unknown key " + key + " for " + op.action + "." + hint);
+    }
+    if (!missing.empty()) throw std::runtime_error(op.action + " requires " + missing);
+    if (op.action == "emit" && kv.count("file") + kv.count("out") != 1)
+        throw std::runtime_error("emit requires either file or out");
+    if (op.action == "draw-arc" && !((kv.count("start_rad") && kv.count("end_rad")) ||
+                                     (kv.count("start_deg") && kv.count("end_deg"))))
+        throw std::runtime_error("draw-arc requires matching start/end angles");
+    return op;
+}

@@ -28,6 +28,8 @@ void writeOpsUsage() {
         << "  - Use --in for existing projects.\n"
         << "  - Use --width/--height to start a new in-memory document.\n"
         << "  - --in and --width/--height are mutually exclusive.\n\n"
+        << "  - Use --check to validate without outputs. Omit input for syntax only.\n"
+        << "  - image_flow help ops <action> lists accepted parameters.\n\n"
         << "Op sources:\n"
         << "  - --op \"...\" (repeatable)\n"
         << "  - --ops-file <path> (one op per line, '#' comments supported)\n"

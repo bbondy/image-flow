@@ -173,18 +173,6 @@ BlendMode parseBlendMode(const std::string& value) {
     throw std::runtime_error("Unsupported blend mode: " + value);
 }
 
-std::unordered_map<std::string, std::string> parseKeyValues(const std::vector<std::string>& tokens, std::size_t startIndex) {
-    std::unordered_map<std::string, std::string> kv;
-    for (std::size_t i = startIndex; i < tokens.size(); ++i) {
-        const std::size_t split = tokens[i].find('=');
-        if (split == std::string::npos || split == 0 || split + 1 >= tokens[i].size()) {
-            throw std::runtime_error("Expected key=value token but got: " + tokens[i]);
-        }
-        kv[tokens[i].substr(0, split)] = tokens[i].substr(split + 1);
-    }
-    return kv;
-}
-
 ResizeFilter parseResizeFilter(const std::string& value) {
     const std::string lowered = toLower(value);
     if (lowered == "nearest") return ResizeFilter::Nearest;
@@ -296,15 +284,10 @@ Transform2D buildTransformFromKV(const std::unordered_map<std::string, std::stri
 
 } // namespace
 
-void applyDocumentOperation(Document& document, const std::string& opSpec, const std::function<void(const std::string&)>& emitOutput) {
-    const std::vector<std::string> tokens = tokenizeOpSpec(opSpec);
-    if (tokens.empty()) {
-        throw std::runtime_error("Empty --op value");
-    }
-
-    const std::string action = tokens[0];
-    const std::unordered_map<std::string, std::string> kv = parseKeyValues(tokens, 1);
-
+void applyDocumentOperation(Document& document, const Operation& op,
+                            const std::function<void(const std::string&)>& emitOutput) {
+    const auto& action = op.action;
+    const auto& kv = op.params;
     enum class ActionType {
         Unknown,
         AddLayer,

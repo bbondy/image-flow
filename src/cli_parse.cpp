@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <limits>
+#include <cmath>
 #include <sstream>
 #include <stdexcept>
 
@@ -111,7 +112,7 @@ int parseIntInRange(const std::string& text, const std::string& fieldName, int m
 double parseDoubleStrict(const std::string& text, const std::string& fieldName) {
     std::size_t parsed = 0;
     const double value = std::stod(text, &parsed);
-    if (parsed != text.size()) {
+    if (parsed != text.size() || !std::isfinite(value)) {
         throw std::runtime_error("Invalid number for " + fieldName + ": " + text);
     }
     return value;

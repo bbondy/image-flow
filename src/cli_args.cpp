@@ -24,19 +24,11 @@ bool getFlagValue(const std::vector<std::string>& args, const std::string& flag,
     return false;
 }
 
-std::vector<std::string> getFlagValues(const std::vector<std::string>& args, const std::string& flag) {
-    std::vector<std::string> values;
-    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
-        if (args[i] == flag) {
-            values.push_back(args[i + 1]);
-        }
-    }
-    return values;
-}
-
-void addOpsFromStream(std::istream& in, std::vector<std::string>& outOps) {
+static void addOpsFromStream(std::istream& in, const std::string& name, std::vector<OpSource>& outOps) {
+    std::size_t number = 0;
     std::string line;
     while (std::getline(in, line)) {
+        ++number;
         std::size_t start = line.find_first_not_of(" \t\r\n");
         if (start == std::string::npos) {
             continue;
@@ -45,25 +37,30 @@ void addOpsFromStream(std::istream& in, std::vector<std::string>& outOps) {
             continue;
         }
         const std::size_t end = line.find_last_not_of(" \t\r\n");
-        outOps.push_back(line.substr(start, end - start + 1));
+        outOps.push_back({name + ":" + std::to_string(number), line.substr(start, end - start + 1)});
     }
 }
 
-std::vector<std::string> gatherOps(const std::vector<std::string>& args) {
-    std::vector<std::string> ops = getFlagValues(args, "--op");
-
+std::vector<OpSource> gatherOps(const std::vector<std::string>& args) {
+    std::vector<OpSource> ops;
+    for (std::size_t i = 2; i < args.size(); ++i) {
+        if (args[i] != "--op") continue;
+        if (i + 1 == args.size()) throw std::runtime_error("Missing --op value");
+        ops.push_back({"argument " + std::to_string(i), args[i + 1]});
+        ++i;
+    }
     std::string opsFilePath;
     if (getFlagValue(args, "--ops-file", opsFilePath)) {
         std::ifstream file(opsFilePath);
         if (!file.is_open()) {
             throw std::runtime_error("Failed to open ops file: " + opsFilePath);
         }
-        addOpsFromStream(file, ops);
+        addOpsFromStream(file, opsFilePath, ops);
     }
 
     const bool useStdin = std::find(args.begin(), args.end(), "--stdin") != args.end();
     if (useStdin) {
-        addOpsFromStream(std::cin, ops);
+        addOpsFromStream(std::cin, "stdin", ops);
     }
 
     return ops;

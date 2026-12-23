@@ -3,6 +3,7 @@
 #include "cli_args.h"
 #include "cli_help.h"
 #include "cli_ops.h"
+#include "cli_ops_core.h"
 #include "cli_project_cmds.h"
 
 #include <exception>
@@ -47,7 +48,8 @@ int runCLIImpl(int argc, char** argv) {
         const std::string command = args[1];
         if (command == "help" || command == "--help" || command == "-h") {
             if (args.size() >= 3 && args[2] == "ops") {
-                writeOpsUsage();
+                if (args.size() > 3) std::cout << operationHelp(args[3]) << "\n";
+                else writeOpsUsage();
                 return 0;
             }
             writeUsage();

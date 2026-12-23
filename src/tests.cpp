@@ -19,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -801,6 +802,26 @@ void testResizeMaskedLayer() {
     resizeLayer(layer, 4, 2, ResizeFilter::Nearest);
     require(layer.mask().getPixel(0, 0).r == 0 && layer.image().getPixel(3, 0).a == 0, "Nearest RGBA");
 }
+
+void testOpsPreflight() {
+    const auto path = uniqueTestPath("build/output/test-images", "check", ".ops");
+    std::ofstream(path) << "# header\n\nadd-layer\nemit file=" << path << ".png\nset-layer path=/0 opactiy=0.2\n";
+    std::ostringstream errors;
+    auto* previous = std::cerr.rdbuf(errors.rdbuf());
+    int result = runCLIArgs({"image_flow", "ops", "--width", "2", "--height", "2",
+                             "--ops-file", path, "--out", path + ".iflow"});
+    std::cerr.rdbuf(previous);
+    require(result != 0 && errors.str().find(path + ":5") != std::string::npos &&
+            errors.str().find("opacity") != std::string::npos, "Source and suggested key");
+    for (const auto* value : {"0.25xyz", "nan", "1.1", "1 opacity=0"}) {
+        require(runCLIArgs({"image_flow", "ops", "--check", "--op",
+                            std::string("set-layer path=/0 opacity=") + value}) != 0, "Reject bad opacity");
+    }
+    require(runCLIArgs({"image_flow", "ops", "--check", "--width", "2", "--height", "2",
+                        "--op", "add-layer name='Ink Pen'", "--op", "emit file=" + path + ".png"}) == 0,
+            "Check valid ops");
+    require(!std::filesystem::exists(path + ".png"), "Preflight and check must not emit");
+}
 } // namespace
 
 int main() {
@@ -839,6 +860,7 @@ int main() {
         testCLIRejectsConflictingFlagCombinations();
         testPNGAlpha();
         testResizeMaskedLayer();
+        testOpsPreflight();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

@@ -243,3 +243,6 @@ make test
 ## Output Artifacts
 - App output images: `build/output/images`
 - Test output artifacts: `build/output/test-images`
+
+## Checking scripts
+Use `image_flow ops --check --ops-file edits.ops` for syntax and value checks. Supply an input project or dimensions to also run the operations in memory and check paths and assets. Neither form writes outputs. `image_flow help ops <action>` lists the accepted parameters. Normal runs validate syntax before the first op. Runtime errors such as missing assets can still occur during execution.

@@ -34,13 +34,26 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     const bool hasWidth = getFlagValue(args, "--width", widthValue);
     const bool hasHeight = getFlagValue(args, "--height", heightValue);
     const bool hasRender = getFlagValue(args, "--render", renderPath);
-    const std::vector<std::string> opSpecs = gatherOps(args);
+    const bool check = std::find(args.begin(), args.end(), "--check") != args.end();
+    const auto opSpecs = gatherOps(args);
+    std::vector<Operation> ops;
+    for (const auto& source : opSpecs) {
+        try {
+            ops.push_back(parseOperation(source.text));
+        } catch (const std::exception& ex) {
+            throw std::runtime_error(source.location + ": " + ex.what());
+        }
+    }
+    if (check && !hasIn && !hasWidth && !hasHeight && !ops.empty()) {
+        std::cout << "Syntax checked for " << ops.size() << " operations\n";
+        return 0;
+    }
     if (hasIn && (hasWidth || hasHeight)) {
         std::cerr << "Error: --in cannot be combined with --width/--height for ops\n";
         return 1;
     }
 
-    if (!hasOut || opSpecs.empty() || (!hasIn && (!hasWidth || !hasHeight))) {
+    if ((!hasOut && !check) || opSpecs.empty() || (!hasIn && (!hasWidth || !hasHeight))) {
         std::cerr << "Usage: image_flow ops --in <project.iflow> --out <project.iflow> --op \"<action key=value ...>\" [--op ...]\n"
                   << "   or: image_flow ops --width <w> --height <h> --out <project.iflow> [--op ...|--ops-file <path>|--stdin]\n";
         return 1;
@@ -52,6 +65,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
                                        parseIntInRange(heightValue, "height", 1, std::numeric_limits<int>::max()));
     std::size_t emitCount = 0;
     const auto emitOutput = [&](const std::string& outputPath) {
+        if (check) return;
         const ImageBuffer composite = document.composite();
         const std::filesystem::path outFsPath(outputPath);
         if (outFsPath.has_parent_path()) {
@@ -65,14 +79,13 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     };
     for (std::size_t i = 0; i < opSpecs.size(); ++i) {
         try {
-            applyDocumentOperation(document, opSpecs[i], emitOutput);
+            applyDocumentOperation(document, ops[i], emitOutput);
         } catch (const std::exception& ex) {
-            std::ostringstream error;
-            error << "Failed op[" << i << "] \"" << opSpecs[i] << "\": " << ex.what();
-            throw std::runtime_error(error.str());
+            throw std::runtime_error(opSpecs[i].location + " (" + ops[i].action + "): " + ex.what());
         }
     }
 
+    if (check) return 0;
     const std::filesystem::path outFsPath(outPath);
     if (outFsPath.has_parent_path()) {
         std::filesystem::create_directories(outFsPath.parent_path());

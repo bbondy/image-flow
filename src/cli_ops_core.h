@@ -3,11 +3,19 @@
 
 #include "layer.h"
 
+#include <unordered_map>
 #include <functional>
 #include <string>
 
+struct Operation {
+    std::string action;
+    std::unordered_map<std::string, std::string> params;
+};
+Operation parseOperation(const std::string& spec);
+std::string operationHelp(const std::string& action);
+
 void applyDocumentOperation(Document& document,
-                            const std::string& opSpec,
+                            const Operation& op,
                             const std::function<void(const std::string&)>& emitOutput);
 
 #endif
