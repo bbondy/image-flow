@@ -282,6 +282,10 @@ void applyDocumentOperation(Document& document, const Operation& op,
                             const std::function<void(const std::string&)>& emitOutput) {
     const auto& action = op.action;
     const auto& kv = op.params;
+    if (action == "duplicate-node" || action == "move-node" || action == "delete-node") {
+        editNode(document, action, kv);
+        return;
+    }
     enum class ActionType {
         Unknown,
         AddLayer,

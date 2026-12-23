@@ -255,3 +255,6 @@ Use `--out` to also keep the layered project. Scripts using `emit` may omit both
 
 ## SVG import
 Install Cairo with `brew install cairo` or `apt install libcairo2-dev`. Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.
+
+## Editing the layer stack
+`info` prints numeric paths. Use `duplicate-node path=/0 parent=/1 index=0`, `move-node path=/1/0 index=0` or `delete-node path=/2`. The destination defaults to the root and its last position. Indices are zero-based and refer to the final order after removal. Paths are resolved at each step. Duplicates have independent pixels, masks and children.

@@ -3,6 +3,7 @@
 #include "cli_parse.h"
 #include "cli_shared.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -37,6 +38,33 @@ std::vector<std::size_t> parsePathIndices(const std::string& path) {
     return indices;
 }
 } // namespace
+
+void editNode(Document& document, const std::string& action,
+              const std::unordered_map<std::string, std::string>& kv) {
+    const auto source = parsePathIndices(kv.at("path"));
+    if (source.empty()) throw std::runtime_error("Cannot edit the root node");
+    auto* parent = &document.rootGroup();
+    for (std::size_t i = 0; i + 1 < source.size(); ++i)
+        parent = &parent->node(source[i]).asGroup();
+    const auto index = source.back();
+    if (action == "delete-node") {
+        parent->removeNode(index);
+        return;
+    }
+    auto& node = parent->node(index);
+    auto& destination = resolveGroupPath(document, kv.count("parent") ? kv.at("parent") : "/");
+    const bool moving = action == "move-node";
+    if (moving && node.isGroup()) {
+        const auto path = parsePathIndices(kv.count("parent") ? kv.at("parent") : "/");
+        if (path.size() >= source.size() && std::equal(source.begin(), source.end(), path.begin()))
+            throw std::runtime_error("Cannot move a group into its own subtree");
+    }
+    const auto last = destination.nodeCount() - (moving && parent == &destination ? 1 : 0);
+    const auto target = kv.count("index") ? static_cast<std::size_t>(parseIntStrict(kv.at("index"), "index")) : last;
+    if (target > last) throw std::runtime_error("Destination index out of range");
+    if (moving) destination.insertNode(target, parent->extractNode(index));
+    else destination.insertNode(target, node);
+}
 
 LayerGroup& resolveGroupPath(Document& document, const std::string& path) {
     LayerGroup* group = &document.rootGroup();

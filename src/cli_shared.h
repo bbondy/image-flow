@@ -14,6 +14,6 @@ std::string toLower(std::string value);
 std::string extensionLower(const std::string& path);
 bool saveCompositeByExtension(const ImageBuffer& composite, const std::string& outPath);
 RasterImage* loadImageByExtension(const std::string& imagePath, BMPImage& bmp, PNGImage& png, JPGImage& jpg, GIFImage& gif, WEBPImage& webp);
-void printGroupInfo(const LayerGroup& group, const std::string& indent);
+void printGroupInfo(const LayerGroup& group, const std::string& indent, const std::string& path = "");
 
 #endif

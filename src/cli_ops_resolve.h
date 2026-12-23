@@ -6,6 +6,8 @@
 #include <string>
 #include <unordered_map>
 
+void editNode(Document& document, const std::string& action,
+              const std::unordered_map<std::string, std::string>& kv);
 LayerGroup& resolveGroupPath(Document& document, const std::string& path);
 LayerNode& resolveNodePath(Document& document, const std::string& path);
 Layer& resolveLayerPath(Document& document, const std::string& path);

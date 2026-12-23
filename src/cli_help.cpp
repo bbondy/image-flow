@@ -41,7 +41,7 @@ void writeOpsUsage() {
         << "  - Quote values containing spaces: name=\"Layer One\" or name='Layer One'.\n"
         << "  - Escape quote/backslash inside values with backslash.\n\n"
         << "Common actions:\n"
-        << "  - Structure: add-layer add-group add-grid-layers set-layer set-group import-image resize-layer\n"
+        << "  - Structure: add-layer add-group add-grid-layers duplicate-node move-node delete-node set-layer set-group import-image resize-layer\n"
         << "  - Transform: set-transform concat-transform clear-transform\n"
         << "  - Drawing: draw-fill draw-line draw-rect draw-fill-rect draw-round-rect draw-fill-round-rect draw-ellipse\n"
         << "             draw-fill-ellipse draw-polyline draw-polygon draw-fill-polygon draw-flood-fill draw-circle\n"

@@ -156,6 +156,9 @@ public:
     Layer& addLayer(const Layer& layer);
     LayerGroup& addGroup(const LayerGroup& group);
 
+    void insertNode(std::size_t index, LayerNode node);
+    LayerNode extractNode(std::size_t index);
+    void removeNode(std::size_t index);
     std::size_t nodeCount() const;
     LayerNode& node(std::size_t index);
     const LayerNode& node(std::size_t index) const;

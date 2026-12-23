@@ -15,6 +15,9 @@ const std::string properties = "path name= opacity:unit= visible:bool= offset:xy
 const std::string draw = "path rgba:color target:image|mask=image mask_fill:color= ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
+    {"duplicate-node", "path parent=/ index:int="},
+    {"move-node", "path parent=/ index:int="},
+    {"delete-node", "path"},
     {"add-layer", "name=Layer width:positive= height:positive= fill:rgba= parent=/"},
     {"add-group", "name=Group parent=/"},
     {"add-grid-layers", "parent=/ name_prefix=Tile rows:positive=1 cols:positive=1 border:int=0 start_x:int=0 start_y:int=0 tile_width:positive= tile_height:positive= opacity:unit=1 blend:blend=normal fill:rgba= fills:colors= blends:blends="},

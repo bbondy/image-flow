@@ -1,6 +1,7 @@
 #include "example_api.h"
 #include "bmp.h"
 #include "cli.h"
+#include "cli_ops_core.h"
 #include "drawable.h"
 #include "effects.h"
 #include "gif.h"
@@ -859,6 +860,29 @@ void testSVGShapes() {
     }
     require(failed, "Unsupported element diagnostic");
 }
+
+void testNodeEditing() {
+    Document doc(1, 1);
+    auto run = [&](const std::string& op) { applyDocumentOperation(doc, parseOperation(op), {}); };
+    run("add-group name=A");
+    run("add-layer parent=/0 name=Ink fill=0,0,0,255");
+    run("mask-enable path=/0/0");
+    run("duplicate-node path=/0");
+    run("mask-clear path=/1/0");
+    run("fill-layer path=/1/0 rgba=255,0,0,255");
+    const auto& original = doc.node(0).asGroup().layer(0);
+    require(original.hasMask() && original.image().getPixel(0, 0).r == 0, "Independent subtree copy");
+    run("add-group parent=/0");
+    bool failed = false;
+    try { run("move-node path=/0 parent=/0/1"); } catch (const std::exception&) { failed = true; }
+    require(failed && doc.nodeCount() == 2, "Reject cycles before mutation");
+    run("move-node path=/1/0 index=0");
+    run("delete-node path=/2");
+    run("move-node path=/0 index=1");
+    auto path = uniqueTestPath("build/output/test-images", "nodes", ".iflow");
+    require(saveDocumentIFLOW(doc, path) && loadDocumentIFLOW(path).composite().getPixel(0, 0).r == 255,
+            "Reordered stack survives serialization");
+}
 } // namespace
 
 int main() {
@@ -900,6 +924,7 @@ int main() {
         testOpsPreflight();
         testDirectEdits();
         testSVGShapes();
+        testNodeEditing();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

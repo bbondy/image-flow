@@ -542,6 +542,21 @@ LayerGroup& LayerGroup::addGroup(const LayerGroup& group) {
     return m_nodes.back().asGroup();
 }
 
+void LayerGroup::insertNode(std::size_t index, LayerNode node) {
+    if (index > m_nodes.size()) throw std::out_of_range("Invalid insertion index");
+    m_nodes.insert(m_nodes.begin() + index, std::move(node));
+}
+
+LayerNode LayerGroup::extractNode(std::size_t index) {
+    LayerNode result = std::move(m_nodes.at(index));
+    m_nodes.erase(m_nodes.begin() + index);
+    return result;
+}
+
+void LayerGroup::removeNode(std::size_t index) {
+    extractNode(index);
+}
+
 std::size_t LayerGroup::nodeCount() const {
     return m_nodes.size();
 }
