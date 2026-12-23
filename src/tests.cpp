@@ -929,6 +929,31 @@ void testFitModes() {
         ++expected;
     }
 }
+
+void testTextLabels() {
+    Document doc(100, 32);
+    doc.addLayer(Layer("Text", 100, 32));
+    const std::string base = "draw-text path=/0 font=tests/fixtures/flow-test.ttf size=20 y=24 rgba=255,255,255,128 ";
+    auto run = [&](std::string spec) { applyDocumentOperation(doc, parseOperation(base + spec), {}); };
+    int previous = 100;
+    auto& image = doc.layer(0).image();
+    for (std::string align : {"left", "center", "right"}) {
+        image.fill({});
+        run("text='I Í' x=50 align=" + align);
+        int first = 100;
+        for (int x = 0; x < 100; ++x)
+            if (image.getPixel(x, 20).a == 128) first = std::min(first, x);
+        require(first < previous && first >= 20, "Text aligned by advance");
+        previous = first;
+    }
+    run("text=I x=-4 target=mask mask_fill=0,0,0,0");
+    require(doc.layer(0).mask().getPixel(0, 20).a > 0, "Clipped text on mask");
+    bool missing = false;
+    try { run("text=Z x=0"); } catch (const std::exception& e) {
+        missing = std::string(e.what()).find("Missing glyph") != std::string::npos;
+    }
+    require(missing, "Report missing glyphs");
+}
 } // namespace
 
 int main() {
@@ -973,6 +998,7 @@ int main() {
         testNodeEditing();
         testStyledLines();
         testFitModes();
+        testTextLabels();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

@@ -4,6 +4,7 @@
 #include "cli_parse.h"
 #include "cli_shared.h"
 #include "drawable.h"
+#include "text.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -49,6 +50,13 @@ bool tryApplyDrawOperation(
     const std::string& action,
     Document& document,
     const std::unordered_map<std::string, std::string>& kv) {
+    if (action == "draw-text") {
+        auto& layer = resolveLayerPath(document, kv.at("path"));
+        drawText(resolveDrawTargetBuffer(layer, kv), kv.at("text"), kv.at("font"),
+                 std::stoi(kv.at("size")), std::stoi(kv.at("x")), std::stoi(kv.at("y")),
+                 kv.count("align") ? toLower(kv.at("align")) : "left", parseRGBA(kv.at("rgba"), true));
+        return true;
+    }
     if (action.rfind("draw-", 0) == 0 && (kv.count("stroke_width") || kv.count("cap") ||
         kv.count("join") || kv.count("miter_limit") || kv.count("antialias"))) {
         auto& layer = resolveLayerPath(document, kv.at("path"));

@@ -14,8 +14,8 @@ CXXFLAGS := $(BASE_CXXFLAGS) $(OPT_CXXFLAGS) $(SAN_FLAGS)
 LDFLAGS += $(SAN_FLAGS)
 # pkg-config where available, otherwise use Homebrew or standard system paths.
 BREW_PREFIX := $(firstword $(wildcard /opt/homebrew /usr/local))
-CXXFLAGS += $(shell pkg-config --cflags cairo 2>/dev/null || echo -I$(BREW_PREFIX)/include)
-LDLIBS += -lz $(shell pkg-config --libs cairo 2>/dev/null || echo -L$(BREW_PREFIX)/lib -lcairo)
+CXXFLAGS += $(shell pkg-config --cflags cairo freetype2 harfbuzz 2>/dev/null || echo -I$(BREW_PREFIX)/include -I$(BREW_PREFIX)/include/freetype2)
+LDLIBS += -lz $(shell pkg-config --libs cairo harfbuzz freetype2 2>/dev/null || echo -L$(BREW_PREFIX)/lib -lcairo -lharfbuzz -lfreetype)
 DEPFLAGS := -MMD -MP
 ARCH := $(shell uname -m)
 
@@ -24,7 +24,7 @@ TARGET := $(BIN_DIR)/image_flow
 SAMPLES_TARGET := $(BIN_DIR)/generate_samples
 TEST_TARGET := $(BIN_DIR)/tests
 OBJ_DIR := build/intermediate/$(ARCH)
-CORE_SRCS := src/bmp.cpp src/png.cpp src/jpg.cpp src/gif.cpp src/svg.cpp src/webp.cpp src/drawable.cpp src/example_api.cpp src/layer.cpp src/effects.cpp
+CORE_SRCS := src/text.cpp src/bmp.cpp src/png.cpp src/jpg.cpp src/gif.cpp src/svg.cpp src/webp.cpp src/drawable.cpp src/example_api.cpp src/layer.cpp src/effects.cpp
 APP_SRCS := src/main.cpp src/cli.cpp $(CORE_SRCS)
 SAMPLES_SRCS := src/generate_samples_main.cpp src/sample_generator.cpp $(CORE_SRCS)
 TEST_SRCS := src/tests.cpp src/cli.cpp $(CORE_SRCS)

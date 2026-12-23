@@ -45,6 +45,7 @@ const std::unordered_map<std::string, std::string> schemas = {
     {"pencil-strokes", "path spacing:positive=8 length:positive=14 thickness:positive=1 angle:num=28 angle_jitter:num=26 jitter:int=2 ink:color= opacity:unit=0.22 min_darkness:unit=0.15 seed:seed=1337"},
     {"replace-color", "path from:color to:color tolerance:num=36 softness:num=24 preserve_luma:bool=true"},
     {"channel-mix", "path rr:num=1 rg:num=0 rb:num=0 gr:num=0 gg:num=1 gb:num=0 br:num=0 bg:num=0 bb:num=1 min:num=0 max:num=255"},
+    {"draw-text", draw + "text font size:font_size x:int y:int align:left|center|right=left"},
     {"draw-fill", draw},
     {"draw-line", stroke + "x0:int y0:int x1:int y1:int"},
     {"draw-rect", draw + "x:int y:int width:positive height:positive"},
@@ -74,6 +75,7 @@ const std::string& schema(const std::string& action) {
 void validate(const std::string& key, const std::string& type, const std::string& value) {
     auto invalid = [&]() { throw std::runtime_error("Invalid " + key + "=" + value + " (expected " + type + ")"); };
     if (type == "int") parseIntStrict(value, key);
+    else if (type == "font_size") parseIntInRange(value, key, 1, 4096);
     else if (type == "positive") parseIntInRange(value, key, 1, std::numeric_limits<int>::max());
     else if (type == "byte") parseByte(value, key);
     else if (type == "bool") parseBoolFlag(value);

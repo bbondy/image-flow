@@ -11,7 +11,9 @@
 - Procedural drawing, filtering, color grading, texturing, and geometry ops
 
 ## Build
-Requires a C++17 compiler and development headers for Cairo and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
+Install dependencies with `brew install cairo harfbuzz freetype` or `apt install pkg-config zlib1g-dev libcairo2-dev libharfbuzz-dev libfreetype-dev`.
+
+Requires a C++17 compiler and development headers for Cairo, HarfBuzz, FreeType and zlib 1.2.9+. PNG supports non-interlaced 8-bit RGB and RGBA, including compressed input. PNG imports multiply per-pixel alpha by the optional layer import alpha.
 
 ```bash
 make
@@ -254,7 +256,7 @@ Use `image_flow ops --check --ops-file edits.ops` for syntax and value checks. S
 Use `--out` to also keep the layered project. Scripts using `emit` may omit both final output flags.
 
 ## SVG import
-Install Cairo with `brew install cairo` or `apt install libcairo2-dev`. Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.
+ Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.
 
 ## Editing the layer stack
 `info` prints numeric paths. Use `duplicate-node path=/0 parent=/1 index=0`, `move-node path=/1/0 index=0` or `delete-node path=/2`. The destination defaults to the root and its last position. Indices are zero-based and refer to the final order after removal. Paths are resolved at each step. Duplicates have independent pixels, masks and children.
@@ -269,3 +271,8 @@ draw-line path=/0 x0=10 y0=70 x1=150 y1=70 rgba=40,90,150,255 stroke_width=9 cap
 
 ## Fit and crop
 With `new` or `ops --from-image`, add `--fit 320x180 --fit-mode contain --background 255,255,255,255` to pad the image, or `--fit-mode cover --anchor top` to fill and crop. Defaults are stretch, transparent padding and center. Anchors are center, left, right, top and bottom. Centering leaves the extra pixel on the right or bottom when padding or cropping odd differences. `resize-layer` accepts `fit_mode`, `background` and `anchor` with the same meanings.
+
+## Text
+`draw-text path=/0 text="Café au lait" font="/path/to/font.ttf" size=36 x=160 y=64 align=center rgba=24,36,70,200`
+
+Use an explicit outline font and single-line UTF-8 text. FreeType renders at the requested pixel size (1–4096) and HarfBuzz shapes a single run. The point is the baseline, with left, center or right alignment by advance width. Missing glyphs are errors. Text clips to the target and supports `target=mask`. There is no font fallback, line wrapping or mixed-direction layout.
