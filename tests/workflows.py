@@ -1,0 +1,163 @@
+"""Cross-process regression tests for the public CLI, MCP and viewer."""
+import base64
+import concurrent.futures
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+
+BIN = Path(__file__).resolve().parents[1] / "build/bin/image_flow"
+
+
+def run(*args, data=None, fail=False):
+    process = subprocess.run([BIN, *args], input=data, text=True, capture_output=True, timeout=30)
+    if bool(process.returncode) != fail:
+        raise AssertionError(f"{args}: {process.stdout} {process.stderr}")
+    return process.stderr if fail else process.stdout
+
+
+class Workflows(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.doc = self.folder / "project.iflow"
+        run("new", "--width", "48", "--height", "32", "--out", self.doc)
+
+    def edit(self, *args, **kwargs):
+        return run("edit", "--project", self.doc, *args, **kwargs)
+
+    def history(self, *args):
+        return json.loads(run("history", "--project", self.doc, *args))
+
+    def inspect(self, *args):
+        return json.loads(run("inspect", "--in", self.doc, *args))
+
+    def test_parallel_updates_and_conflicts(self):
+        def add(n):
+            return json.loads(self.edit("--op", f"add-layer id=item{n}", "--author", f"agent{n}"))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            versions = [s["version"] for s in pool.map(add, range(30))]
+        self.assertEqual(sorted(versions), list(range(1, 31)))
+        nodes = json.loads(run("info", "--in", self.doc, "--json"))["root"]["children"]
+        self.assertEqual({n["id"] for n in nodes}, {f"item{i}" for i in range(30)})
+        before = self.doc.read_bytes()
+        self.assertIn("Stale", self.edit("--expect", "29", "--op", "add-layer", fail=True))
+        self.edit("--op", "add-layer", "--op", "delete-node path=@missing", fail=True)
+        self.edit("--op", "add-layer id=item0", fail=True)
+        self.assertEqual(before, self.doc.read_bytes())
+        self.assertEqual(self.history()["head"], 30)
+
+    def test_history_and_branch(self):
+        self.edit("--op", "add-layer fill=12,25,45,255")
+        self.edit("--op", "add-layer")
+        self.assertEqual(self.history("--undo")["head"], 1)
+        self.assertEqual(self.history("--redo")["head"], 2)
+        self.history("--checkout", "0")
+        self.assertEqual(self.inspect()["occupied"], 0)
+        self.edit("--op", "add-layer")
+        self.assertEqual(self.history()["revisions"][3]["parent"], 0)
+        self.assertIn("@3", run("info", "--in", self.doc))
+        self.history("--undo")
+        run("history", "--project", self.doc, "--redo", fail=True)
+        self.history("--checkout", "1")
+        copy = self.folder / "branch.iflow"
+        self.history("--branch", copy, "--at", "2")
+        self.assertIn("@2", run("info", "--in", copy))
+        replay = self.folder / "replay.gif"
+        self.history("--animate", replay)
+        self.assertTrue(replay.read_bytes().startswith(b"GIF89a"))
+        run("ops", "--in", self.doc, "--op", "add-layer", "--out", self.doc, fail=True)
+        self.doc.write_bytes(copy.read_bytes())
+        self.assertIn("outside history", self.edit("--op", "add-layer", fail=True))
+
+    def test_select_merge_trim_and_fit(self):
+        self.edit("--op", "add-group id=tree", "--op", "add-layer id=leaf parent=@tree",
+                  "--op", "draw-path path=@leaf d='M2 2h6v4h-6z' fill=200,0,0",
+                  "--op", "set-group path=@tree offset=1,2",
+                  "--op", "instance path=@tree id=copy offset=10,8 tint=0,255,0")
+        self.assertEqual(self.inspect("--path", "@leaf")["bounds"], [3, 4, 6, 4])
+        self.assertEqual(self.inspect("--point", "12,11")["rgba"], [0, 255, 0, 255])
+        self.assertEqual(self.inspect("--region", "3,4,3,2")["occupied"], 6)
+        self.assertEqual(self.inspect("--hide", "@copy")["occupied"], 24)
+        self.edit("--op", "trim-canvas padding=1")
+        self.assertEqual(self.inspect()["bounds"], [1, 1, 15, 10])
+        self.edit("--op", "fit-canvas width=30 height=20")
+        self.assertEqual(self.inspect()["bounds"], [0, 0, 30, 20])
+        self.edit("--op", f'merge-project file="{self.doc}" id=other')
+        self.assertEqual(self.inspect("--path", "@other")["occupied"], 192)
+        self.edit("--op", f'merge-project file="{self.doc}" id=other', fail=True)
+
+    def test_paths_brush_and_schema(self):
+        schema = json.loads(run("help", "ops", "--json"))
+        self.assertEqual(schema["keyframe"]["parameters"]["frames"]["max"], 10000)
+        self.assertEqual(schema["add-layer"]["parameters"]["width"]["required"], False)
+        self.assertIn("charcoal", schema["draw-brush"]["parameters"]["brush"]["values"])
+        self.edit("--op", "add-layer id=ink", "--op",
+                  "draw-path path=@ink d='M0 0H40V20H0Z' clip='M0 0H8V4H0Z' fill=32,40,50")
+        self.assertEqual(self.inspect()["occupied"], 32)
+        self.edit("--op", "drop-shadow path=@ink offset=10,5 radius=0")
+        self.assertEqual(self.inspect("--point", "11,6")["rgba"], [0, 0, 0, 128])
+        for style in ("pencil", "charcoal", "watercolor", "ink", "stipple"):
+            self.edit("--op", f"add-layer id=brush-{style}", "--op",
+                      f"draw-brush brush={style} path=@brush-{style} points=2,10;42,10 thickness=9 pressure=0,1 rgba=40,90,100")
+            self.assertGreater(self.inspect("--path", "@brush-"+style)["occupied"], 0)
+        self.edit("--op", "draw-path path=@ink d='M0 0H48V32H0Z' pattern=stripes ink=10,20,30")
+        self.edit("--op", "draw-brush path=@ink points=1,1;4,4 pressure=1,1,1 rgba=10,20,30", fail=True)
+        self.edit("--op", "draw-path path=@ink d='M0 0H40' stroke=255,0,0 dash=0,0", fail=True)
+        self.edit("--op", "gradient-layer path=@ink stops=0,1,2,3;0,2,3,4", fail=True)
+        run("ops", "--width", "40", "--height", "40", "--ops-json", "-", "--check",
+            data='{"strokes":[{"kind":"line","points":[[0.5,0],[2,2]]}]}')
+
+    def test_mcp(self):
+        def call(name, **arguments):
+            return ("tools/call", {"name": name, "arguments": arguments})
+        messages = [
+            ("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                            "clientInfo": {"name": "test", "version": "1"}}),
+            ("notifications/initialized", {}), ("tools/list", {}),
+            call("edit", ops=[{"action": "add-layer", "id": "paper"}], expect=0),
+            call("inspect", thumbnail=True, size=20), call("info"),
+            call("edit", ops=[{"action": "emit", "file": str(self.folder / "bad.png")}]),
+            call("navigate", action="undo", expect=1)]
+        data = "".join(json.dumps(dict(jsonrpc="2.0", method=m, params=p,
+                                       **({} if i == 1 else {"id": i})))+"\n"
+                       for i, (m, p) in enumerate(messages))
+        lines = run("mcp", "--project", self.doc, data=data).splitlines()
+        replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
+        self.assertEqual(len(lines), 7)
+        self.assertEqual(len(replies[2]["tools"]), 6)
+        self.assertEqual(replies[3]["structuredContent"]["version"], 1)
+        self.assertTrue(base64.b64decode(replies[4]["content"][0]["data"]).startswith(b"\x89PNG"))
+        self.assertEqual(replies[5]["structuredContent"]["document"]["root"]["children"][0]["id"], "paper")
+        self.assertTrue(replies[6]["isError"])
+        self.assertFalse((self.folder / "bad.png").exists())
+        self.assertEqual(replies[7]["structuredContent"]["head"], 0)
+
+    def test_viewer(self):
+        with subprocess.Popen([BIN, "serve", "--project", self.doc, "--port", "0"],
+                              stdout=subprocess.PIPE, text=True) as process:
+            try:
+                url = process.stdout.readline().strip()
+                def get(endpoint):
+                    with urllib.request.urlopen(url+endpoint, timeout=10) as response:
+                        return response.read()
+                before = json.loads(get("status"))
+                self.edit("--op", "add-layer id=ink fill=10,20,30,255")
+                after = json.loads(get("status"))
+                self.assertNotEqual(before["stamp"], after["stamp"])
+                self.assertEqual(len(after["timeline"]), 2)
+                self.assertEqual(get("image?hide=@ink"), get("image?revision=0"))
+                self.assertNotEqual(get("image"), get("image?revision=0"))
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    get("image?revision=../../missing")
+                error.exception.close()
+            finally:
+                process.terminate()
+
+
+if __name__ == "__main__":
+    unittest.main()

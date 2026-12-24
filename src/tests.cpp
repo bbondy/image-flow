@@ -1130,6 +1130,43 @@ void testTextLabels() {
     require(missing, "Report missing glyphs");
 }
 
+void testDuskRender() {
+    const std::string path = "build/output/test-images/dusk.png";
+    require(runCLIArgs({"image_flow", "ops", "--width", "480", "--height", "300",
+                        "--ops-json", "samples/dusk.json", "--render", path}) == 0, "Render dusk");
+    const auto actual = PNGImage::load(path);
+    const auto expected = PNGImage::load("tests/fixtures/dusk.png");
+    const auto diff = compareImages(actual, expected);
+    std::size_t changed = 0;
+    for (int y = 0; y < actual.height(); ++y) {
+        for (int x = 0; x < actual.width(); ++x) {
+            require(actual.alphaAt(x,y) == 255, "Dusk background must be opaque");
+            auto a = actual.getPixel(x, y), b = expected.getPixel(x, y);
+            if (std::max({std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)}) > 12) ++changed;
+        }
+    }
+    std::cout << "Dusk mean channel error " << diff.meanAbs << ", pixels over tolerance " << changed << "\n";
+    require(diff.meanAbs < 0.6 && changed < diff.pixels / 200, "Visual regression in dusk.png");
+}
+
+void testKeyframes() {
+    const auto path = uniqueTestPath("build/output/test-images", "motion", ".gif");
+    require(runCLIArgs({"image_flow","ops","--width","32","--height","16",
+                        "--op","add-layer id=dot width=2 height=2 fill=255,0,0,255",
+                        "--op","frame","--op","keyframe path=@dot translate=16,0 frames=4 ease=in delay_cs=6",
+                        "--op","keyframe path=@dot frames=2 rotate=90 scale=2 opacity=0.5",
+                        "--animate",path,"--out",path+".iflow"}) == 0, "Render keyframes");
+    const auto frames = GIFImage::loadAnimated(path);
+    require(frames.size()==7 && frames[1].delayCs==6, "Keyframe timing");
+    const int expected[] = {0,1,4,9,16};
+    for (int i=0; i<5; ++i)
+        require(frames[i].image.getPixel(expected[i],0).r==255, "Quadratic ease-in position");
+    const auto doc = loadDocumentIFLOW(path+".iflow");
+    const auto& item = doc.layer(0);
+    require(std::abs(item.transform().b()-2)<1e-5 && std::abs(item.transform().c()+2)<1e-5 &&
+            item.opacity()==0.5f,"Persist interpolated endpoint");
+}
+
 void testAutomaticFrames() {
     const auto out = uniqueTestPath("build/output/test-images", "automatic", ".gif");
     std::vector<std::string> args = {"image_flow", "ops", "--width", "2", "--height", "1",
@@ -1231,6 +1268,8 @@ int main() {
         testGIFAnimatedRoundtripAndHeaders();
         testFrameOps();
         testAutomaticFrames();
+        testDuskRender();
+        testKeyframes();
         testCLIHelpOpsCommand();
 
         std::cout << "All tests passed\n";

@@ -52,8 +52,9 @@ $(SAMPLES_TARGET): $(SAMPLES_OBJS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(SAMPLES_OBJS) $(LDLIBS)
 
-test: $(TEST_TARGET)
+test: $(TEST_TARGET) $(TARGET)
 	./$(TEST_TARGET)
+	python3 tests/workflows.py
 
 $(TEST_TARGET): $(TEST_OBJS)
 	@mkdir -p $(dir $@)
