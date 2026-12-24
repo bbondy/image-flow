@@ -15,6 +15,7 @@ struct Operation {
 void validateOperation(const Operation& op);
 std::string parameterType(const std::string& action, const std::string& key);
 Operation parseOperation(const std::string& spec);
+std::string operationSchema(const std::string& action = {});
 std::string operationHelp(const std::string& action);
 
 void applyDocumentOperation(Document& document,

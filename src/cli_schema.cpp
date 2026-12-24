@@ -4,6 +4,8 @@
 #include "cli_shared.h"
 
 #include <algorithm>
+#include <climits>
+#include <nlohmann/json.hpp>
 #include <cmath>
 #include <limits>
 #include <sstream>
@@ -154,6 +156,7 @@ namespace {
 struct Field {
     std::string name, type;
     bool required;
+    std::string fallback;
 };
 
 const std::vector<Field>& fieldsFor(const std::string& action) {
@@ -168,7 +171,7 @@ const std::vector<Field>& fieldsFor(const std::string& action) {
                 const auto colon = field.find(':');
                 params.push_back({field.substr(0, std::min(eq, colon)),
                                   colon == std::string::npos ? "" : field.substr(colon + 1, eq - colon - 1),
-                                  eq == std::string::npos});
+                                  eq == std::string::npos, eq == std::string::npos ? "" : field.substr(eq + 1)});
             }
         }
         return result;
@@ -216,4 +219,92 @@ void validateOperation(const Operation& op) {
     if (op.action == "draw-arc" && !((kv.count("start_rad") && kv.count("end_rad")) ||
                                      (kv.count("start_deg") && kv.count("end_deg"))))
         throw std::runtime_error("draw-arc requires matching start/end angles");
+}
+
+std::string operationSchema(const std::string &action) {
+    using Json = nlohmann::json;
+    Json result = Json::object();
+    if (!action.empty()) schema(action);
+    for (const auto &[name, spec] : schemas) {
+        if (!action.empty() && name != action) continue;
+        auto &parameters = result[name]["parameters"] = Json::object();
+        for (const auto &field : fieldsFor(name)) {
+            auto type = field.type;
+            if (type.empty())
+                type = field.name == "path" || field.name == "parent" ? "selector"
+                       : field.name == "id"                           ? "id"
+                                                                      : "string";
+            Json p = {{"type", type}, {"required", field.required}};
+            if (!field.fallback.empty()) p["default"] = field.fallback;
+            if (type == "blend" || type.find('|') != std::string::npos) {
+                p["type"] = "enum";
+                p["values"] = splitByChar(type == "blend" ? blend : type, '|');
+            }
+            if (type == "id") p["pattern"] = "^[A-Za-z_][A-Za-z0-9_.-]{0,127}$";
+            if (type == "selector")
+                p["pattern"] = "^(/([0-9]+(/([0-9]+))*)?|@([1-9][0-9]*|[A-Za-z_][A-Za-z0-9_.-]{0,127}))$";
+            if (type == "positive" || type == "int") {
+                p["min"] = type == "positive" ? 1 : INT_MIN;
+                p["max"] = INT_MAX;
+            }
+            if (type == "gamma") p["exclusiveMin"] = 0;
+            if (type == "delay" || type == "font_size") {
+                p["min"] = 1;
+                p["max"] = type == "delay" ? 65535 : 4096;
+            }
+            if (type == "unit" || type == "byte" || type == "seed") {
+                p["min"] = 0;
+                p["max"] = type == "unit" ? 1u : type == "byte" ? 255u : UINT32_MAX;
+            }
+            if (type == "rgba" || type == "color") {
+                p["items"] = "byte";
+                p["minItems"] = type == "rgba" ? 4 : 3;
+                p["maxItems"] = 4;
+            }
+            if (type == "matrix" || type == "pair" || type == "xy" || type == "scale") {
+                p["items"] = type == "xy" ? "int" : "num";
+                p["maxItems"] = type == "matrix" ? 6 : 2;
+                p["minItems"] = type == "scale" ? 1 : p["maxItems"].get<int>();
+            }
+            if (type == "points" || type == "polygon" || type == "samples" || type == "stops" ||
+                type == "colors" || type == "blends") {
+                p["minItems"] = type == "polygon" ? 3 : type == "points" || type == "stops" ? 2 : 1;
+                p["items"] = type == "samples"  ? "pair"
+                             : type == "stops"  ? "offset [0,1] increasing followed by RGB(A)"
+                             : type == "colors" ? "rgba"
+                             : type == "blends" ? "blend"
+                                                : "xy";
+            }
+            if (type == "pressure" || type == "dash") {
+                p["minItems"] = 1;
+                p["items"] = "num";
+                p["itemMin"] = type == "pressure" ? 0. : .01;
+                p["itemMax"] = type == "pressure" ? 1 : 100000;
+            }
+            if (field.name == "frames") p["max"] = 10000;
+            if (field.name == "padding") {
+                p["min"] = 0;
+                p["max"] = 1000000;
+            }
+            if (name == "drop-shadow" && field.name == "radius") {
+                p["min"] = 0;
+                p["max"] = 256;
+            }
+            if (name == "draw-path" && field.name == "spacing") p["max"] = 4096;
+            if (field.name == "thickness") {
+                p["min"] = .01;
+                p["max"] = 4096;
+            }
+            parameters[field.name] = p;
+        }
+        if (name == "emit") result[name]["exactlyOne"] = {"file", "out"};
+        if (name == "draw-arc") result[name]["anyOf"] = {{"start_deg", "end_deg"}, {"start_rad", "end_rad"}};
+        if (name == "draw-path") {
+            result[name]["anyOf"] = {{"fill"}, {"stroke"}, {"stops"}, {"pattern"}};
+            result[name]["exclusive"] = {"fill", "stops"};
+        }
+        if (name == "gradient-layer") result[name]["incompatible"] = {{"stops", "from"}, {"stops", "to"}};
+        if (name == "draw-brush") result[name]["pressureCount"] = "1 or number of points";
+    }
+    return result.dump();
 }

@@ -50,7 +50,8 @@ int runCLIImpl(int argc, char** argv) {
         const std::string command = args[1];
         if (command == "help" || command == "--help" || command == "-h") {
             if (args.size() >= 3 && args[2] == "ops") {
-                if (args.size() > 3) std::cout << operationHelp(args[3]) << "\n";
+                if (args.back()=="--json") std::cout << operationSchema(args.size()>4 ? args[3] : "") << "\n";
+                else if (args.size() > 3) std::cout << operationHelp(args[3]) << "\n";
                 else writeOpsUsage();
                 return 0;
             }
