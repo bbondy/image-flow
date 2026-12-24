@@ -12,12 +12,18 @@
 namespace {
 // Parameters without '=' are required. Defaults are shown for fixed values.
 const std::string transform = "path matrix:matrix= translate:pair= scale:scale=1 skew:pair= rotate:num=0 pivot:pair=0,0";
+const std::string instance = "id parent=/ offset:xy= rotate:num=0 scale:scale=1 opacity:unit= tint:color=";
 const std::string properties = "path name= opacity:unit= visible:bool= offset:xy= blend:blend=";
 const std::string draw = "path rgba:color target:image|mask=image mask_fill:color= ";
 const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square=butt join:miter|round|bevel=miter "
                                   "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
+    {"instance", "path " + instance},
+    {"merge-project", "file " + instance},
+    {"trim-canvas", "padding:int=0"},
+    {"fit-canvas", "width:positive height:positive padding:int=0"},
+    {"keyframe", "path frames:positive translate:pair=0,0 rotate:num=0 pivot:pair=0,0 scale:scale=1 opacity:unit= ease:linear|in|out|in-out=linear delay_cs:delay="},
     {"duplicate-node", "path parent=/ index:int= id="},
     {"move-node", "path parent=/ index:int="},
     {"delete-node", "path"},
@@ -201,6 +207,8 @@ void validateOperation(const Operation& op) {
         throw std::runtime_error("Unknown key " + key + " for " + op.action + "." + hint);
     }
     if (!missing.empty()) throw std::runtime_error(op.action + " requires " + missing);
+    if (kv.count("padding")) parseIntInRange(kv.at("padding"),"padding",0,1000000);
+    if (kv.count("frames")) parseIntInRange(kv.at("frames"),"frames",1,10000);
     checkPaint(op);
     if (op.action == "drop-shadow" && kv.count("radius")) parseIntInRange(kv.at("radius"),"radius",0,256);
     if (op.action == "emit" && kv.count("file") + kv.count("out") != 1)

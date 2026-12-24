@@ -203,6 +203,7 @@ public:
     const LayerGroup& rootGroup() const;
 
     ImageBuffer composite() const;
+    void resizeCanvas(int width, int height);
 
     // New subtrees get fresh identities. Moves preserve their existing identities.
     void assignNewIds(LayerNode& node, const std::string& id = {});

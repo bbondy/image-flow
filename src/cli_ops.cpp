@@ -1,3 +1,4 @@
+#include "scene.h"
 #include "cli.h"
 #include "cli_args.h"
 #include "cli_help.h"
@@ -50,8 +51,11 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     const int defaultDelay = hasDelay ? parseIntInRange(delay, "frame delay", 1, 65535) : 10;
     const int loopCount = hasLoops ? parseIntInRange(loops, "loop count", 0, 65535) : 0;
     const bool hasFrames = std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
-        return op.action == "frame";
+        return op.action == "frame" || op.action == "keyframe";
     });
+    if (animate && std::any_of(ops.begin(), ops.end(), [](const Operation& op) {
+            return op.action == "trim-canvas" || op.action == "fit-canvas";
+        })) throw std::runtime_error("Resize the canvas before starting an animation");
     if (animate && extensionLower(animation) != "gif") throw std::runtime_error("--animate expects a .gif path");
     if (animate && (animation == renderPath || animation == outPath))
         throw std::runtime_error("Choose separate paths for animation and still/project outputs");
@@ -108,7 +112,9 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     };
     for (const auto& op : ops) {
         try {
-            if (op.action == "frame") {
+            if (op.action == "keyframe") {
+                keyframe(document, op, op.params.count("delay_cs") ? std::stoi(op.params.at("delay_cs")) : defaultDelay, capture);
+            } else if (op.action == "frame") {
                 const auto& params = op.params;
                 capture(params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : defaultDelay);
             } else {

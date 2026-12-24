@@ -1,0 +1,213 @@
+#include "scene.h"
+#include "cli_args.h"
+#include "cli_ops_resolve.h"
+#include "cli_parse.h"
+#include "cli_shared.h"
+#include <iostream>
+#include <nlohmann/json.hpp>
+
+using Json = nlohmann::json;
+namespace {
+struct Bounds {
+    int x, y, w, h;
+    int count = 0;
+};
+Bounds bounds(const ImageBuffer &image, Bounds region) {
+    int left = image.width(), top = image.height(), right = -1, bottom = -1, count = 0;
+    for (int y = region.y; y < region.y + region.h; ++y)
+        for (int x = region.x; x < region.x + region.w; ++x)
+            if (image.getPixel(x, y).a) {
+                ++count;
+                left = std::min(left, x);
+                top = std::min(top, y);
+                right = std::max(right, x);
+                bottom = std::max(bottom, y);
+            }
+    return {left, top, right - left + 1, bottom - top + 1, count};
+}
+template <class F> void visit(LayerNode &node, F fn) {
+    if (node.isLayer())
+        fn(node.asLayer());
+    else
+        fn(node.asGroup());
+}
+bool isolate(LayerGroup &group, const LayerNode *target) {
+    bool found = false;
+    for (size_t i = 0; i < group.nodeCount(); ++i) {
+        auto &n = group.node(i);
+        bool keep = &n == target || (n.isGroup() && isolate(n.asGroup(), target));
+        visit(n, [&](auto &item) { item.setVisible(keep); });
+        found |= keep;
+    }
+    return found;
+}
+void tint(LayerNode &node, PixelRGBA8 c) {
+    if (node.isGroup()) {
+        auto &group = node.asGroup();
+        for (size_t i = 0; i < group.nodeCount(); ++i)
+            tint(group.node(i), c);
+    } else {
+        auto &image = node.asLayer().image();
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x) {
+                auto pixel = c;
+                pixel.a = (image.getPixel(x, y).a * c.a + 127) / 255;
+                image.setPixel(x, y, pixel);
+            }
+    }
+}
+std::pair<double, double> scalePair(const std::string &value) {
+    if (value.find(',') != std::string::npos) return parseDoublePair(value);
+    return {std::stod(value), std::stod(value)};
+}
+template <class T>
+void animate(T &item, const Operation &op, int delay, const std::function<void(int)> &capture) {
+    const auto &p = op.params;
+    int frames = std::stoi(p.at("frames"));
+    auto ease = p.count("ease") ? toLower(p.at("ease")) : "linear";
+    auto [x, y] = parseDoublePair(p.count("translate") ? p.at("translate") : "0,0");
+    auto [px, py] = parseDoublePair(p.count("pivot") ? p.at("pivot") : "0,0");
+    auto [sx, sy] = scalePair(p.count("scale") ? p.at("scale") : "1");
+    double angle = p.count("rotate") ? std::stod(p.at("rotate")) : 0;
+    double start = item.opacity(), end = p.count("opacity") ? std::stod(p.at("opacity")) : start;
+    auto base = item.transform();
+    for (int i = 1; i <= frames; ++i) {
+        double t = double(i) / frames;
+        if (ease == "in")
+            t *= t;
+        else if (ease == "out")
+            t = t * (2 - t);
+        else if (ease == "in-out")
+            t = t * t * (3 - 2 * t);
+        Transform2D delta;
+        delta.translate(x * t, y * t)
+            .rotateDegrees(angle * t, px, py)
+            .scale(1 + (sx - 1) * t, 1 + (sy - 1) * t, px, py);
+        item.transform() = delta * base;
+        item.setOpacity(start + (end - start) * t);
+        capture(delay);
+    }
+}
+} // namespace
+
+Json inspectScene(Document &doc, const Json &options, const std::string &thumbnail) {
+    auto selector = options.value("path", "/");
+    if (selector != "/") isolate(doc.rootGroup(), &resolveNodePath(doc, selector));
+    for (auto &id : options.value("hide", std::vector<std::string>{}))
+        visit(resolveNodePath(doc, id), [](auto &item) { item.setVisible(false); });
+    auto image = doc.composite();
+    int w = doc.width(), h = doc.height();
+    Bounds region{0, 0, w, h};
+    if (options.contains("region")) {
+        auto r = options.at("region").get<std::vector<int>>();
+        if (r.size() != 4 || r[0] < 0 || r[1] < 0 || r[2] <= 0 || r[3] <= 0 || r[0] > w - r[2] ||
+            r[1] > h - r[3])
+            throw std::runtime_error("Expected region x,y,width,height within canvas");
+        region = {r[0], r[1], r[2], r[3]};
+    }
+    auto b = bounds(image, region);
+    Json result = {{"width", w},
+                   {"height", h},
+                   {"path", selector},
+                   {"occupied", b.count},
+                   {"area", region.w * region.h},
+                   {"bounds", nullptr}};
+    if (b.count) result["bounds"] = {b.x, b.y, b.w, b.h};
+    if (options.contains("point")) {
+        auto xy = options.at("point").get<std::vector<int>>();
+        if (xy.size() != 2 || !image.inBounds(xy[0], xy[1])) throw std::runtime_error("Point outside canvas");
+        auto c = image.getPixel(xy[0], xy[1]);
+        result["rgba"] = {c.r, c.g, c.b, c.a};
+    }
+    if (!thumbnail.empty()) {
+        int limit = options.value("size", 256);
+        if (limit < 1 || limit > 16384) throw std::runtime_error("Size must be 1..16384");
+        double factor = std::min(1., double(limit) / std::max(w, h));
+        if (factor < 1) {
+            Layer preview;
+            preview.image() = std::move(image);
+            resizeLayer(preview, std::max(1, int(std::round(w * factor))),
+                        std::max(1, int(std::round(h * factor))), ResizeFilter::BoxAverage);
+            image = std::move(preview.image());
+        }
+        if (!saveCompositeByExtension(image, thumbnail)) throw std::runtime_error("Cannot write preview");
+    }
+    return result;
+}
+
+int runInspect(const std::vector<std::string> &args) {
+    std::string path, thumbnail, v;
+    if (!getFlagValue(args, "--in", path)) throw std::runtime_error("inspect requires --in");
+    auto doc = loadDocumentIFLOW(path);
+    Json opts = Json::object();
+    for (size_t i = 2; i < args.size(); i += 2) {
+        auto flag = args[i];
+        if (i + 1 == args.size()) throw std::runtime_error("Missing value for " + flag);
+        v = args[i + 1];
+        if (flag == "--in") continue;
+        if (flag == "--path")
+            opts["path"] = v;
+        else if (flag == "--hide")
+            opts["hide"].push_back(v);
+        else if (flag == "--thumbnail")
+            thumbnail = v;
+        else if (flag == "--size")
+            opts["size"] = parseIntStrict(v, flag);
+        else if (flag == "--region" || flag == "--point") {
+            for (auto &n : splitByChar(v, ','))
+                opts[flag.substr(2)].push_back(parseIntStrict(n, flag));
+        } else
+            throw std::runtime_error("Unknown inspect flag " + flag);
+    }
+    std::cout << inspectScene(doc, opts, thumbnail).dump() << "\n";
+    return 0;
+}
+
+bool applyScene(Document &doc, const Operation &op) {
+    const auto &p = op.params;
+    if (op.action == "instance" || op.action == "merge-project") {
+        LayerNode node = op.action == "instance" ? resolveNodePath(doc, p.at("path"))
+                                                 : LayerNode(loadDocumentIFLOW(p.at("file")).rootGroup());
+        doc.assignNewIds(node, p.at("id"));
+        visit(node, [&](auto &item) {
+            item.setVisible(true);
+            item.setName(p.at("id"));
+            if (p.count("opacity")) item.setOpacity(std::stof(p.at("opacity")));
+            if (p.count("offset")) {
+                auto [x, y] = parseIntPair(p.at("offset"));
+                item.setOffset(x, y);
+            }
+            if (p.count("rotate")) item.transform().rotateDegrees(std::stod(p.at("rotate")));
+            if (p.count("scale")) {
+                auto [x, y] = scalePair(p.at("scale"));
+                item.transform().scale(x, y);
+            }
+        });
+        if (p.count("tint")) tint(node, parseRGBA(p.at("tint"), true));
+        auto &parent = resolveGroupPath(doc, p.count("parent") ? p.at("parent") : "/");
+        parent.insertNode(parent.nodeCount(), std::move(node));
+        return true;
+    }
+    if (op.action != "trim-canvas" && op.action != "fit-canvas") return false;
+    auto b = bounds(doc.composite(), {0, 0, doc.width(), doc.height()});
+    if (!b.count) throw std::runtime_error("Canvas is transparent");
+    int pad = p.count("padding") ? parseIntInRange(p.at("padding"), "padding", 0, 1000000) : 0;
+    int w = p.count("width") ? std::stoi(p.at("width")) : b.w + 2 * pad;
+    int h = p.count("height") ? std::stoi(p.at("height")) : b.h + 2 * pad;
+    if (w <= pad * 2 || h <= pad * 2) throw std::runtime_error("Padding leaves no usable space");
+    double scale = std::min(double(w - 2 * pad) / b.w, double(h - 2 * pad) / b.h);
+    Transform2D fit;
+    fit.translate((w - b.w * scale) / 2, (h - b.h * scale) / 2).scale(scale, scale).translate(-b.x, -b.y);
+    doc.resizeCanvas(w, h);
+    for (size_t i = 0; i < doc.nodeCount(); ++i)
+        visit(doc.node(i), [&](auto &item) {
+            item.transform() =
+                fit * Transform2D::translation(item.offsetX(), item.offsetY()) * item.transform();
+            item.setOffset(0, 0);
+        });
+    return true;
+}
+
+void keyframe(Document &doc, const Operation &op, int delay, const std::function<void(int)> &capture) {
+    visit(resolveNodePath(doc, op.params.at("path")), [&](auto &item) { animate(item, op, delay, capture); });
+}

@@ -1,3 +1,4 @@
+#include "scene.h"
 #include "cli_ops_core.h"
 #include "paint.h"
 
@@ -334,6 +335,7 @@ void applyDocumentOperation(Document& document, const Operation& op,
     const auto actionTypeIt = actionTypes.find(action);
     const ActionType actionType = actionTypeIt == actionTypes.end() ? ActionType::Unknown : actionTypeIt->second;
 
+    if (applyScene(document, op)) return;
     if (applyPaint(document, op)) return;
     if (tryApplyEffectsOperation(action, document, kv)) {
         return;

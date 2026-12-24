@@ -1,3 +1,4 @@
+#include "scene.h"
 #include "cli_impl.h"
 
 #include "cli_args.h"
@@ -19,6 +20,7 @@ int runCommand(const std::vector<std::string>& args) {
     }
 
     const std::string sub = args[1];
+    if (sub == "inspect") return runInspect(args);
     if (sub == "new") {
         return runIFLOWNew(args);
     }

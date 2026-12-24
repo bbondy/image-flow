@@ -717,6 +717,12 @@ const LayerGroup& Document::rootGroup() const {
     return m_root;
 }
 
+void Document::resizeCanvas(int width, int height) {
+    checkedPixelCount(width, height, "canvas");
+    m_width = width;
+    m_height = height;
+}
+
 ImageBuffer Document::composite() const {
     ImageBuffer out(m_width, m_height, PixelRGBA8(0, 0, 0, 0));
 
