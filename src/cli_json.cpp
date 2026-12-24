@@ -48,10 +48,10 @@ std::string parameter(const Json& value, const std::string& type) {
     if (value.is_number() && (type == "int" || type == "positive" || type == "num" ||
                               type == "unit" || type == "gamma" || type == "byte" ||
                               type == "seed" || type == "delay" || type == "font_size" ||
-                              type == "scale")) return value.dump();
+                              type == "pressure" || type == "scale")) return value.dump();
     if (type == "rgba" || type == "color" || type == "xy" || type == "pair" ||
-        type == "matrix" || type == "scale") return numbers(value);
-    if (value.is_array() && (type == "points" || type == "polygon" || type == "colors" || type == "blends")) {
+        type == "dash" || type == "pressure" || type == "matrix" || type == "scale") return numbers(value);
+    if (value.is_array() && (type == "samples" || type == "stops" || type == "points" || type == "polygon" || type == "colors" || type == "blends")) {
         std::string result;
         for (const auto& item : value) {
             if (!result.empty()) result += ';';
@@ -123,6 +123,21 @@ std::vector<Operation> readJsonOps(std::istream& input, const std::string& sourc
         data = parseJson(input);
     } catch (const std::exception& error) {
         throw std::runtime_error(source + ": " + error.what());
+    }
+    // Import the original collaborative pencil recordings as ordinary editable operations.
+    if (data.is_object() && data.size()==1 && data.contains("strokes")) {
+        const auto& strokes=data.at("strokes");
+        if (!strokes.is_array() || strokes.empty()) throw std::runtime_error(source+": expected strokes");
+        Json converted=Json::array({{{"action","add-layer"},{"id","paper"},{"fill",{250,248,239,255}}},
+                                   {{"action","add-layer"},{"id","sketch"}}});
+        for (const auto& stroke : strokes) {
+            const auto kind=stroke.at("kind").get<std::string>();
+            if (kind!="line" && kind!="light" && kind!="shade") throw std::runtime_error(source+": unknown stroke kind");
+            converted.push_back({{"action","draw-brush"},{"path","@sketch"},{"points",stroke.at("points")},
+                                 {"thickness",kind=="light"?1.44:kind=="shade"?2.3:2.1},
+                                 {"rgba",{36,35,32,kind=="light"?146:kind=="shade"?82:255}}});
+        }
+        data=std::move(converted);
     }
     if (!data.is_array() || data.empty()) throw std::runtime_error(source + ": expected a nonempty array of operations");
     std::vector<Operation> ops;

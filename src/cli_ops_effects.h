@@ -6,6 +6,8 @@
 #include <string>
 #include <unordered_map>
 
+void blurShadow(ImageBuffer& image, int radius);
+
 bool tryApplyEffectsOperation(
     const std::string& action,
     Document& document,

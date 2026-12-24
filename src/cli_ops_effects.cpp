@@ -991,6 +991,8 @@ bool tryApplyLambdaDispatchedOperation(
 }
 } // namespace
 
+void blurShadow(ImageBuffer& image, int radius) { applyGaussianBlurToBuffer(image, radius, 0); }
+
 bool tryApplyEffectsOperation(
     const std::string& action,
     Document& document,

@@ -1,4 +1,5 @@
 #include "cli_ops_core.h"
+#include "paint.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
 
@@ -30,7 +31,13 @@ const std::unordered_map<std::string, std::string> schemas = {
                      "fit_mode:stretch|contain|cover=stretch anchor:center|top|bottom|left|right=center background:color="},
     {"fill-layer", "path rgba:rgba"}, {"mask-clear", "path"}, {"mask-enable", "path fill:rgba="},
     {"set-pixel", "path x:int y:int rgba:rgba"}, {"mask-set-pixel", "path x:int y:int rgba:rgba"},
-    {"gradient-layer", "path type:linear|radial=linear from:color= to:color= from_point:pair= to_point:pair= center:pair= radius:num="},
+    {"draw-brush", draw + "points:samples pressure:pressure=1 thickness:gamma=2.1 texture:unit=1 brush:pencil|ink|watercolor|charcoal|stipple=pencil"},
+    {"draw-path", "path d fill:color= stroke:color= stroke_width:gamma=1 dash:dash= dash_offset:num=0 "
+                  "cap:butt|round|square=butt join:miter|round|bevel=miter antialias:bool=true clip= "
+                  "pattern:dots|stripes= spacing:positive=12 ink:color=0,0,0,255 target:image|mask=image mask_fill:color= "
+                  "stops:stops= type:linear|radial=linear from_point:pair= to_point:pair= center:pair= radius:gamma="},
+    {"drop-shadow", "path offset:xy=4,4 radius:int=5 rgba:color=0,0,0,128"},
+    {"gradient-layer", "path stops:stops= type:linear|radial=linear from:color= to:color= from_point:pair= to_point:pair= center:pair= radius:num="},
     {"checker-layer", "path cell:positive=32 cell_width:positive= cell_height:positive= a:color= b:color= offset_x:int=0 offset_y:int=0"},
     {"noise-layer", "path amount:num=0.2 seed:seed=1337 monochrome:bool=false affect_alpha:bool=false"},
     {"fractal-noise", "path scale:num=64 octaves:positive=5 lacunarity:num=2 gain:num=0.5 amount:num=0.2 seed:seed=1337 monochrome:bool=true"},
@@ -194,6 +201,8 @@ void validateOperation(const Operation& op) {
         throw std::runtime_error("Unknown key " + key + " for " + op.action + "." + hint);
     }
     if (!missing.empty()) throw std::runtime_error(op.action + " requires " + missing);
+    checkPaint(op);
+    if (op.action == "drop-shadow" && kv.count("radius")) parseIntInRange(kv.at("radius"),"radius",0,256);
     if (op.action == "emit" && kv.count("file") + kv.count("out") != 1)
         throw std::runtime_error("emit requires either file or out");
     if (op.action == "draw-arc" && !((kv.count("start_rad") && kv.count("end_rad")) ||

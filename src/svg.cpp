@@ -521,6 +521,8 @@ double svgNumber(const std::string& value) {
     return n;
 }
 
+} // namespace
+
 void svgPath(cairo_t* cr, const std::string& data) {
     const char* p = data.c_str();
     auto skip = [&]() { while (*p == ',' || std::isspace(static_cast<unsigned char>(*p))) ++p; };
@@ -573,6 +575,7 @@ void svgPath(cairo_t* cr, const std::string& data) {
     }
 }
 
+namespace {
 SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHeight, bool useForcedSize) {
     std::ifstream in(filename);
     if (!in) {

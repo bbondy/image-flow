@@ -2,7 +2,10 @@
 
 #include <cairo/cairo.h>
 #include <memory>
+#include <string>
 #include <stdexcept>
+
+void svgPath(cairo_t*, const std::string&);
 
 // Keep the context alive until all pixels have been consumed.
 class CairoSurface {

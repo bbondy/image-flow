@@ -50,7 +50,7 @@ void writeOpsUsage() {
         << "Common actions:\n"
         << "  - Structure: add-layer add-group add-grid-layers duplicate-node move-node delete-node set-layer set-group import-image resize-layer\n"
         << "  - Transform: set-transform concat-transform clear-transform\n"
-        << "  - Drawing: draw-text draw-fill draw-line draw-rect draw-fill-rect draw-round-rect draw-fill-round-rect draw-ellipse\n"
+        << "  - Drawing: draw-path draw-brush drop-shadow draw-text draw-fill draw-line draw-rect draw-fill-rect draw-round-rect draw-fill-round-rect draw-ellipse\n"
         << "             draw-fill-ellipse draw-polyline draw-polygon draw-fill-polygon draw-flood-fill draw-circle\n"
         << "             draw-fill-circle draw-arc draw-quadratic-bezier draw-bezier\n"
         << "  - Effects: apply-effect replace-color channel-mix levels gamma curves gaussian-blur edge-detect morphology\n"
