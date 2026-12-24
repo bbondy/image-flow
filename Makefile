@@ -36,7 +36,15 @@ DEPS := $(OBJS:.o=.d) $(SAMPLES_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
 all: $(TARGET) $(SAMPLES_TARGET)
 
-$(TARGET): $(OBJS)
+$(BIN_DIR)/viewer.py: viewer/server.py
+	@mkdir -p $(BIN_DIR)
+	cp $< $@
+
+$(BIN_DIR)/viewer.html: viewer/index.html
+	@mkdir -p $(BIN_DIR)
+	cp $< $@
+
+$(TARGET): $(OBJS) | $(BIN_DIR)/viewer.py $(BIN_DIR)/viewer.html
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -Isrc $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
 

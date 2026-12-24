@@ -11,6 +11,7 @@ void writeUsage() {
         << "  image_flow new --width <w> --height <h> --out <project.iflow>\n"
         << "  image_flow new --from-image <file> [--fit <w>x<h> --fit-mode stretch|contain|cover] --out <project.iflow>\n"
         << "  image_flow info --in <project.iflow> [--json]\n"
+        << "  image_flow serve --project <project> [--port 8080] [--animation file.gif]\n"
         << "  image_flow mcp --project <project>\n"
         << "  image_flow edit --project <project> [--author name] [--expect version] --ops-json <path|->\n"
         << "  image_flow history --project <project> [--undo|--redo|--checkout N|--branch new.iflow --at N|--animate replay.gif]\n"

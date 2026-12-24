@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image Flow</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#35353c;--panel:#212127;--muted:#acabb8;--accent:#c2adff}
+body{margin:0;background:#18181d;color:#f4f4f7;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+header,footer,.row,.bar{display:flex;align-items:center;gap:12px}
+header,footer,aside{background:var(--panel)}
+header{padding:16px 22px;border-bottom:1px solid var(--line)}
+header strong{font-size:17px;letter-spacing:-.6px}
+#name{padding-left:18px;border-left:1px solid #44434e;margin-left:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#live{margin-left:auto;color:#9bdebe;font-size:12px;white-space:nowrap}
+#live::before{content:"";background:currentColor;display:inline-block;border-radius:50%;width:7px;height:7px;margin-right:7px}
+main{display:grid;grid-template-columns:1fr 280px;min-height:0}
+article{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{padding:12px 20px;justify-content:space-between;color:var(--muted);font-size:12px}
+.mono{font:12px ui-monospace,monospace;color:var(--muted)}
+#stage{overflow:auto;min-height:0;flex:1;display:flex;padding:24px 42px 46px;background:radial-gradient(#ffffff11 .8px,transparent .9px) center / 16px 16px}
+canvas{flex:none;margin:auto;box-shadow:0 12px 44px #0004;cursor:crosshair;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 / 20px 20px}
+canvas.sharp{image-rendering:pixelated}
+aside{border-left:1px solid var(--line);overflow:auto}
+aside .bar{padding:19px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+h2{font-size:14px;color:white;margin:0}
+button,a,select{display:inline-flex;align-items:center;justify-content:center;color:#ebeaf5;text-decoration:none;background:#313139;border:1px solid #40404a;gap:7px;font:inherit;border-radius:7px;cursor:pointer;padding:8px 12px;white-space:nowrap}
+button:hover,a:hover,select:hover{background:#42424c}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+#reset{padding:0;background:none;border:none;color:var(--accent)}
+#layers label{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid #ffffff0d;cursor:pointer}
+#layers label:hover{background:#ffffff07}
+#layers b{display:block;font-weight:500;overflow-wrap:anywhere;margin-bottom:4px}
+#layers small{color:var(--muted);font:11px monospace;overflow-wrap:anywhere}
+#layers input{margin-left:auto;flex:none}
+input{accent-color:var(--accent);cursor:pointer}
+#layers label:has(:not(:checked)[type=checkbox]){opacity:.55}
+svg{flex:none}
+footer{border-top:1px solid var(--line);padding:16px 22px;min-height:72px}
+#play{border:0;background:var(--accent);color:#18181d;width:36px;height:36px}
+#scrub{flex:1;min-width:65px}
+#detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:30vw}
+#readout{padding:0 20px 14px;min-height:30px}
+#warning{position:fixed;bottom:82px;left:18px;background:#572e35;border-radius:6px;padding:8px}
+#warning:empty{display:none}
+@media(max-width:760px){
+header,footer,.bar{padding:10px;gap:7px}header strong,#detail{display:none}
+main{grid-template-columns:100%;grid-template-rows:minmax(220px,1fr) minmax(100px,28%)}
+aside{border-top:1px solid var(--line)}aside .bar,#layers label{padding:8px 12px}
+#stage{padding:12px}#name{padding:0;border:none}button,a,select{padding:6px}
+}
+</style>
+<header>
+<svg width="26" height="26" viewBox="0 0 28 28" fill="none"><path d="M2 19 14 25 26 19M2 13 14 19 26 13" stroke="#b399fa" stroke-width="2.5" stroke-linejoin="round"/><path d="M1 8 14 1 27 8 14 15Z" fill="#d3c2ff"/></svg>
+<strong>Image Flow</strong><span id="name"></span><span id="live" role="status">Connecting</span>
+<a id="save" download="canvas.png">Save PNG</a></header>
+<main>
+<article>
+<div class="bar"><span id="size" class="mono"></span><div class="row">
+<button id="minus" aria-label="Zoom out">−</button><span class="mono" id="zoom"></span><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button>
+</div></div>
+<div id="stage"><canvas id="canvas" aria-label="Project preview"></canvas></div>
+<div class="mono" id="readout"></div>
+</article>
+<aside><div class="bar"><h2>Layers</h2><button id="reset">Reset view</button></div><div id="layers"></div></aside>
+</main>
+<footer>
+<select id="mode" aria-label="Preview source"><option>Project</option></select>
+<button id="play" aria-label="Play" disabled>▶</button>
+<input type="range" id="scrub" aria-label="Timeline" min="0" max="0" value="0" disabled>
+<span id="counter" class="mono"></span><span id="detail" class="mono"></span>
+</footer>
+<div id="warning" role="alert"></div>
+<script>
+const el=id=>document.getElementById(id);
+const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+const scrub=el('scrub'),mode=el('mode'),stage=el('stage');
+let state={},hidden=new Set(),shown=new Set(),scale=0,sequence=0,decoder,playing=false,timer,busy=false;
+const animated=()=>mode.value==='Animation';
+const historyMode=()=>mode.value==='History';
+async function fetchOk(url){
+  const res=await fetch(url);
+  if(!res.ok)throw Error('Cannot load '+url.split('?')[0]);
+  return res;
+}
+function zoom(factor){
+  scale=factor;
+  const pad=window.innerWidth<=760?24:84;
+  const z=factor||Math.min((stage.clientWidth-pad)/canvas.width,(stage.clientHeight-pad)/canvas.height);
+  const ratio=Math.max(.01,z);
+  canvas.style.width=canvas.width*ratio+'px';
+  canvas.style.height=canvas.height*ratio+'px';
+  canvas.classList.toggle('sharp',ratio>=3);
+  el('zoom').textContent=Math.round(100*ratio)+'%';
+}
+new ResizeObserver(()=>zoom(scale)).observe(stage);
+for(const [id,k] of [['minus',.8],['plus',1.25]])el(id).onclick=()=>zoom(Math.max(.05,Math.min(16,canvas.clientWidth/canvas.width*k)));
+el('fit').onclick=()=>zoom(0);
+el('save').onclick=()=>{el('save').href=canvas.toDataURL()};
+canvas.onpointermove=e=>{
+  const rect=canvas.getBoundingClientRect();
+  const x=Math.floor((e.clientX-rect.left)*canvas.width/rect.width);
+  const y=Math.floor((e.clientY-rect.top)*canvas.height/rect.height);
+  const rgba=ctx.getImageData(x,y,1,1).data;
+  el('readout').textContent='x '+x+'   y '+y+'     rgba('+rgba.join(', ')+')';
+};
+function tree(root){
+  const panel=el('layers');
+  panel.replaceChildren();
+  if(!root){panel.innerHTML='<div class="bar">Animation frames are flattened.</div>';return}
+  function populate(group,depth){
+    for(const n of [...group.children].reverse()){
+      const label=document.createElement('label'),text=document.createElement('span');
+      label.style.paddingLeft=16+depth*14+'px';
+      label.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#bcacd9" stroke-width="1.3"><path d="'+(n.children?'M1 3h6l2 2h6v9H1z':'M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3')+'"/></svg>';
+      const b=document.createElement('b'),small=document.createElement('small');
+      b.textContent=n.name;
+      small.textContent=n.selector+' · '+Math.round(n.opacity*100)+'%';
+      text.append(b,small);
+      const box=document.createElement('input');
+      box.type='checkbox';box.checked=shown.has(n.selector)||(n.visible&&!hidden.has(n.selector));
+      box.onchange=()=>{
+        hidden.delete(n.selector);shown.delete(n.selector);
+        if(n.visible!==box.checked)(box.checked?shown:hidden).add(n.selector);
+        refresh();
+      };
+      label.append(text,box);panel.append(label);
+      if(n.children)populate(n,depth+1);
+    }
+  }
+  populate(root,0);
+  if(!panel.children.length)panel.innerHTML='<div class="bar">No layers yet.</div>';
+}
+function stop(){
+  playing=false;clearTimeout(timer);el('play').textContent='▶';el('play').setAttribute('aria-label','Play');
+}
+function paint(frame,w,h){
+  canvas.width=w;canvas.height=h;ctx.drawImage(frame,0,0);frame.close();
+  el('size').textContent=w+' × '+h+' px';zoom(scale);
+}
+async function refresh(){
+  const token=++sequence,i=+scrub.value;
+  let delay=350;
+  try{
+    if(animated()){
+      const {image}=await decoder.decode({frameIndex:i});
+      if(token!==sequence){image.close();return}
+      delay=(image.duration||100000)/1000;
+      paint(image,image.displayWidth,image.displayHeight);
+      tree(null);
+      el('detail').textContent=Math.round(delay)+' ms';
+    }else{
+      const p=new URLSearchParams();
+      const revision=historyMode()?state.timeline[i]:null;
+      if(revision)p.set('revision',revision[0]);
+      const info=await (await fetchOk('/tree?'+p)).json();
+      if(token!==sequence)return;
+      function overrides(group){
+        for(const node of group.children){
+          if(hidden.has(node.selector))p.append('hide',node.selector);
+          if(shown.has(node.selector))p.append('show',node.selector);
+          if(node.children)overrides(node);
+        }
+      }
+      overrides(info.root);
+      const frame=await createImageBitmap(await (await fetchOk('/image?'+p)).blob());
+      if(token!==sequence){frame.close();return}
+      paint(frame,frame.width,frame.height);
+      tree(info.root);
+      el('detail').textContent=revision?'r'+revision[0]+' · '+revision[1]+' · '+revision[2]+' edits':'Current project';
+    }
+    el('counter').textContent=(i+1)+' / '+(+scrub.max+1);
+    el('warning').textContent='';
+    clearTimeout(timer);
+    if(playing)timer=setTimeout(()=>{scrub.value=i>=+scrub.max?0:i+1;refresh()},delay);
+  }catch(e){if(token===sequence){stop();state.stamp='';el('warning').textContent=e.message}}
+}
+function select(){
+  stop();
+  scrub.max=animated()?decoder.tracks.selectedTrack.frameCount-1:historyMode()?state.timeline.length-1:0;
+  scrub.disabled=el('play').disabled=+scrub.max===0;
+  scrub.value=historyMode()?scrub.max:0;
+  refresh();
+}
+scrub.oninput=()=>{stop();refresh()};
+mode.onchange=select;
+el('play').onclick=()=>{
+  if(playing){stop();return}
+  playing=true;el('play').textContent='Ⅱ';el('play').setAttribute('aria-label','Pause');
+  if(scrub.value===scrub.max)scrub.value=0;
+  refresh();
+};
+el('reset').onclick=()=>{hidden.clear();shown.clear();mode.value='Project';scale=0;select()};
+async function poll(){
+  if(busy)return;busy=true;
+  try{
+    const next=await (await fetchOk('/status?known='+(state.stamp||''))).json();
+    el('live').textContent='Live';
+    if(next.stamp===state.stamp && next.animation===state.animation){el('warning').textContent='';return}
+    if(next.stamp===state.stamp)next.timeline=state.timeline;
+    const previous=mode.value;
+    el('name').textContent=next.name;document.title=next.name+' · Image Flow';
+    if(next.animation && next.animation!==state.animation){
+      if('ImageDecoder' in window){
+        const data=await (await fetchOk('/animation')).arrayBuffer();
+        const replacement=new ImageDecoder({data,type:'image/gif'});
+        await replacement.tracks.ready;
+        decoder?.close();decoder=replacement;
+      }else el('readout').textContent='GIF scrubbing requires WebCodecs ImageDecoder.';
+    }
+    state=next;
+    mode.replaceChildren(new Option('Project'));
+    if(next.timeline.length)mode.add(new Option('History'));
+    if(decoder)mode.add(new Option('Animation'));
+    if([...mode.options].some(o=>o.value===previous))mode.value=previous;
+    select();
+  }catch(e){el('live').textContent='Reconnecting';el('warning').textContent=e.message}
+  finally{busy=false}
+}
+poll();setInterval(poll,750);
+</script>
+</html>

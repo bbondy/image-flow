@@ -93,6 +93,8 @@ void animate(T &item, const Operation &op, int delay, const std::function<void(i
 Json inspectScene(Document &doc, const Json &options, const std::string &thumbnail) {
     auto selector = options.value("path", "/");
     if (selector != "/") isolate(doc.rootGroup(), &resolveNodePath(doc, selector));
+    for (auto &id : options.value("show", std::vector<std::string>{}))
+        visit(resolveNodePath(doc, id), [](auto &item) { item.setVisible(true); });
     for (auto &id : options.value("hide", std::vector<std::string>{}))
         visit(resolveNodePath(doc, id), [](auto &item) { item.setVisible(false); });
     auto image = doc.composite();
@@ -147,8 +149,8 @@ int runInspect(const std::vector<std::string> &args) {
         if (flag == "--in") continue;
         if (flag == "--path")
             opts["path"] = v;
-        else if (flag == "--hide")
-            opts["hide"].push_back(v);
+        else if (flag == "--hide" || flag == "--show")
+            opts[flag.substr(2)].push_back(v);
         else if (flag == "--thumbnail")
             thumbnail = v;
         else if (flag == "--size")
