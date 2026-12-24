@@ -79,11 +79,11 @@ void animate(T &item, const Operation &op, int delay, const std::function<void(i
             t = t * (2 - t);
         else if (ease == "in-out")
             t = t * t * (3 - 2 * t);
-        Transform2D delta;
-        delta.translate(x * t, y * t)
-            .rotateDegrees(angle * t, px, py)
-            .scale(1 + (sx - 1) * t, 1 + (sy - 1) * t, px, py);
-        item.transform() = delta * base;
+        // Translate in parent coordinates. Rotate and scale around the local pivot,
+        // preserving any movement from earlier keyframes.
+        Transform2D pose = Transform2D::translation(x * t, y * t) * base;
+        pose.rotateDegrees(angle * t, px, py).scale(1 + (sx - 1) * t, 1 + (sy - 1) * t, px, py);
+        item.transform() = pose;
         item.setOpacity(start + (end - start) * t);
         capture(delay);
     }

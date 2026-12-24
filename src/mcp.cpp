@@ -2,6 +2,7 @@
 #include "cli_json.h"
 #include "scene.h"
 #include "session.h"
+#include <climits>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -82,6 +83,12 @@ struct Preview {
     }
 };
 
+int versionNumber(const Json &value) {
+    if (!value.is_number_integer() || value < 0 || value > INT_MAX)
+        throw std::runtime_error("Expected a nonnegative integer version or revision");
+    return value.get<int>();
+}
+
 Json callTool(const std::string &project, const std::string &name, const Json &args) {
     if (!args.is_object()) throw std::runtime_error("Expected tool arguments");
     Json result, content = Json::array();
@@ -108,7 +115,7 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
             } else
                 result["inspection"] = inspectScene(doc, args, "");
         } else if (name == "edit") {
-            if (args.contains("expect")) session.expect(args.at("expect").get<int>());
+            if (args.contains("expect")) session.expect(versionNumber(args.at("expect")));
             if (!args.at("ops").is_array()) throw std::runtime_error("Expected an ops array");
             std::istringstream in(args.at("ops").dump());
             auto ops = readJsonOps(in, "ops");
@@ -117,9 +124,9 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
                     throw std::runtime_error("File access is disabled for MCP tools");
             result = session.edit(ops, args.value("author", "mcp"));
         } else if (name == "navigate") {
-            session.expect(args.at("expect").get<int>());
+            session.expect(versionNumber(args.at("expect")));
             auto action = args.at("action").get<std::string>();
-            result = session.navigate(action, action == "checkout" ? args.at("revision").get<int>() : -1);
+            result = session.navigate(action, action == "checkout" ? versionNumber(args.at("revision")) : -1);
         } else
             throw std::runtime_error("Unknown tool");
     }

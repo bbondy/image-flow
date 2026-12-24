@@ -16,7 +16,7 @@
 namespace {
 int runCommand(const std::vector<std::string>& args) {
     if (args.size() < 2) {
-        std::cerr << "Usage: image_flow <new|info|render|ops|help> ...\n";
+        std::cerr << "Usage: image_flow <new|info|inspect|render|ops|edit|history|mcp|serve|help> ...\n";
         return 1;
     }
 

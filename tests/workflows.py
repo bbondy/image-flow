@@ -94,7 +94,9 @@ class Workflows(unittest.TestCase):
     def test_paths_brush_and_schema(self):
         schema = json.loads(run("help", "ops", "--json"))
         self.assertEqual(schema["keyframe"]["parameters"]["frames"]["max"], 10000)
-        self.assertEqual(schema["add-layer"]["parameters"]["width"]["required"], False)
+        self.assertFalse(schema["add-layer"]["parameters"]["width"]["required"])
+        self.assertEqual(schema["keyframe"]["parameters"]["translate"]["default"], [0, 0])
+        self.assertIs(schema["draw-path"]["parameters"]["antialias"]["default"], True)
         self.assertIn("charcoal", schema["draw-brush"]["parameters"]["brush"]["values"])
         self.edit("--op", "add-layer id=ink", "--op",
                   "draw-path path=@ink d='M0 0H40V20H0Z' clip='M0 0H8V4H0Z' fill=32,40,50")

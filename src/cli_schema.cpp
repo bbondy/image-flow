@@ -210,6 +210,7 @@ void validateOperation(const Operation& op) {
         throw std::runtime_error("Unknown key " + key + " for " + op.action + "." + hint);
     }
     if (!missing.empty()) throw std::runtime_error(op.action + " requires " + missing);
+    if (kv.count("index")) parseIntInRange(kv.at("index"), "index", 0, INT_MAX);
     if (kv.count("padding")) parseIntInRange(kv.at("padding"),"padding",0,1000000);
     if (kv.count("frames")) parseIntInRange(kv.at("frames"),"frames",1,10000);
     checkPaint(op);
@@ -235,7 +236,17 @@ std::string operationSchema(const std::string &action) {
                        : field.name == "id"                           ? "id"
                                                                       : "string";
             Json p = {{"type", type}, {"required", field.required}};
-            if (!field.fallback.empty()) p["default"] = field.fallback;
+            if (!field.fallback.empty()) {
+                const auto& value = field.fallback;
+                if (type=="bool") p["default"] = parseBoolFlag(value);
+                else if (type=="int" || type=="positive" || type=="delay" || type=="seed" || type=="byte")
+                    p["default"] = std::stoll(value);
+                else if (type=="unit" || type=="num" || type=="gamma" || type=="scale" || type=="pressure")
+                    p["default"] = std::stod(value);
+                else if (type=="xy" || type=="pair" || type=="color" || type=="rgba") {
+                    for (const auto& part:splitByChar(value,',')) p["default"].push_back(Json::parse(part));
+                } else p["default"] = value;
+            }
             if (type == "blend" || type.find('|') != std::string::npos) {
                 p["type"] = "enum";
                 p["values"] = splitByChar(type == "blend" ? blend : type, '|');
@@ -281,6 +292,7 @@ std::string operationSchema(const std::string &action) {
                 p["itemMin"] = type == "pressure" ? 0. : .01;
                 p["itemMax"] = type == "pressure" ? 1 : 100000;
             }
+            if (field.name=="index") p["min"]=0;
             if (field.name == "frames") p["max"] = 10000;
             if (field.name == "padding") {
                 p["min"] = 0;

@@ -209,6 +209,7 @@ int runSession(const std::vector<std::string> &args) {
         } else
             throw std::runtime_error("Unknown or conflicting option " + flag);
     }
+    if (!at.empty() && action != "branch") throw std::runtime_error("--at requires --branch");
     if (project.empty()) throw std::runtime_error("Expected --project <existing.iflow>");
     auto ops = editing ? gatherOps(args) : std::vector<Operation>{};
     Session s(project);

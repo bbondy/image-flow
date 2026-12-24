@@ -1164,7 +1164,7 @@ void testKeyframes() {
     const auto doc = loadDocumentIFLOW(path+".iflow");
     const auto& item = doc.layer(0);
     require(std::abs(item.transform().b()-2)<1e-5 && std::abs(item.transform().c()+2)<1e-5 &&
-            item.opacity()==0.5f,"Persist interpolated endpoint");
+            std::abs(item.transform().tx()-16)<1e-5 && item.opacity()==0.5f,"Persist interpolated endpoint");
 }
 
 void testAutomaticFrames() {
