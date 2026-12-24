@@ -1,0 +1,180 @@
+#include "cli_args.h"
+#include "cli_json.h"
+#include "scene.h"
+#include "session.h"
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <unistd.h>
+
+namespace {
+using Json = nlohmann::json;
+Json tool(const char *name, const char *description, Json props, Json required = Json::array()) {
+    return {{"name", name},
+            {"description", description},
+            {"inputSchema",
+             {{"type", "object"},
+              {"properties", props},
+              {"additionalProperties", false},
+              {"required", required}}}};
+}
+Json tools() {
+    Json text = {{"type", "string"}}, integer = {{"type", "integer"}, {"minimum", 0}};
+    auto tuple = [](int n) {
+        return Json{{"type", "array"}, {"minItems", n}, {"maxItems", n}, {"items", {{"type", "integer"}}}};
+    };
+    return Json::array(
+        {tool("schema", "List ops and constraints, or inspect one action.", {{"action", text}}),
+         tool("info", "Return version and layer tree with stable selectors.", Json::object()),
+         tool("inspect",
+              "Measure occupied pixels and bounds in canvas coordinates. Optionally sample a point or return "
+              "a PNG thumbnail.",
+              {{"path", text},
+               {"region", tuple(4)},
+               {"point", tuple(2)},
+               {"thumbnail", {{"type", "boolean"}}},
+               {"size", {{"type", "integer"}, {"minimum", 1}, {"maximum", 1024}}}}),
+         tool("edit",
+              "Apply one atomic batch of drawing operations. Pass expect from info to reject stale edits. "
+              "File and animation ops are unavailable.",
+              {{"ops",
+                {{"type", "array"},
+                 {"minItems", 1},
+                 {"items",
+                  {{"type", "object"}, {"required", {"action"}}, {"properties", {{"action", text}}}}}}},
+               {"author", text},
+               {"expect", integer}},
+              {"ops"}),
+         tool("history", "Read revisions, authors, and operations.", Json::object()),
+         tool("navigate", "Undo, redo or check out a revision. Supply the current version as expect.",
+              {{"action", {{"type", "string"}, {"enum", {"undo", "redo", "checkout"}}}},
+               {"revision", integer},
+               {"expect", integer}},
+              {"action", "expect"})});
+}
+
+std::string base64(std::istream &input) {
+    static constexpr char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string output;
+    unsigned value = 0;
+    int bits = 0;
+    for (int c = input.get(); c != EOF; c = input.get()) {
+        value = (value << 8) | unsigned(c);
+        bits += 8;
+        while (bits >= 6) {
+            bits -= 6;
+            output += digits[(value >> bits) & 63];
+        }
+    }
+    if (bits) output += digits[(value << (6 - bits)) & 63];
+    while (output.size() % 4)
+        output += '=';
+    return output;
+}
+struct Preview {
+    std::string dir = (std::filesystem::temp_directory_path() / "iflow-XXXXXX").string();
+    Preview() {
+        if (!mkdtemp(dir.data())) throw std::runtime_error("Cannot create temporary directory");
+    }
+    ~Preview() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+Json callTool(const std::string &project, const std::string &name, const Json &args) {
+    if (!args.is_object()) throw std::runtime_error("Expected tool arguments");
+    Json result, content = Json::array();
+    if (name == "schema")
+        result = Json::parse(operationSchema(args.value("action", "")));
+    else {
+        Session session(project);
+        result = session.status();
+        if (name == "info")
+            result["document"] = Json::parse(documentJson(session.read()));
+        else if (name == "history")
+            result = session.history();
+        else if (name == "inspect") {
+            auto doc = session.read();
+            if (args.value("thumbnail", false)) {
+                Preview tmp;
+                auto path = tmp.dir + "/preview.png";
+                if (args.value("size", 256) > 1024)
+                    throw std::runtime_error("Maximum thumbnail size is 1024");
+                result["inspection"] = inspectScene(doc, args, path);
+                std::ifstream input(path, std::ios::binary);
+                content.push_back({{"type", "image"}, {"mimeType", "image/png"}, {"data", base64(input)}});
+            } else
+                result["inspection"] = inspectScene(doc, args, "");
+        } else if (name == "edit") {
+            if (args.contains("expect")) session.expect(args.at("expect").get<int>());
+            if (!args.at("ops").is_array()) throw std::runtime_error("Expected an ops array");
+            std::istringstream in(args.at("ops").dump());
+            auto ops = readJsonOps(in, "ops");
+            for (auto &op : ops)
+                if (op.params.count("file") || op.params.count("font") || op.params.count("out"))
+                    throw std::runtime_error("File access is disabled for MCP tools");
+            result = session.edit(ops, args.value("author", "mcp"));
+        } else if (name == "navigate") {
+            session.expect(args.at("expect").get<int>());
+            auto action = args.at("action").get<std::string>();
+            result = session.navigate(action, action == "checkout" ? args.at("revision").get<int>() : -1);
+        } else
+            throw std::runtime_error("Unknown tool");
+    }
+    content.push_back({{"type", "text"}, {"text", result.dump()}});
+    return {{"content", content}, {"structuredContent", result}};
+}
+
+Json request(const std::string &project, const Json &msg, bool &initialized) {
+    const auto method = msg.at("method").get<std::string>();
+    auto params = msg.value("params", Json::object());
+    if (method == "initialize") {
+        auto version = params.value("protocolVersion", "");
+        if (version != "2025-06-18" && version != "2025-03-26" && version != "2024-11-05")
+            version = "2025-11-25";
+        initialized = true;
+        return {{"protocolVersion", version},
+                {"capabilities", {{"tools", Json::object()}}},
+                {"serverInfo", {{"name", "image-flow"}, {"version", "1.0"}}}};
+    }
+    if (method == "ping") return Json::object();
+    if (!initialized) throw std::runtime_error("Initialize before requesting tools");
+    if (method == "tools/list") return {{"tools", tools()}};
+    if (method != "tools/call") throw std::invalid_argument("Method not found");
+    auto name = params.at("name").get<std::string>();
+    try {
+        return callTool(project, name, params.value("arguments", Json::object()));
+    } catch (const std::exception &e) {
+        return {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", e.what()}}})}};
+    }
+}
+} // namespace
+
+int runMcp(const std::vector<std::string> &args) {
+    std::string project, line;
+    if (!getFlagValue(args, "--project", project)) throw std::runtime_error("mcp requires --project");
+    project = std::filesystem::canonical(project).string();
+    bool initialized = false;
+    while (std::getline(std::cin, line)) {
+        Json reply = {{"jsonrpc", "2.0"}, {"id", nullptr}};
+        try {
+            auto msg = Json::parse(line);
+            if (!msg.is_object() || msg.value("jsonrpc", "") != "2.0" || !msg.contains("method"))
+                reply["error"] = {{"code", -32600}, {"message", "Invalid request"}};
+            else {
+                if (!msg.contains("id")) continue;
+                reply["id"] = msg["id"];
+                reply["result"] = request(project, msg, initialized);
+            }
+        } catch (const Json::parse_error &) {
+            reply["error"] = {{"code", -32700}, {"message", "Parse error"}};
+        } catch (const std::invalid_argument &e) {
+            reply["error"] = {{"code", -32601}, {"message", e.what()}};
+        } catch (const std::exception &e) {
+            reply["error"] = {{"code", -32602}, {"message", e.what()}};
+        }
+        std::cout << reply.dump(-1, ' ', false, Json::error_handler_t::replace) << std::endl;
+    }
+    return 0;
+}

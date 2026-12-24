@@ -26,4 +26,5 @@ class Session {
     void replay(const Path &output, int delay) const;
     void expect(int version) const;
 };
+int runMcp(const std::vector<std::string>& args);
 int runSession(const std::vector<std::string> &args);

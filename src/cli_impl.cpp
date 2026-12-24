@@ -21,6 +21,7 @@ int runCommand(const std::vector<std::string>& args) {
     }
 
     const std::string sub = args[1];
+    if (sub == "mcp") return runMcp(args);
     if (sub == "edit" || sub == "history") return runSession(args);
     if (sub == "inspect") return runInspect(args);
     if (sub == "new") {
