@@ -95,6 +95,7 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
         else if (name == "history")
             result = session.history();
         else if (name == "inspect") {
+            if (args.contains("against")) throw std::runtime_error("File access is disabled for MCP tools");
             auto doc = session.read();
             if (args.value("thumbnail", false)) {
                 Preview tmp;

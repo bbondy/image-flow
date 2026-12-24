@@ -121,6 +121,26 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
         auto c = image.getPixel(xy[0], xy[1]);
         result["rgba"] = {c.r, c.g, c.b, c.a};
     }
+    if (options.contains("against")) {
+        const auto other = loadDocumentIFLOW(options.at("against").get<std::string>()).composite();
+        if (other.width() != w || other.height() != h)
+            throw std::runtime_error("Comparison requires equal canvases");
+        double difference = 0;
+        int changed = 0, occupied = 0;
+        for (int y = region.y; y < region.y + region.h; ++y)
+            for (int x = region.x; x < region.x + region.w; ++x) {
+                auto a = image.getPixel(x, y), b = other.getPixel(x, y);
+                if (!a.a && !b.a) continue;
+                ++occupied;
+                auto channel = [&](int l, int r) { return std::abs(l * a.a - r * b.a) / 65025.; };
+                double error = std::max(
+                    {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), std::abs(a.a - b.a) / 255.});
+                if (error > 0) ++changed;
+                difference += error;
+            }
+        result["changed_pixels"] = changed;
+        result["similarity"] = occupied ? 1. - difference / occupied : 1.;
+    }
     if (!thumbnail.empty()) {
         int limit = options.value("size", 256);
         if (limit < 1 || limit > 16384) throw std::runtime_error("Size must be 1..16384");
@@ -147,7 +167,9 @@ int runInspect(const std::vector<std::string> &args) {
         if (i + 1 == args.size()) throw std::runtime_error("Missing value for " + flag);
         v = args[i + 1];
         if (flag == "--in") continue;
-        if (flag == "--path")
+        if (flag == "--against")
+            opts["against"] = v;
+        else if (flag == "--path")
             opts["path"] = v;
         else if (flag == "--hide" || flag == "--show")
             opts[flag.substr(2)].push_back(v);

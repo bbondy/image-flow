@@ -1,0 +1,5 @@
+[
+  {"action":"add-layer","id":"walls"},
+  {"action":"draw-fill-rect","path":"@walls","x":16,"y":40,"width":64,"height":48,"rgba":[220,182,130,255]},
+  {"action":"draw-fill-rect","path":"@walls","x":40,"y":60,"width":16,"height":28,"rgba":[44,50,70,255]}
+]

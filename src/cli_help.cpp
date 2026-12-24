@@ -15,7 +15,7 @@ void writeUsage() {
         << "  image_flow mcp --project <project>\n"
         << "  image_flow edit --project <project> [--author name] [--expect version] --ops-json <path|->\n"
         << "  image_flow history --project <project> [--undo|--redo|--checkout N|--branch new.iflow --at N|--animate replay.gif]\n"
-        << "  image_flow inspect --in <project> [--path @id] [--region x,y,w,h] [--point x,y] [--thumbnail out.png --size 256]\n"
+        << "  image_flow inspect --in <project> [--path @id] [--region x,y,w,h] [--point x,y] [--thumbnail out.png --size 256] [--against other.iflow]\n"
         << "  image_flow render --in <project.iflow> --out <image.{png|bmp|jpg|gif|webp|svg}>\n"
         << "  image_flow ops --from-image <image> [--fit WxH] --render <image> --op \"...\"\n"
         << "  image_flow ops --in <project.iflow> --out <project.iflow> --op \"<action key=value ...>\" [--op ...]\n\n"

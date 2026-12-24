@@ -1,0 +1,6 @@
+[
+  {"action":"add-layer","id":"badge"},
+  {"action":"draw-fill-circle","path":"@badge","cx":48,"cy":48,"radius":32,"rgba":[16,120,152,255]},
+  {"action":"draw-fill-rect","path":"@badge","x":44,"y":28,"width":8,"height":40,"rgba":[255,255,255,255]},
+  {"action":"draw-fill-rect","path":"@badge","x":28,"y":44,"width":40,"height":8,"rgba":[255,255,255,255]}
+]

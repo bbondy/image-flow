@@ -1,0 +1,4 @@
+[
+  {"action":"add-layer","id":"roof"},
+  {"action":"draw-fill-polygon","path":"@roof","points":[[8,40],[48,8],[88,40]],"rgba":[188,60,45,255]}
+]
