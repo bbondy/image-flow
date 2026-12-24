@@ -214,6 +214,7 @@ private:
     int m_height;
     LayerGroup m_root;
     std::uint64_t m_nextId = 1;
+    friend class Session;
     friend bool saveDocumentIFLOW(const Document&, const std::string&);
     friend Document loadDocumentIFLOW(const std::string&);
 };

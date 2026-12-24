@@ -12,3 +12,4 @@ build/
 *.swp
 *.swo
 .DS_Store
+*.iflow.history/

@@ -1,3 +1,4 @@
+#include "session.h"
 #include "scene.h"
 #include "cli_impl.h"
 
@@ -20,6 +21,7 @@ int runCommand(const std::vector<std::string>& args) {
     }
 
     const std::string sub = args[1];
+    if (sub == "edit" || sub == "history") return runSession(args);
     if (sub == "inspect") return runInspect(args);
     if (sub == "new") {
         return runIFLOWNew(args);

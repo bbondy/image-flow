@@ -1,0 +1,29 @@
+#pragma once
+#include "cli_ops_core.h"
+#include <filesystem>
+#include <nlohmann/json.hpp>
+
+class Session {
+    using Json = nlohmann::json;
+    using Path = std::filesystem::path;
+    Path project, dir;
+    int lock = -1;
+    Json log;
+    Path snapshot(int revision) const;
+    void publish(Json updated);
+
+  public:
+    explicit Session(const Path &path);
+    ~Session();
+    Session(const Session &) = delete;
+    Session &operator=(const Session &) = delete;
+    const Json &history() const { return log; }
+    Json status() const;
+    Document read() const;
+    Json edit(const std::vector<Operation> &ops, const std::string &author);
+    Json navigate(const std::string &action, int revision = -1);
+    void branch(const Path &output, int revision) const;
+    void replay(const Path &output, int delay) const;
+    void expect(int version) const;
+};
+int runSession(const std::vector<std::string> &args);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -1008,6 +1009,9 @@ LayerGroup readGroup(std::istream& in, std::uint32_t version, NodeIds& ids) {
 } // namespace
 
 bool saveDocumentIFLOW(const Document& document, const std::string& path) {
+    if (std::filesystem::exists(std::filesystem::weakly_canonical(path).string() + ".history/index.json")) {
+        throw std::runtime_error("Use edit --project for a project with history, or save to a new path");
+    }
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {
         return false;
@@ -1027,6 +1031,7 @@ bool saveDocumentIFLOW(const Document& document, const std::string& path) {
         return false;
     }
 
+    out.close();
     return out.good();
 }
 

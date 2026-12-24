@@ -1,0 +1,231 @@
+#include "session.h"
+#include "cli_args.h"
+#include "cli_parse.h"
+#include "cli_shared.h"
+#include <array>
+#include <fcntl.h>
+#include <fstream>
+#include <iostream>
+#include <sys/file.h>
+#include <unistd.h>
+
+namespace fs = std::filesystem;
+using Json = nlohmann::json;
+namespace {
+bool identical(const fs::path &a, const fs::path &b) {
+    if (fs::file_size(a) != fs::file_size(b)) return false;
+    std::ifstream left(a, std::ios::binary), right(b, std::ios::binary);
+    std::array<char, 65536> x, y;
+    while (left && right) {
+        left.read(x.data(), x.size());
+        right.read(y.data(), y.size());
+        if (left.gcount() != right.gcount() || !std::equal(x.begin(), x.begin() + left.gcount(), y.begin()))
+            return false;
+    }
+    return left.eof() && right.eof() && !left.bad() && !right.bad();
+}
+
+void saveJson(const fs::path &path, const Json &data) {
+    fs::path tmp = path.string() + ".tmp";
+    std::ofstream out(tmp);
+    out.exceptions(std::ios::badbit | std::ios::failbit);
+    out << data.dump() << '\n';
+    out.close();
+    fs::rename(tmp, path);
+}
+} // namespace
+
+Session::Session(const fs::path &path) : project(fs::canonical(path)), dir(project.string() + ".history") {
+    if (!fs::is_regular_file(project)) throw std::runtime_error("Expected an existing project");
+    fs::create_directory(dir);
+    lock = open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (lock < 0) throw std::runtime_error("Cannot open project history");
+    try {
+        if (flock(lock, LOCK_EX)) throw std::runtime_error("Cannot lock project");
+        const auto index = dir / "index.json", pending = dir / "pending.json";
+        if (!fs::exists(index)) {
+            loadDocumentIFLOW(project.string());
+            fs::copy_file(project, dir / "base.tmp", fs::copy_options::overwrite_existing);
+            fs::rename(dir / "base.tmp", dir / "0.iflow");
+            log = {{"head", 0},
+                   {"version", 0},
+                   {"revisions",
+                    Json::array({{{"parent", -1}, {"author", "initial"}, {"ops", Json::array()}}})}};
+            saveJson(index, log);
+        } else {
+            log = Json::parse(std::ifstream(index));
+        }
+        // A crash between the two renames leaves either the previous project
+        // or the proposed one. Only finish a publication we can identify.
+        if (fs::exists(pending)) {
+            Json next = Json::parse(std::ifstream(pending));
+            int id = next.at("head");
+            if (id >= 0 && size_t(id) < next.at("revisions").size() &&
+                identical(project, dir / (std::to_string(id) + ".iflow"))) {
+                fs::rename(pending, index);
+                log = std::move(next);
+            } else if (identical(project, snapshot(log.at("head"))))
+                fs::remove(pending);
+        }
+        if (!identical(project, snapshot(log.at("head"))))
+            throw std::runtime_error(
+                "Project changed outside history. Copy it to a new name before editing.");
+    } catch (...) {
+        close(lock);
+        throw;
+    }
+}
+Session::~Session() { close(lock); }
+fs::path Session::snapshot(int revision) const {
+    if (revision < 0 || size_t(revision) >= log.at("revisions").size())
+        throw std::runtime_error("Unknown revision");
+    return dir / (std::to_string(revision) + ".iflow");
+}
+Document Session::read() const { return loadDocumentIFLOW(project.string()); }
+Json Session::status() const {
+    return {{"head", log.at("head")}, {"version", log.at("version")}};
+}
+void Session::expect(int version) const {
+    if (version != log.at("version"))
+        throw std::runtime_error("Stale version. Current version is " + log.at("version").dump());
+}
+
+void Session::publish(Json updated) {
+    updated["version"] = log.at("version").get<int>() + 1;
+    const int id = updated.at("head");
+    fs::copy_file(dir / (std::to_string(id) + ".iflow"), dir / "live.tmp",
+                  fs::copy_options::overwrite_existing);
+    fs::permissions(dir / "live.tmp", fs::status(project).permissions());
+    saveJson(dir / "pending.json", updated);
+    fs::rename(dir / "live.tmp", project);
+    fs::rename(dir / "pending.json", dir / "index.json");
+    log = std::move(updated);
+}
+
+Json Session::edit(const std::vector<Operation> &ops, const std::string &author) {
+    if (ops.empty()) throw std::runtime_error("Empty edit");
+    auto doc = read();
+    // Branching from an old snapshot must not recycle automatic IDs from another branch.
+    doc.m_nextId = std::max(doc.m_nextId, log.value("nextId", std::uint64_t{1}));
+    Json changes = Json::array();
+    for (const auto &op : ops) {
+        try {
+            if (op.action == "emit" || op.action == "frame" || op.action == "keyframe")
+                throw std::runtime_error("Output operations require ops");
+            applyDocumentOperation(doc, op, {});
+            Json item = op.params;
+            item["action"] = op.action;
+            changes.push_back(std::move(item));
+        } catch (const std::exception &e) {
+            throw std::runtime_error(op.location + " (" + op.action + "): " + e.what());
+        }
+    }
+    auto next = log;
+    int id = next["revisions"].size();
+    next["revisions"].push_back({{"parent", log["head"]}, {"author", author}, {"ops", std::move(changes)}});
+    next["head"] = id;
+    next["nextId"] = doc.m_nextId;
+    if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
+    fs::rename(dir / "edit.tmp", dir / (std::to_string(id) + ".iflow"));
+    publish(std::move(next));
+    return status();
+}
+Json Session::navigate(const std::string &action, int revision) {
+    int head = log.at("head");
+    const auto &revisions = log.at("revisions");
+    if (action == "undo")
+        revision = revisions.at(head).at("parent");
+    else if (action == "redo") {
+        for (size_t i = 0; i < revisions.size(); ++i)
+            if (revisions[i].at("parent") == head) {
+                if (revision != -1)
+                    throw std::runtime_error("Multiple branches. Choose a revision with --checkout");
+                revision = i;
+            }
+    } else if (action != "checkout")
+        throw std::runtime_error("Expected undo, redo or checkout");
+    if (revision < 0) throw std::runtime_error("No revision in that direction");
+    snapshot(revision);
+    auto next = log;
+    next["head"] = revision;
+    publish(std::move(next));
+    return status();
+}
+void Session::branch(const fs::path &output, int revision) const {
+    if (extensionLower(output.string()) != "iflow" || fs::exists(output.string() + ".history"))
+        throw std::runtime_error("Choose a new .iflow path");
+    fs::copy_file(snapshot(revision), output);
+}
+void Session::replay(const fs::path &output, int delay) const {
+    if (extensionLower(output.string()) != "gif") throw std::runtime_error("Expected .gif output");
+    std::vector<int> ids;
+    for (int i = log.at("head"); i >= 0; i = log.at("revisions").at(i).at("parent")) {
+        if (ids.size() >= log.at("revisions").size()) throw std::runtime_error("Invalid history cycle");
+        ids.push_back(i);
+    }
+    GIFRecorder recorder;
+    auto current = read();
+    for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
+        auto doc = loadDocumentIFLOW(snapshot(*it).string());
+        Layer layer;
+        layer.image() = doc.composite();
+        resizeLayer(layer, current.width(), current.height(), ResizeFilter::Bilinear,
+                    {FitMode::Contain, 0.5, 0.5, {}});
+        GIFImage frame(current.width(), current.height());
+        copyToRasterImage(layer.image(), frame);
+        recorder.append(frame, delay);
+    }
+    if (!recorder.save(output.string(), 0)) throw std::runtime_error("Cannot save replay");
+}
+
+int runSession(const std::vector<std::string> &args) {
+    const bool editing = args.at(1) == "edit";
+    std::string project, author = "cli", action, arg, expect, at, delay = "10";
+    for (size_t i = 2; i < args.size(); ++i) {
+        auto flag = args[i];
+        auto value = [&]() {
+            if (++i >= args.size()) throw std::runtime_error("Missing value for " + flag);
+            return args[i];
+        };
+        if (flag == "--project")
+            project = value();
+        else if (flag == "--expect")
+            expect = value();
+        else if (editing && flag == "--author")
+            author = value();
+        else if (editing && (flag == "--op" || flag == "--ops-json" || flag == "--ops-file"))
+            value();
+        else if (editing && flag == "--stdin")
+            continue;
+        else if (!editing && flag == "--at")
+            at = value();
+        else if (!editing && flag == "--delay-cs")
+            delay = value();
+        else if (!editing && action.empty() &&
+                 (flag == "--undo" || flag == "--redo" || flag == "--checkout" || flag == "--branch" ||
+                  flag == "--animate")) {
+            action = flag.substr(2);
+            if (action != "undo" && action != "redo") arg = value();
+        } else
+            throw std::runtime_error("Unknown or conflicting option " + flag);
+    }
+    if (project.empty()) throw std::runtime_error("Expected --project <existing.iflow>");
+    auto ops = editing ? gatherOps(args) : std::vector<Operation>{};
+    Session s(project);
+    if (!expect.empty()) s.expect(parseIntStrict(expect, "version"));
+    Json result;
+    if (editing)
+        result = s.edit(ops, author);
+    else if (action.empty())
+        result = s.history();
+    else if (action == "animate" || action == "branch") {
+        if (action == "animate")
+            s.replay(arg, parseIntInRange(delay, "delay", 1, 65535));
+        else
+            s.branch(arg, at.empty() ? s.history().at("head").get<int>() : parseIntStrict(at, "revision"));
+        result = s.status();
+    } else
+        result = s.navigate(action, action == "checkout" ? parseIntStrict(arg, "revision") : -1);
+    std::cout << result.dump() << "\n";
+    return 0;
+}
