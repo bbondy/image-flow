@@ -77,6 +77,8 @@ Session::Session(const fs::path &path) : project(fs::canonical(path)), dir(proje
             throw std::runtime_error(
                 "Project changed outside history. Copy it to a new name before editing.");
     } catch (...) {
+        std::error_code ec;
+        fs::remove(dir / "restore.tmp", ec);
         close(lock);
         throw;
     }
@@ -164,8 +166,9 @@ void Session::checkReservations(const Document &before, const Document &after,
         auto conflict = [&]() {
             throw std::runtime_error("Region reserved by " + claim["author"].get<std::string>());
         };
-        auto [x, y, w, h] = claim.at("region").get<std::array<int, 4>>();
+        auto region = claim.at("region").get<std::array<int, 4>>();
         auto check = [&](const ImageBuffer &a, const ImageBuffer &b) {
+            auto [x, y, w, h] = region;
             for (int j = y; j < y + h; ++j)
                 for (int i = x; i < x + w; ++i)
                     if (pixelChanged(a.inBounds(i, j) ? a.getPixel(i, j) : PixelRGBA8(),

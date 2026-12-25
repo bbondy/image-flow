@@ -40,7 +40,7 @@ Json tools() {
                {"size", {{"type", "integer"}, {"minimum", 1}, {"maximum", 1024}}}}),
          tool("edit",
               "Apply one atomic batch of drawing operations. Pass expect from info to reject stale edits. "
-              "File and animation ops are unavailable.",
+              "Returns before, after and diff PNGs. File and animation ops are unavailable.",
               {{"ops",
                 {{"type", "array"},
                  {"minItems", 1},
@@ -55,7 +55,9 @@ Json tools() {
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
          tool("history", "Read revisions, authors, and operations.", Json::object()),
-         tool("navigate", "Undo, redo or check out a revision. Supply the current version as expect.",
+         tool("navigate",
+              "Undo, redo or check out a revision. For undo-author pass target. Supply the current version "
+              "as expect.",
               {{"action", {{"type", "string"}, {"enum", {"undo", "redo", "checkout", "undo-author"}}}},
                {"revision", integer},
                {"target", text},

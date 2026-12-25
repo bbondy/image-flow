@@ -244,13 +244,19 @@ class Workflows(unittest.TestCase):
             call("edit", ops=[{"action": "add-layer", "id": "paper"}], expect=0),
             call("inspect", thumbnail=True, size=20), call("info"),
             call("edit", ops=[{"action": "emit", "file": str(self.folder / "bad.png")}]),
-            call("navigate", action="undo", expect=1)]
+            call("navigate", action="undo", expect=1),
+            call("reserve", region=[0,0,8,8], author="ada", ttl=60),
+            call("inspect", spatial=True, point=[2,2]),
+            call("edit", ops=[{"action": "add-layer", "fill": [1,2,3,255]}], author="lee"),
+            call("reserve", release=1, author="ada"),
+            call("edit", ops=[{"action": "add-layer", "id": "moon"}], author="lee"),
+            call("navigate", action="undo-author", target="lee", expect=3)]
         data = "".join(json.dumps(dict(jsonrpc="2.0", method=m, params=p,
                                        **({} if i == 1 else {"id": i})))+"\n"
                        for i, (m, p) in enumerate(messages))
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
-        self.assertEqual(len(lines), 7)
+        self.assertEqual(len(lines), 13)
         self.assertEqual(len(replies[2]["tools"]), 7)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
@@ -259,6 +265,12 @@ class Workflows(unittest.TestCase):
         self.assertTrue(replies[6]["isError"])
         self.assertFalse((self.folder / "bad.png").exists())
         self.assertEqual(replies[7]["structuredContent"]["head"], 0)
+        self.assertEqual(replies[8]["structuredContent"]["reservations"][0]["author"], "ada")
+        self.assertEqual(replies[9]["structuredContent"]["inspection"]["largest_empty"], [8,0,40,32])
+        self.assertTrue(replies[10]["isError"])
+        self.assertEqual(replies[11]["structuredContent"]["reservations"], [])
+        self.assertEqual(replies[13]["structuredContent"]["feedback"]["diff"], 2)
+        self.assertEqual(self.history()["revisions"][-1]["removed"], [2])
 
     def test_viewer(self):
         with subprocess.Popen([BIN, "serve", "--project", self.doc, "--port", "0"],
