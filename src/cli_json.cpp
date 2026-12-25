@@ -159,6 +159,7 @@ Json groupJson(const LayerGroup& group, const std::string& path, const std::stri
                     elements.push_back({{"id",e.attributes.at("id")},{"tag",e.tag},{"attributes",e.attributes}});
             }
             child["has_mask"] = layer.hasMask();
+            child["content"] = !layer.svgSource().empty() ? "svg" : layer.drawing.empty() ? "raster" : "drawing";
             children.push_back(std::move(child));
         }
         children.back()["creator"] = node.creator();

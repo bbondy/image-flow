@@ -1,6 +1,7 @@
 #include "scene.h"
 #include "cli_ops_core.h"
 #include "rules.h"
+#include <nlohmann/json.hpp>
 #include "paint.h"
 
 #include "cli_ops_draw.h"
@@ -279,7 +280,7 @@ Transform2D buildTransformFromKV(const std::unordered_map<std::string, std::stri
 
 } // namespace
 
-void applyDocumentOperation(Document& document, const Operation& op,
+static void applyRawOperation(Document& document, const Operation& op,
                             const std::function<void(const std::string&)>& emitOutput) {
     const auto& action = op.action;
     const auto& kv = op.params;
@@ -361,6 +362,8 @@ void applyDocumentOperation(Document& document, const Operation& op,
         const PixelRGBA8 fill = kv.find("fill") == kv.end() ? PixelRGBA8(0, 0, 0, 0) : parseRGBA(kv.at("fill"));
         auto& parent = resolveGroupPath(document, parentPath);
         LayerNode node{Layer(name, width, height, fill)};
+        node.asLayer().drawing = nlohmann::json{{"action","fill-layer"},
+            {"rgba", kv.count("fill") ? kv.at("fill") : "0,0,0,0"}}.dump() + "\n";
         document.assignNewIds(node, kv.count("id") ? kv.at("id") : "");
         parent.insertNode(parent.nodeCount(), std::move(node));
         return;
@@ -679,4 +682,33 @@ void applyDocumentOperation(Document& document, const Operation& op,
     }
 
     throw std::runtime_error("Unknown op action: " + action);
+}
+
+// Keep the raster renderer authoritative for editing and spatial queries.
+// Retain commands only when they still account for the entire layer.
+void applyDocumentOperation(Document& doc, const Operation& op,
+                            const std::function<void(const std::string&)>& emitOutput) {
+    const auto& a = op.action;
+    const auto& p = op.params;
+    const bool reset = a == "gradient-layer" || a == "fill-layer" || a == "draw-fill";
+    const bool record = reset || a == "draw-path" || a == "draw-line" || a == "draw-polyline" ||
+        a == "draw-polygon" || a == "draw-fill-polygon" || a == "draw-rect" || a == "draw-fill-rect" ||
+        a == "draw-round-rect" || a == "draw-fill-round-rect" || a == "draw-circle" ||
+        a == "draw-fill-circle" || a == "draw-ellipse" || a == "draw-fill-ellipse" ||
+        a == "draw-bezier" || a == "draw-quadratic-bezier";
+    if (!record || (p.count("target") && toLower(p.at("target")) == "mask") || p.count("pattern")) {
+        applyRawOperation(doc, op, emitOutput);
+        return;
+    }
+    auto& layer = resolveLayerPath(doc, p.at("path"));
+    std::string prior = reset ? std::string{} : std::move(layer.drawing);
+    applyRawOperation(doc, op, emitOutput);
+    if (reset || !prior.empty()) {
+        nlohmann::json entry = p;
+        entry.erase("path");
+        entry["action"] = a;
+        prior += entry.dump() + "\n";
+        // Beyond the IFLOW field limit, preserve the exact raster instead.
+        if (prior.size() <= (1u << 20)) layer.drawing = std::move(prior);
+    }
 }

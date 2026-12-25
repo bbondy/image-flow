@@ -408,6 +408,7 @@ void Layer::setSVG(const std::string& source, int width, int height, std::uint8_
     if (source.size() > kMaxIFLOWStringBytes) throw std::runtime_error("SVG source exceeds 1 MiB");
     auto size = validateSVG(source,width,height);
     if (size.first != this->width() || size.second != this->height()) clearMask();
+    drawing.clear();
     m_svg = source;
     m_svgWidth = size.first;
     m_svgHeight = size.second;
@@ -416,6 +417,7 @@ void Layer::setSVG(const std::string& source, int width, int height, std::uint8_
 }
 
 ImageBuffer& Layer::image() {
+    drawing.clear();
     if (!m_svg.empty()) {
         static_cast<const Layer&>(*this).image();
         m_svg.clear();
@@ -795,6 +797,7 @@ void copyToRasterImage(const ImageBuffer& source, RasterImage& destination) {
 }
 
 void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
+    drawing.clear();
     m_svg.clear();
     m_image = fromRasterImage(source, alpha);
     m_hasMask = false;
@@ -803,7 +806,7 @@ void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
 
 namespace {
 constexpr char kIFLOWMagic[8] = {'I', 'F', 'L', 'O', 'W', '0', '1', '\0'};
-constexpr std::uint32_t kIFLOWVersion = 6;
+constexpr std::uint32_t kIFLOWVersion = 7;
 
 template <typename T>
 void writeBinary(std::ostream& out, const T& value) {
@@ -912,6 +915,7 @@ void writeLayer(std::ostream& out, const Layer& layer) {
     writeBinary(out, static_cast<float>(layer.transform().d()));
     writeBinary(out, static_cast<float>(layer.transform().tx()));
     writeBinary(out, static_cast<float>(layer.transform().ty()));
+    writeString(out, layer.drawing);
     writeString(out,layer.svgSource());
     if (layer.svgSource().empty()) {
         writeImageBuffer(out, layer.image());
@@ -943,6 +947,7 @@ Layer readLayer(std::istream& in, std::uint32_t version) {
         const double ty = readBinary<float>(in);
         transform = Transform2D::fromMatrix(a, b, c, d, tx, ty);
     }
+    auto drawing = version >= 7 ? readString(in) : "";
     const auto svg = version >= 5 ? readString(in) : "";
     Layer layer;
     layer.setName(name);
@@ -970,6 +975,7 @@ Layer readLayer(std::istream& in, std::uint32_t version) {
         layer.mask() = mask;
     }
 
+    layer.drawing = std::move(drawing);
     return layer;
 }
 
@@ -1071,7 +1077,7 @@ bool saveDocumentIFLOW(const Document& document, const std::string& path) {
 
     try {
         out.write(kIFLOWMagic, sizeof(kIFLOWMagic));
-        writeBinary(out, document.rules.empty() ? std::uint32_t{5} : kIFLOWVersion);
+        writeBinary(out, kIFLOWVersion);
         writeBinary(out, static_cast<std::int32_t>(document.width()));
         writeBinary(out, static_cast<std::int32_t>(document.height()));
         NodeIds ids;
@@ -1079,7 +1085,7 @@ bool saveDocumentIFLOW(const Document& document, const std::string& path) {
         writeGroup(out, document.rootGroup(), ids);
         writeBinary(out, ids.next);
         if (document.rules.size() > kMaxIFLOWStringBytes) throw std::runtime_error("Project rules too large");
-        if (!document.rules.empty()) writeString(out, document.rules);
+        writeString(out, document.rules);
     } catch (const std::exception& ex) {
         std::cerr << "saveDocumentIFLOW failed for '" << path << "': " << ex.what() << "\n";
         return false;

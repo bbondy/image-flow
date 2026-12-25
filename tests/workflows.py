@@ -483,6 +483,18 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
         self.assertEqual(self.inspect()["bounds"],[4,0,3,3])
         self.assertEqual(self.history()["head"],2)
 
+    def test_drawing_retention(self):
+        def content():
+            return [n["content"] for n in self.team(action="observe")["document"]["root"]["children"]]
+        self.edit("--op","add-layer id=sky","--op","gradient-layer path=@sky",
+                  "--op","draw-path path=@sky d='M1 2L3 4L4 3Z' fill=50,60,70",
+                  "--op","duplicate-node path=@sky id=copy")
+        self.assertEqual(content(), ["drawing","drawing"])
+        self.edit("--op","set-pixel path=@copy x=0 y=0 rgba=0,0,0,255")
+        self.assertEqual(content(), ["drawing","raster"])
+        self.history("--undo")
+        self.assertEqual(content(), ["drawing","drawing"])
+
     def test_negotiate(self):
         def bid(name, *positions, **kw):
             return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)

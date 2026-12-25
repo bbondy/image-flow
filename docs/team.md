@@ -55,8 +55,7 @@ Links use local coordinates, including during keyframes. They chain across
 layers. Cycles and dangling references fail the edit. Remove links and
 assignments before deleting their nodes. `assign` records responsibility,
 independent of creator or write access. Reassign with another `assign` or use
-`unassign path=@shadow`. Rules travel with the layer tree in IFLOW v6.
-Projects without rules still write v5. Inspect rules with `info --json`.
+`unassign path=@shadow`. Rules travel with the layer tree in IFLOW v6 and later. Inspect rules with `info --json`.
 
 ## Visibility and repairs
 

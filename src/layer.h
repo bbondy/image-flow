@@ -85,6 +85,8 @@ public:
     ImageBuffer& mask();
     const ImageBuffer& mask() const;
 
+    // Retained drawing commands for SVG export, invalidated by pixel writes.
+    std::string drawing;
     void setSVG(const std::string& source, int width = 0, int height = 0, std::uint8_t alpha = 255);
     const std::string& svgSource() const { return m_svg; }
     std::uint8_t svgAlpha() const { return m_svgAlpha; }
