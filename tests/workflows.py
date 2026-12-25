@@ -4,12 +4,14 @@ import concurrent.futures
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
 import urllib.request
 
-BIN = Path(__file__).resolve().parents[1] / "build/bin/image_flow"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from ensemble import BIN, combine, dispatch
 
 
 def run(*args, data=None, fail=False):
@@ -369,6 +371,24 @@ class Workflows(unittest.TestCase):
         self.history("--undo-author", "lee")
         self.assertTrue(trace()["changes"][0]["undone"])
         self.assertEqual(trace()["changes"][-1]["removed"], [2])
+
+    def test_parallel_design_and_owner_dispatch(self):
+        def proposal(i):
+            return dict(id=f"design{i}", slot=str(i%2), author=f"worker{i}", role="gardener",
+                        size=[4,4], positions=[[i%2*4,0]], score=i,
+                        shapes=[["rect",[0,i,0],0,0,4,4]])
+        result = combine(self.doc, [proposal(i) for i in range(10)])
+        self.assertEqual([b["author"] for b in result["batches"]], ["worker8", "worker9"])
+        self.edit("--op", "protect path=@design8 minimum=1 mode=report",
+                  "--op", "add-layer id=flood width=4 height=4 fill=40,90,180,255")
+        def worker(task):
+            self.assertEqual(task["agent"], "worker8")
+            return dict(size=[3,3], positions=[[3,0],[12,0]], shapes=[["rect",[9,8,7],0,0,3,3]])
+        repaired = dispatch(self.doc, {"worker8":worker}, avoid=["@design9"])
+        self.assertEqual(repaired["remaining"], [])
+        self.assertEqual(self.inspect("--point","12,0")["rgba"], [9,8,7,255])
+        self.assertEqual(self.history()["revisions"][-1]["author"], "worker8")
+        self.assertEqual(dispatch(self.doc, {"worker8":worker})["batches"], [])
 
     def test_negotiate(self):
         def bid(name, *positions, **kw):

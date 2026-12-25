@@ -103,3 +103,36 @@ on the current branch, including selective undos. It lists each changing
 revision's author, full batch and repairs. The unit of attribution is a
 revision. A copied project without history can still report current
 dependencies but has no earlier changes to compare.
+
+## Run workers
+
+[tools/ensemble.py](../tools/ensemble.py) is a Python host for the CLI. Run
+from the repo root after `make`. Each callback can be a different model,
+a local drawing function or a queue client. It receives data and returns
+data. This example lets ten workers compete for two slots.
+
+```python
+from tools.ensemble import parallel, combine, dispatch
+
+def propose(i):
+    return dict(id=f"tree{i}", author=f"bot{i}", role="trees",
+                slot=f"grove{i%2}", score=i, size=[12,20],
+                positions=[[20+40*(i%2),10]],
+                shapes=[["rect",[80,40,20],5,8,2,12],
+                        ["circle",[10,100+i*10,60],6,6,5]])
+
+project = "build/team.iflow"
+result = combine(project, parallel(range(10), propose))
+print(result["plan"])
+```
+
+Use `dispatch(project, {"bot8": handle_task}, avoid=["@tree9"])` to send
+outstanding tasks to registered owners. A callback can decline with
+`None` or return `size`, `positions` and compact `shapes` as above. Accepted
+replacements retain the original ID, move to the front and replace the tile's
+pixels. Linked followers need a decision about their driver and are skipped.
+Inspect `remaining` after each round. Workers run three at a time by default.
+
+Both helpers preflight the batch, then publish a revision per winner with
+a version check. If a concurrent edit or reservation interrupts the sequence,
+earlier published revisions remain. Fetch the current state before retrying.
