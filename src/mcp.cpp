@@ -1,7 +1,9 @@
 #include "cli_args.h"
 #include "cli_json.h"
+#include "cli_shared.h"
 #include "scene.h"
 #include "session.h"
+#include "svg_backend.h"
 #include <climits>
 #include <fstream>
 #include <iostream>
@@ -59,6 +61,8 @@ Json tools() {
                  {"description", "Include layer hits, overlaps and largest empty rectangle"}}},
                {"thumbnail", {{"type", "boolean"}}},
                {"size", {{"type", "integer"}, {"minimum", 1}, {"maximum", 1024}}}}),
+         tool("svg", "Render the current layered project as SVG. Set strict to reject raster fallback.",
+              {{"strict", {{"type", "boolean"}}}}),
          tool("edit",
               "Apply one atomic batch of drawing operations. Pass expect from info to reject stale edits. "
               "Returns before, after and diff PNGs. File and animation ops are unavailable.",
@@ -100,24 +104,6 @@ Json tools() {
               {"action", "expect"})});
 }
 
-std::string base64(std::istream &input) {
-    static constexpr char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string output;
-    unsigned value = 0;
-    int bits = 0;
-    for (int c = input.get(); c != EOF; c = input.get()) {
-        value = (value << 8) | unsigned(c);
-        bits += 8;
-        while (bits >= 6) {
-            bits -= 6;
-            output += digits[(value >> bits) & 63];
-        }
-    }
-    if (bits) output += digits[(value << (6 - bits)) & 63];
-    while (output.size() % 4)
-        output += '=';
-    return output;
-}
 struct Preview {
     std::string dir = (std::filesystem::temp_directory_path() / "iflow-XXXXXX").string();
     Preview() {
@@ -145,6 +131,8 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
         result = session.status();
         if (name == "info")
             result["document"] = Json::parse(documentJson(session.read()));
+        else if (name == "svg")
+            result["svg"] = documentSVG(session.read(), args.value("strict", false));
         else if (name == "team")
             result = session.team(args);
         else if (name == "history")

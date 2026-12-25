@@ -23,6 +23,25 @@ void copyBufferToImage(const ImageBuffer& source, Image& destination) {
 
 } // namespace
 
+std::string base64(std::istream &input) {
+    static constexpr char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string output;
+    unsigned value = 0;
+    int bits = 0;
+    for (int c = input.get(); c != EOF; c = input.get()) {
+        value = (value << 8) | unsigned(c);
+        bits += 8;
+        while (bits >= 6) {
+            bits -= 6;
+            output += digits[(value >> bits) & 63];
+        }
+    }
+    if (bits) output += digits[(value << (6 - bits)) & 63];
+    while (output.size() % 4)
+        output += '=';
+    return output;
+}
+
 const char* blendModeName(BlendMode mode) {
     switch (mode) {
         case BlendMode::Normal:

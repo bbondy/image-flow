@@ -241,3 +241,31 @@ Shape and fill primitives:
 - `polyline`, `polygon`, `fillPolygon`
 - `arc(..., counterclockwise)`
 - `floodFill(x, y, color, tolerance)`
+
+## SVG rendering
+
+Choose an `.svg` extension with `render --out`, `ops --render` or `emit`.
+Use `--svg-strict` for an error if any raster content is required.
+
+```sh
+bin=./build/bin/image_flow
+"$bin" ops --width 900 --height 540 --ops-json samples/lantern-bay.json \
+  --out build/bay.iflow --render build/bay.svg --svg-strict
+"$bin" render --in build/bay.iflow --out build/second.svg --svg-strict
+```
+
+Layers and groups keep stable IDs (`layer-moon` for `@moon`), names,
+creators, ordering, visibility, transforms and opacity. Simple geometry,
+Bézier curves, paths, clips, gradients and supported imported geometry stay
+vector. Imported element IDs get a layer prefix. The export contains the
+current pose. Rules and edit history stay in image-flow.
+
+IFLOW v7 stores drawing commands alongside pixels. Existing projects still
+load. Re-run the original script to recover geometry for older raster layers.
+Use `info --json` to check each layer's `content` (drawing, svg or raster).
+Masks, brushes, text, patterns, unsupported effects, arbitrary pixel writes
+and command lists over 1 MiB can require an embedded PNG for that layer.
+Add and subtract blending require a full composite. Other blend modes use
+CSS. Browser antialiasing, stroke alignment and translucent overdraw can
+differ from native pixels. Use PNG for an exact native rendering. The SVG
+importer accepts a smaller subset than browsers.

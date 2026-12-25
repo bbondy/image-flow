@@ -124,6 +124,7 @@ to [share edits](sessions.md). Adapt the paths in this client configuration.
 |---|---|
 | `schema` | Optional `action` |
 | `info` | No arguments. Returns the document, head and version |
+| `svg` | Render the layered scene as SVG text. Set `strict` to reject raster fallback. |
 | `inspect` | Optional `path`, `point`, `region`, `spatial`, `thumbnail` and `size` up to 1024 |
 | `edit` | `ops` array or compact shapes block, optional `author` and `expect` version |
 | `reserve` | No arguments to list. Use `author` with `region` and optional `ttl` in seconds to claim, or `release` with the claim ID |

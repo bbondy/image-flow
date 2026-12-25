@@ -873,3 +873,59 @@ void rasterizeSVGFileToLayer(const std::string& filename, Layer& destination, st
     const SVGImage source = SVGImage::load(filename, destination.image().width(), destination.image().height());
     copyToLayer(source, destination, alpha);
 }
+
+std::string svgEscape(const std::string& text) {
+    std::string result;
+    for (unsigned char c : text) {
+        switch (c) {
+        case '&': result += "&amp;"; break;
+        case '"': result += "&quot;"; break;
+        case '<': result += "&lt;"; break;
+        case '>': result += "&gt;"; break;
+        default: result += c < 32 ? ' ' : char(c);
+        }
+    }
+    return result;
+}
+
+// Rebuild only the static subset consumed by the importer. Never splice the
+// input XML (including scriptable attributes or external references) into a page.
+std::string svgGeometry(const Layer& layer, const std::string& prefix) {
+    auto root = XmlParser(layer.svgSource()).parse();
+    if (!root.attrs.count("viewBox")) {
+        int w, h;
+        if (parseIntAttr(root.attrs, "width", w) && parseIntAttr(root.attrs, "height", h))
+            root.attrs["viewBox"] = "0 0 " + std::to_string(w) + " " + std::to_string(h);
+    }
+    root.attrs["width"] = std::to_string(layer.width());
+    root.attrs["height"] = std::to_string(layer.height());
+    static const std::unordered_set<std::string> tags = {
+        "svg","g","path","rect","circle","ellipse","line","polyline","polygon"};
+    static const std::unordered_set<std::string> fields = {
+        "id","width","height","viewBox","preserveAspectRatio","transform","opacity",
+        "fill","fill-rule","fill-opacity","stroke","stroke-width","stroke-opacity",
+        "d","x","y","cx","cy","r","rx","ry","x1","x2","y1","y2","points"};
+    std::ostringstream out;
+    out << "<g opacity=\"" << layer.svgAlpha()/255. << "\">";
+    std::function<void(const XmlNode&)> visit = [&](const XmlNode& n) {
+        if (!tags.count(n.name)) return;
+        out << '<' << n.name;
+        for (const auto& [key,raw] : n.attrs) {
+            if (!fields.count(key)) continue;
+            auto value = raw;
+            if (key == "id") value = prefix + raw;
+            if ((key == "fill" || key == "stroke") && raw != "none") {
+                Color c;
+                if (!parseColorAttr({{"fill",raw}},c)) continue;
+                value = "rgb(" + std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b) + ")";
+            }
+            out << ' ' << key << "=\"" << svgEscape(value) << "\"";
+        }
+        out << '>';
+        for (const auto& child : n.children) visit(child);
+        out << "</" << n.name << '>';
+    };
+    visit(root);
+    out << "</g>";
+    return out.str();
+}

@@ -9,6 +9,9 @@
 #include "webp.h"
 
 #include <string>
+#include <istream>
+
+std::string base64(std::istream& input);
 
 const char* blendModeName(BlendMode mode);
 std::string toLower(std::string value);

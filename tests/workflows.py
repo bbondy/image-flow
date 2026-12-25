@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from ensemble import BIN, combine, dispatch
@@ -483,6 +484,55 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
         self.assertEqual(self.inspect()["bounds"],[4,0,3,3])
         self.assertEqual(self.history()["head"],2)
 
+    def test_svg_backend(self):
+        svg = self.folder/"garden.svg"
+        script = [
+            dict(action="add-group", id="scene", name='A & "B"'),
+            dict(action="set-group", path="@scene", offset=[4,1], opacity=.5),
+            dict(action="add-layer", parent="@scene", id="sky"),
+            dict(action="gradient-layer",path="@sky",stops=[[0,20,30,40],[1,50,60,70]]),
+            dict(action="add-layer", id="moon"),
+            dict(path="@moon",shapes=[["circle",[255,200,150,128],10,10,3],
+                                      ["poly",[10,20,30],[[1,1],[9,1],[5,7]]]]),
+            dict(action="draw-path",path="@moon",d="M0 0L10 20",stroke=[1,2,3],dash=[2,3]),
+            dict(action="attach",path="@moon",source="@sky",gap=[1,0])]
+        run("ops","--width","48","--height","32","--ops-json","-","--out",self.doc,
+            "--render",svg,"--svg-strict",data=json.dumps(script))
+        root = ET.parse(svg)
+        group = root.find(".//*[@id='layer-scene']")
+        self.assertEqual(group.attrib["data-name"], 'A & "B"')
+        self.assertEqual(group.attrib["opacity"], "0.5")
+        self.assertEqual(root.find(".//*[@id='layer-moon']").attrib["transform"], "matrix(1 0 0 1 5 1)")
+        self.assertEqual(root.find(".//{*}circle").attrib["r"], "3")
+        self.assertEqual(root.find(".//{*}path").attrib["stroke-dasharray"], "2,3")
+        self.assertEqual(len(root.findall(".//{*}stop")), 2)
+        self.assertEqual(root.findall(".//{*}image"), [])
+        saved=svg.read_bytes()
+        run("render","--in",self.doc,"--out",svg,"--svg-strict")
+        self.assertEqual(svg.read_bytes(),saved)
+        self.edit("--op","set-pixel path=@moon x=1 y=1 rgba=1,2,3,255")
+        self.assertIn("@moon",run("render","--in",self.doc,"--out",svg,"--svg-strict",fail=True))
+        self.assertEqual(svg.read_bytes(),saved)
+        run("render","--in",self.doc,"--out",svg)
+        self.assertEqual(len(ET.parse(svg).findall(".//{*}image")),1)
+        self.assertIn("data:image/png;base64,iVBOR",svg.read_text())
+        self.assertIn("<linearGradient",svg.read_text())
+        self.history("--undo")
+        run("render","--in",self.doc,"--out",svg,"--svg-strict")
+        self.assertEqual(svg.read_bytes(),saved)
+
+    def test_export_sanitizes_imported_geometry(self):
+        source=self.folder/"source.svg"
+        source.write_text('<svg width="12" height="8" onload="bad()"><defs><script/></defs>'
+                          '<circle id="sun" onclick="bad()" cx="4" cy="4" r="3" fill="red"/></svg>')
+        out=self.folder/"edited.svg"
+        run("new","--from-image",source,"--out",self.doc)
+        self.edit("--op","set-svg path=@1 element=sun attribute=fill value=blue")
+        run("render","--in",self.doc,"--out",out,"--svg-strict")
+        self.assertNotIn("bad()",out.read_text())
+        self.assertNotIn("script",out.read_text())
+        self.assertEqual(ET.parse(out).find(".//{*}circle").attrib["fill"],"rgb(0,0,255)")
+
     def test_drawing_retention(self):
         def content():
             return [n["content"] for n in self.team(action="observe")["document"]["root"]["children"]]
@@ -529,14 +579,16 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
             call("edit", ops=[{"action": "add-layer", "id": "ink"},
                               {"path": "@ink", "shapes": [["circle", [1,2,3], 10,10,3]]}]),
             call("edit", ops={"path": "@ink", "shapes": [["rect", [1,2,3], 0,0,2,2]]}),
-            call("edit", ops={"path": "@ink", "shapes": [["emit", "bad.png"]]})]
+            call("edit", ops={"path": "@ink", "shapes": [["emit", "bad.png"]]}),
+            call("svg", strict=True),
+            call("team",action="preview",ops=[dict(action="set-layer",path="@ink",offset=[1,2])])]
         data = "".join(json.dumps(dict(jsonrpc="2.0", method=m, params=p,
                                        **({} if i == 1 else {"id": i})))+"\n"
                        for i, (m, p) in enumerate(messages))
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
-        self.assertEqual(len(lines), 16)
-        self.assertEqual(len(replies[2]["tools"]), 8)
+        self.assertEqual(len(lines), 18)
+        self.assertEqual(len(replies[2]["tools"]), 9)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
         self.assertTrue(base64.b64decode(replies[4]["content"][0]["data"]).startswith(b"\x89PNG"))
@@ -553,6 +605,8 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
         self.assertTrue(replies[14]["structuredContent"]["feedback"]["changed_pixels"])
         self.assertEqual(replies[15]["structuredContent"]["feedback"]["changed_pixels"], 4)
         self.assertTrue(replies[16]["isError"])
+        ET.fromstring(replies[17]["structuredContent"]["svg"])
+        self.assertIn("impact",replies[18]["structuredContent"])
 
     def test_viewer(self):
         with subprocess.Popen([BIN, "serve", "--project", self.doc, "--port", "0"],

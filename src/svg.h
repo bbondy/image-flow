@@ -20,6 +20,8 @@ std::string editSVG(const std::string& source,const std::string& id,
                     const std::string& attribute,const std::string& value);
 
 class Layer;
+std::string svgGeometry(const Layer& layer, const std::string& prefix);
+std::string svgEscape(const std::string& text);
 
 class SVGImage : public VectorImage {
 public:

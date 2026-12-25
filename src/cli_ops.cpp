@@ -8,6 +8,7 @@
 #include "cli_ops_core.h"
 #include "cli_project_cmds.h"
 #include "cli_shared.h"
+#include "svg_backend.h"
 
 #include <algorithm>
 #include <exception>
@@ -105,12 +106,12 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     const auto emitOutput = [&](const std::string& outputPath) {
         if (check) return;
         checkRules(document, true);
-        const ImageBuffer composite = document.composite();
+        const bool strict = std::find(args.begin(), args.end(), "--svg-strict") != args.end();
         const std::filesystem::path outFsPath(outputPath);
         if (outFsPath.has_parent_path()) {
             std::filesystem::create_directories(outFsPath.parent_path());
         }
-        if (!saveCompositeByExtension(composite, outputPath)) {
+        if (!saveRendering(document, outputPath, strict)) {
             throw std::runtime_error("Failed writing emit output: " + outputPath);
         }
         std::cout << "Emitted " << outputPath << "\n";

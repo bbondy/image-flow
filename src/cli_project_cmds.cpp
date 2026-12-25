@@ -6,6 +6,7 @@
 #include "cli_json.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
+#include "svg_backend.h"
 #include "layer.h"
 #include "resize.h"
 
@@ -147,14 +148,14 @@ int runIFLOWRender(const std::vector<std::string>& args) {
         out.close();
         return 0;
     }
-    ImageBuffer composite = document.composite();
+    const bool strict = std::find(args.begin(), args.end(), "--svg-strict") != args.end();
 
     const std::filesystem::path outFsPath(outPath);
     if (outFsPath.has_parent_path()) {
         std::filesystem::create_directories(outFsPath.parent_path());
     }
 
-    if (!saveCompositeByExtension(composite, outPath)) {
+    if (!saveRendering(document, outPath, strict)) {
         std::cerr << "Failed writing image output: " << outPath << "\n";
         return 1;
     }
