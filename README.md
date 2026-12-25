@@ -3,11 +3,11 @@
 Draw and edit layered images from the command line. Multiple agents can edit
 the same `.iflow` project, reserve space and replay each author’s changes.
 
-![Dusk over a mountain lake, drawn by samples/dusk.json](tests/fixtures/dusk.png)
+![Lantern Bay, a lakeside village drawn in 30 steps by Codex agents using image-flow](samples/lantern-bay.gif)
 
 ## Try it
 
-[Install the build dependencies](docs/build.md), then render [the scene above](samples/dusk.json).
+[Install the build dependencies](docs/build.md), then render [a mountain lake at dusk](samples/dusk.json).
 
 ```sh
 make
