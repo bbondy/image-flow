@@ -179,8 +179,15 @@ Json Session::observe(Document &doc, const Json &request) const {
     int cursor = log.at("head");
     auto &events = result["events"] = Json::array();
     // Follow ancestry, not insertion order: another branch can contain larger IDs.
-    while (cursor > 0 && cursor != after) {
+    std::set<int> removed;
+    bool rebuild = false;
+    while (cursor > 0 && (cursor != after || rebuild)) {
         const auto &rev = log.at("revisions").at(cursor);
+        if (rev.contains("removed")) {
+            for (int id : rev.at("removed"))
+                removed.insert(id);
+            rebuild = after != 0;
+        }
         Json event = {{"revision", cursor}, {"author", rev.at("author")}};
         for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal"})
             if (rev.contains(key)) event[key] = rev.at(key);
@@ -192,13 +199,13 @@ Json Session::observe(Document &doc, const Json &request) const {
         }
         event["targets"] = targets;
         event["actions"] = actions;
-        events.push_back(std::move(event));
+        if (!removed.count(cursor)) events.push_back(std::move(event));
         int parent = rev.at("parent");
         if (parent < 0 || parent >= cursor) throw std::runtime_error("Invalid revision parent");
         cursor = parent;
     }
     std::reverse(events.begin(), events.end());
-    result["reset"] = cursor != after;
+    result["reset"] = rebuild || cursor != after;
     result["peers"] = presence(Json::object());
     result["document"] = Json::parse(documentJson(doc));
     result.update(checkRules(doc, false));

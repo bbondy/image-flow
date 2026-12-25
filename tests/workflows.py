@@ -444,6 +444,45 @@ class Workflows(unittest.TestCase):
         bad = dict(action="preview", ops=[dict(action="import-image",path="@sun",file="no.png")])
         self.assertIn("File access",run("team","--project",self.doc,"--json","-",data=json.dumps(bad),fail=True))
 
+    def test_independent_workers(self):
+        def tick(author):
+            return json.loads(subprocess.check_output(
+                [sys.executable, "-m", "tools.habitat", "--author", author, "--project", self.doc],
+                cwd=BIN.parents[2], timeout=30))
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(r["head"] for r in pool.map(tick, ["ada","lee"])), [1,2])
+        self.team(action="signal", author="weather", signal={"kind":"storm"})
+        self.assertEqual(tick("ada")["tick"], 1)
+        self.assertEqual(tick("lee")["tick"], 1)
+        def petals():
+            nodes=self.team(action="observe")["document"]["root"]["children"]
+            return [n["opacity"] for n in nodes if n["name"]=="Blossom"]
+        for alpha in petals():
+            self.assertAlmostEqual(alpha, .22)
+        self.history("--undo-author","weather")
+        self.assertNotIn("signal",str(self.team(action="observe",after=3)["events"]))
+        tick("ada")
+        tick("lee")
+        self.assertEqual(petals(), [1,1])
+        self.assertFalse(self.team(action="observe")["peers"])
+
+    def test_worker_selects_safe_alternative(self):
+        self.edit("--op","add-layer id=tree width=3 height=3 fill=1,2,3,255",
+                  "--op","protect path=@tree minimum=1 mode=report")
+        policy=self.folder/"artist"
+        policy.write_text("""#!/usr/bin/env python3
+import sys,json
+view=json.load(sys.stdin)
+print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])] for n in (-2,4)]}))
+""")
+        policy.chmod(0o755)
+        r=json.loads(subprocess.check_output(
+            [sys.executable,"-m","tools.habitat","--author","lee","--project",self.doc,"--policy",policy],
+            cwd=BIN.parents[2],timeout=30))
+        self.assertEqual(r["winner"],1)
+        self.assertEqual(self.inspect()["bounds"],[4,0,3,3])
+        self.assertEqual(self.history()["head"],2)
+
     def test_negotiate(self):
         def bid(name, *positions, **kw):
             return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)
