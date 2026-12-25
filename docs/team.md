@@ -88,3 +88,18 @@ Remove a rule with `unprotect path=@a23`.
 
 Checks run at edit boundaries and each output frame. A task is data for a
 worker. The CLI never starts a model or executes instructions in a project.
+
+## Trace a pixel
+
+```sh
+echo '{"action":"trace","point":[306,380]}' | "$bin" team --project build/bay.iflow --json -
+```
+
+The reply includes final RGBA, top-first layer hits, creators, owners and
+upstream links. For each hit, `changes_without` reports whether hiding that
+layer changes the final color. An occluded layer or two identical fills can
+produce false. The `changes` array compares actual parent and child pixels
+on the current branch, including selective undos. It lists each changing
+revision's author, full batch and repairs. The unit of attribution is a
+revision. A copied project without history can still report current
+dependencies but has no earlier changes to compare.

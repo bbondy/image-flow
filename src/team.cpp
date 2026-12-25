@@ -1,5 +1,6 @@
 #include "cli_ops_resolve.h"
 #include "rules.h"
+#include "scene.h"
 #include "session.h"
 #include <fstream>
 #include <iostream>
@@ -112,7 +113,62 @@ Json plan(Document &doc, const Json &request, const Json &claims) {
     }
     return {{"placements", placements}, {"rejected", ids}};
 }
+Json sample(const Document &doc, int x, int y) {
+    if (x >= doc.width() || y >= doc.height()) return nullptr;
+    auto c = doc.composite().getPixel(x, y);
+    return {c.r, c.g, c.b, c.a};
+}
 } // namespace
+
+Json Session::trace(Document &doc, const Json &point) const {
+    auto [x, y] = pairOf(point, doc.width() - 1, doc.height() - 1);
+    auto view = inspectScene(doc, {{"point", point}, {"region", {x, y, 1, 1}}, {"spatial", true}}, "");
+    const auto rules = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
+    Json dependencies = Json::object();
+    for (auto &hit : view.at("hits")) {
+        auto path = hit.at("selector").get<std::string>();
+        // Compare the actual composite to a counterfactual, including group
+        // isolation and blend modes. Same-colour overdraw may be redundant.
+        auto &layer = resolveLayerPath(doc, path);
+        layer.setVisible(false);
+        hit["changes_without"] = sample(doc, x, y) != view.at("rgba");
+        layer.setVisible(true);
+        while (!dependencies.contains(path)) {
+            auto &node = resolveNodePath(doc, path);
+            auto entry = rules.value(path, Json::object());
+            entry["creator"] = node.creator();
+            dependencies[path] = entry;
+            if (!entry.contains("link")) break;
+            path = entry.at("link").at("source").get<std::string>();
+        }
+    }
+    const auto &revs = log.at("revisions");
+    Json events = Json::array(), after = view.at("rgba");
+    std::set<int> removed;
+    for (int i = log.at("head"); i > 0;) {
+        const auto &rev = revs.at(i);
+        int parent = rev.at("parent");
+        if (parent < 0 || parent >= i) throw std::runtime_error("Invalid revision parent");
+        for (int r : rev.value("removed", std::vector<int>{}))
+            removed.insert(r);
+        auto before = sample(loadDocumentIFLOW(snapshot(parent).string()), x, y);
+        if (before != after) {
+            Json change = {{"revision", i},  {"author", rev.at("author")}, {"before", before},
+                           {"after", after}, {"ops", rev.at("ops")},       {"undone", removed.count(i) != 0}};
+            for (auto key : {"removed", "repairs"})
+                if (rev.contains(key)) change[key] = rev.at(key);
+            events.push_back(std::move(change));
+        }
+        after = before;
+        i = parent;
+    }
+    std::reverse(events.begin(), events.end());
+    return {{"point", point},
+            {"rgba", view.at("rgba")},
+            {"hits", view.at("hits")},
+            {"dependencies", dependencies},
+            {"changes", events}};
+}
 
 Json Session::team(const Json &request) {
     if (!request.is_object()) throw std::runtime_error("Expected a team request");
@@ -122,6 +178,8 @@ Json Session::team(const Json &request) {
     auto action = request.value("action", "status");
     if (action == "plan")
         result.update(plan(doc, request, reservations()));
+    else if (action == "trace")
+        result.update(trace(doc, request.at("point")));
     else if (action == "status") {
         result["reservations"] = reservations();
         result.update(checkRules(doc, false));

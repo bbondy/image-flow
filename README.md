@@ -29,4 +29,4 @@ Open the printed URL. In another terminal, move the moon and watch the preview u
 ```
 
 [CLI reference](docs/cli.md) · [Drawing](docs/drawing.md) · [Animation and viewer](docs/animation.md) ·
-[Shared edits and history](docs/sessions.md) · [Compact JSON](docs/agents.md#compact-shapes) · [Inspection and MCP](docs/agents.md) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)
+[Shared edits and history](docs/sessions.md) · [Agent collaboration](docs/team.md) · [Compact JSON](docs/agents.md#compact-shapes) · [Inspection and MCP](docs/agents.md) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)

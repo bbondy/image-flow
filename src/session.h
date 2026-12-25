@@ -9,6 +9,7 @@ class Session {
     Path project, dir;
     int lock = -1;
     Json log;
+    Json trace(Document &doc, const Json &point) const;
     Path snapshot(int revision) const;
     void publish(Json updated);
     void checkReservations(const Document &before, const Document &after, const std::string &author) const;

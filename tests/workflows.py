@@ -352,6 +352,24 @@ class Workflows(unittest.TestCase):
         self.assertEqual(nodes(self.doc)[2]["offset"], [0, 0])
         self.edit("--op", "unlink path=@shade", "--op", "delete-node path=@sun")
 
+    def test_trace_point_and_branch(self):
+        self.edit("--author", "ada", "--op", "add-layer id=sun",
+                  "--op", "add-layer id=light width=1 height=1 fill=255,230,90,255",
+                  "--op", "link path=@light source=@sun")
+        self.edit("--author", "lee", "--op", "set-layer path=@sun offset=5,5")
+        self.edit("--author", "kim", "--op", "add-layer id=box fill=0,0,0,255")
+        def trace():
+            return self.team(action="trace", point=[5,5])
+        t = trace()
+        self.assertEqual([h["changes_without"] for h in t["hits"]], [True, False])
+        self.assertEqual(t["dependencies"]["@sun"]["creator"], "ada")
+        self.assertEqual([v["author"] for v in t["changes"]], ["lee", "kim"])
+        self.history("--undo")
+        self.assertEqual(trace()["rgba"], [255,230,90,255])
+        self.history("--undo-author", "lee")
+        self.assertTrue(trace()["changes"][0]["undone"])
+        self.assertEqual(trace()["changes"][-1]["removed"], [2])
+
     def test_negotiate(self):
         def bid(name, *positions, **kw):
             return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)
