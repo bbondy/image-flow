@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High water · image-flow</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101e2b;color:#ffefd5;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1220px,94%);margin:3vw auto 5rem}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #36505c;padding-bottom:16px}
+small,header{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:#84d3c6}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.05;margin:.2em 0 .35em}
+h1{font-size:clamp(46px,5.3vw,78px);letter-spacing:-.04em}
+h2{font-size:clamp(28px,3.1vw,42px);margin-top:1.2em}
+p{color:#b5cdd6;margin:.5em 0 1.2em;max-width:70ch}
+.hero{display:grid;grid-template-columns:2.3fr 1fr;gap:3vw;align-items:center;margin:2vw 0}
+img{width:100%;display:block;background:#263c50;border-radius:5px}
+#stage,#studies img,dialog.study img{background:#ffdfaa}
+button{background:transparent;color:inherit;cursor:pointer;border:none;font:inherit;padding:0;text-align:left}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+nav button{border:1px solid #48616a;padding:9px 12px;border-radius:5px;font-size:15px}
+button:hover,button:focus-visible{outline:2px solid #84d3c6}
+button[aria-pressed=true]{background:#ffc579;color:#182738;border-color:transparent}
+#description{min-height:5em;margin-top:1em}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px 12px}
+.grid button{font-size:14px;color:#c2d5db}
+.grid button img{margin-bottom:7px}
+#raw{grid-template-columns:repeat(3,1fr)}
+footer{margin-top:40px;border-top:1px solid #36505c;padding-top:20px}
+a{color:#ffc579;text-underline-offset:4px}
+dialog{position:relative;width:min(1000px,94vw);background:#102333;color:#ffefd5;border:1px solid #557381;border-radius:8px;padding:16px}
+dialog::backdrop{background:#06101ada}
+dialog img{max-height:72vh;object-fit:contain}
+dialog footer{margin-top:10px;padding:0;border:none}
+@media(max-width:850px){.hero{grid-template-columns:1fr;margin-top:20px}.grid{grid-template-columns:repeat(2,1fr)}#raw{grid-template-columns:1fr}#description{min-height:0}}
+</style>
+<main>
+<header><span>image-flow / Collaboration study</span><span>30 artists &nbsp; · &nbsp; 720 × 440</span></header>
+<section class="hero">
+<a id="full" href="village.gif" target="_blank"><img id="stage" width="720" height="440" style="height:auto" src="village.gif" alt="Village replay"></a>
+<div>
+<small>Shared canvas</small>
+<h1>High water</h1>
+<p>“Build a beautiful, thriving village together.” Halfway through, the river rises.</p>
+<nav aria-label="Drawing stages"></nav>
+<p id="description" aria-live="polite"></p>
+</div>
+</section>
+<h2>The original canvas</h2>
+<p>Artists chose their own subjects and positions. Nobody drew a backdrop. These are the first three stages without the later scenery.</p>
+<div class="grid" id="raw"></div>
+<h2>Ten takes on the landscape</h2>
+<p>Ten more artists each proposed a sky and terrain. The replay pairs the mountain peaks of 01 with the village paths of 04. Select a study to enlarge it.</p>
+<div class="grid" id="studies"></div>
+<footer><a href="records.json">Recorded replies</a><a href="https://github.com/bbondy/image-flow/tree/main/benchmarks/runs/flood">Method and offline replay ↗</a></footer>
+</main>
+<dialog aria-label="Enlarged study"><img alt=""><footer><span></span><button autofocus>Close ×</button></footer></dialog>
+<script>
+const stages = [
+ ['Replay','village.gif','Watch the village take shape, then follow the rescue and ten repairs. Select the drawing to open it at original size.'],
+ ['Village','village.png','The first three artists all bid for a bell tower. Two came back with flower carts.'],
+ ['Flood','flood.png','After 15 artists, water covers the square. Ten drawings fall below their 25% visibility minimum.'],
+ ['Rescue','rescue.png','The next 15 artists send boats, swimmers and aid. One cat sails on a shutter.'],
+ ['Repairs','rebuilt.png','Ten owners redraw their work afloat. All ten pass the visibility check. Look for the tiny bakery at the left edge.'],
+ ['Higher water','rise.png','One edit raises the river 28 pixels. All ten repaired drawings and the ripples follow it.']
+];
+const nav=document.querySelector('nav'), stage=document.querySelector('#stage');
+for(const [title,file,detail] of stages){
+ const button=document.createElement('button');
+ button.textContent=title;
+ button.onclick=()=>{
+   for(const item of nav.children) item.setAttribute('aria-pressed',String(item===button));
+   stage.src=file;
+   stage.alt=title;
+   document.querySelector('#full').href=file;
+   document.querySelector('#description').textContent=detail;
+ };
+ nav.append(button);
+}
+nav.children[matchMedia('(prefers-reduced-motion: reduce)').matches?1:0].click();
+const dialog=document.querySelector('dialog');
+dialog.querySelector('button').onclick=()=>dialog.close();
+function add(group,name,file){
+ const button=document.createElement('button'), image=new Image();
+ image.src=file+'.png'; image.alt='';
+ button.append(image,name);
+ button.onclick=()=>{
+   dialog.classList.toggle('study',group==='#studies');
+   const large=dialog.querySelector('img');
+   large.src=image.src; large.alt=name;
+   dialog.querySelector('span').textContent=name;
+   dialog.showModal();
+ };
+ document.querySelector(group).append(button);
+}
+add('#raw','Village','before');add('#raw','Flood','event');add('#raw','Rescue','after');
+['Alpine sunrise','Italian Riviera','Tuscan evening','Balkan hills','Festival morning','Swiss lakeside','Pacific Northwest','Kyoto twilight','Sunny Andalucía','Provençal noon'].forEach((name,i)=>add('#studies',String(i+1).padStart(2,'0')+' · '+name,'v'+(i+1)));
+</script>
+</html>

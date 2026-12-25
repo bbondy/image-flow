@@ -1,5 +1,7 @@
 # High water
 
+Open [the gallery](index.html) locally to compare all ten designs.
+
 ![Village construction, flood and rescue](village.gif)
 
 [Village](village.png) · [Flood](flood.png) · [Rescue](rescue.png) · [Repairs](rebuilt.png) · [Higher water](rise.png)

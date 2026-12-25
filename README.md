@@ -8,7 +8,7 @@ the same `.iflow` project, reserve space and replay each author’s changes.
   <img src="samples/lantern-bay.gif" width="50%" alt="Lantern Bay, a lakeside village drawn in 30 steps by Codex agents">
 </p>
 
-[Dusk source](samples/dusk.json) · [Lantern Bay source](samples/lantern-bay.json) · [How 30 agents drew it](benchmarks/runs/lantern-bay/)
+[Dusk source](samples/dusk.json) · [Lantern Bay source](samples/lantern-bay.json) · [How 30 agents drew it](benchmarks/runs/lantern-bay/) · [High water, a flood and rescue experiment](benchmarks/runs/flood/)
 
 ## Try it
 
