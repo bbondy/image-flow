@@ -25,6 +25,7 @@ class Session {
     Json edit(const std::vector<Operation> &ops, const std::string &author);
     Json reservations() const;
     Json reserve(const std::string &author, const Json &region, int ttl, int release = -1);
+    Json undoAuthor(const std::string &target, const std::string &author);
     Json navigate(const std::string &action, int revision = -1, const std::string &author = "cli");
     void branch(const Path &output, int revision) const;
     void replay(const Path &output, int delay) const;

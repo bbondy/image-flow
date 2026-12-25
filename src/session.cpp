@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sys/file.h>
 #include <unistd.h>
 
@@ -229,6 +230,61 @@ Json Session::commit(const Document &doc, Json revision) {
     result["feedback"] = std::move(feedback);
     return result;
 }
+// Rebuild only the active branch. Exclusions are revision IDs, so an author can
+// contribute again later. Never re-open files named by an untrusted history log.
+Json Session::undoAuthor(const std::string &target, const std::string &author) {
+    if (author.empty() || author.size() > 256) throw std::runtime_error("Invalid author");
+    const auto &revs = log.at("revisions");
+    std::vector<int> branch;
+    std::set<int> excluded;
+    for (int i = log.at("head"); i > 0;) {
+        auto &rev = revs.at(i);
+        branch.push_back(i);
+        for (int id : rev.value("removed", std::vector<int>{}))
+            excluded.insert(id);
+        int parent = rev.at("parent");
+        if (parent < 0 || parent >= i) throw std::runtime_error("Invalid revision parent");
+        i = parent;
+    }
+    std::reverse(branch.begin(), branch.end());
+    std::vector<int> removed;
+    for (int i : branch) {
+        auto &rev = revs.at(i);
+        if (!rev.contains("removed") && rev.at("author") == target && excluded.insert(i).second)
+            removed.push_back(i);
+    }
+    if (removed.empty()) throw std::runtime_error("No active edits for " + target);
+    auto doc = loadDocumentIFLOW(snapshot(revs.at(*excluded.begin()).at("parent")).string());
+    for (int i : branch) {
+        const auto &rev = revs.at(i);
+        if (i < *excluded.begin() || excluded.count(i) || rev.contains("removed")) continue;
+        try {
+            if (!rev.contains("firstId")) throw std::runtime_error("Legacy edit lacks stable replay IDs");
+            doc.m_author = rev.at("author");
+            doc.m_nextId = rev.at("firstId");
+            for (auto item : rev.at("ops")) {
+                Operation op;
+                op.action = item.at("action");
+                item.erase("action");
+                op.params = item.get<decltype(op.params)>();
+                validateOperation(op);
+                if (op.params.count("file") || op.params.count("font") || op.params.count("out") ||
+                    op.action == "emit" || op.action == "frame" || op.action == "keyframe")
+                    throw std::runtime_error("Cannot replay an external resource");
+                if (op.params.count("index"))
+                    throw std::runtime_error("Cannot replay positional insertion safely");
+                applyDocumentOperation(doc, op, {});
+            }
+        } catch (const std::exception &e) {
+            throw std::runtime_error("Selective undo conflicts with revision " + std::to_string(i) + ": " +
+                                     e.what());
+        }
+    }
+    doc.m_nextId = std::max(doc.m_nextId, log.value("nextId", uint64_t{1}));
+    return commit(
+        doc, {{"author", author}, {"undo_author", target}, {"removed", removed}, {"ops", Json::array()}});
+}
+
 Json Session::navigate(const std::string &action, int revision, const std::string &author) {
     int head = log.at("head");
     const auto &revisions = log.at("revisions");
@@ -328,8 +384,8 @@ int runSession(const std::vector<std::string> &args) {
         else if (!editing && flag == "--delay-cs")
             delay = value();
         else if (!editing && action.empty() &&
-                 (flag == "--undo" || flag == "--redo" || flag == "--checkout" || flag == "--branch" ||
-                  flag == "--animate")) {
+                 (flag == "--undo" || flag == "--undo-author" || flag == "--redo" || flag == "--checkout" ||
+                  flag == "--branch" || flag == "--animate")) {
             action = flag.substr(2);
             if (action != "undo" && action != "redo") arg = value();
         } else
@@ -343,6 +399,8 @@ int runSession(const std::vector<std::string> &args) {
     Json result;
     if (editing)
         result = s.edit(ops, author);
+    else if (action == "undo-author")
+        result = s.undoAuthor(arg, author);
     else if (action.empty())
         result = s.history();
     else if (action == "animate" || action == "branch") {

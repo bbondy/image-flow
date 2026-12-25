@@ -97,6 +97,27 @@ class Workflows(unittest.TestCase):
         self.assertEqual(json.loads(reserve("ada", "--release", str(claim["id"]))), [])
         self.edit("--author", "lee", "--op", "set-pixel path=@ink x=2 y=2 rgba=1,1,1,255")
 
+    def test_selective_undo(self):
+        self.edit("--author", "base", "--op", "add-layer id=ink")
+        self.edit("--author", "ada", "--op", "add-layer", "--op", "set-pixel path=@ink x=1 y=1 rgba=1,1,1,255")
+        self.edit("--author", "lee", "--op", "add-layer", "--op", "set-layer path=/2 name=kept",
+                  "--op", "set-pixel path=@ink x=2 y=2 rgba=2,2,2,255")
+        self.history("--undo-author", "ada")
+        self.assertEqual(self.inspect()["occupied"], 1)
+        self.assertEqual(self.inspect("--point", "2,2")["rgba"], [2,2,2,255])
+        self.assertIn("@2", run("info", "--in", self.doc))
+        self.history("--undo")
+        self.assertEqual(self.inspect()["occupied"], 2)
+        self.history("--redo")
+        self.edit("--author", "ada", "--op", "add-layer id=again")
+        self.history("--undo-author", "lee")
+        self.assertEqual(self.inspect()["occupied"], 0)
+        self.assertIn("@again", run("info", "--in", self.doc))
+        self.edit("--author", "lee", "--op", "set-layer path=@again opacity=0.2")
+        before = self.doc.read_bytes()
+        self.assertIn("conflict", run("history", "--project", self.doc, "--undo-author", "ada", fail=True))
+        self.assertEqual(self.doc.read_bytes(), before)
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")
