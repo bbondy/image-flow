@@ -5,6 +5,7 @@
 #include "cli_shared.h"
 #include "scene.h"
 #include <array>
+#include <climits>
 #include <ctime>
 #include <fcntl.h>
 #include <fstream>
@@ -105,6 +106,79 @@ void Session::publish(Json updated) {
     log = std::move(updated);
 }
 
+Json Session::reservations() const {
+    Json active = Json::array();
+    if (fs::exists(dir / "reservations.json")) {
+        auto state = Json::parse(std::ifstream(dir / "reservations.json"));
+        for (const auto &r : state.at("claims"))
+            if (r.at("expires") > std::time(nullptr)) active.push_back(r);
+    }
+    return active;
+}
+
+Json Session::reserve(const std::string &author, const Json &region, int ttl, int release) {
+    auto claims = reservations();
+    auto path = dir / "reservations.json";
+    int next = fs::exists(path) ? Json::parse(std::ifstream(path)).at("next").get<int>() : 1;
+    if (author.empty() || author.size() > 256) throw std::runtime_error("Invalid author");
+    if (release >= 0) {
+        auto it = std::find_if(claims.begin(), claims.end(),
+                               [&](auto &c) { return c.at("id") == release && c.at("author") == author; });
+        if (it == claims.end()) throw std::runtime_error("No such active reservation for author");
+        claims.erase(it);
+    } else if (!region.is_null()) {
+        auto doc = read();
+        if (ttl < 1 || ttl > 86400) throw std::runtime_error("Expected TTL in seconds from 1 to 86400");
+        if (region.size() != 4) throw std::runtime_error("Expected x,y,width,height");
+        for (auto &n : region)
+            if (!n.is_number_integer() || n < 0 || n > INT_MAX) throw std::runtime_error("Invalid region");
+        auto [x, y, w, h] = region.get<std::array<int, 4>>();
+        if (!w || !h || x > doc.width() - w || y > doc.height() - h)
+            throw std::runtime_error("Region outside canvas");
+        for (auto &claim : claims) {
+            auto [a, b, c, d] = claim.at("region").get<std::array<int, 4>>();
+            if (x < a + c && a < x + w && y < b + d && b < y + h && claim["author"] != author)
+                throw std::runtime_error("Region reserved by " + claim["author"].get<std::string>());
+        }
+        claims.push_back(
+            {{"id", next++}, {"region", region}, {"author", author}, {"expires", std::time(nullptr) + ttl}});
+    } else
+        return claims;
+    saveJson(path, {{"claims", claims}, {"next", next}});
+    return claims;
+}
+
+// Compare isolated contributions too. An opaque foreground can conceal a conflicting edit.
+void Session::checkReservations(const Document &before, const Document &after,
+                                const std::string &author) const {
+    for (auto &claim : reservations()) {
+        if (before.width() != after.width() || before.height() != after.height())
+            throw std::runtime_error("Release reservations before resizing the canvas");
+        if (claim["author"] == author) continue;
+        auto conflict = [&]() {
+            throw std::runtime_error("Region reserved by " + claim["author"].get<std::string>());
+        };
+        auto [x, y, w, h] = claim.at("region").get<std::array<int, 4>>();
+        auto check = [&](const ImageBuffer &a, const ImageBuffer &b) {
+            for (int j = y; j < y + h; ++j)
+                for (int i = x; i < x + w; ++i)
+                    if (pixelChanged(a.inBounds(i, j) ? a.getPixel(i, j) : PixelRGBA8(),
+                                     b.inBounds(i, j) ? b.getPixel(i, j) : PixelRGBA8()))
+                        conflict();
+        };
+        check(before.composite(), after.composite());
+        std::unordered_map<std::string, std::pair<const Layer *, const Layer *>> layers;
+        for (auto *n : visibleLayers(before.rootGroup()))
+            layers[n->id()].first = &n->asLayer();
+        for (auto *n : visibleLayers(after.rootGroup()))
+            layers[n->id()].second = &n->asLayer();
+        for (auto &entry : layers) {
+            auto [a, b] = entry.second;
+            check(a ? before.composite(a) : ImageBuffer(), b ? after.composite(b) : ImageBuffer());
+        }
+    }
+}
+
 Json Session::edit(const std::vector<Operation> &ops, const std::string &author) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
     if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
@@ -141,8 +215,9 @@ Json Session::commit(const Document &doc, Json revision) {
     revision["parent"] = log["head"];
     revision["time"] = std::time(nullptr);
     if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
-    auto feedback = editFeedback(read(), loadDocumentIFLOW((dir / "edit.tmp").string()),
-                                 (dir / std::to_string(id)).string());
+    auto before = read(), after = loadDocumentIFLOW((dir / "edit.tmp").string());
+    checkReservations(before, after, revision.at("author"));
+    auto feedback = editFeedback(before, after, (dir / std::to_string(id)).string());
     revision["changed_pixels"] = feedback.at("changed_pixels");
     revision["bounds"] = feedback.at("bounds");
     next["revisions"].push_back(std::move(revision));
@@ -154,7 +229,7 @@ Json Session::commit(const Document &doc, Json revision) {
     result["feedback"] = std::move(feedback);
     return result;
 }
-Json Session::navigate(const std::string &action, int revision) {
+Json Session::navigate(const std::string &action, int revision, const std::string &author) {
     int head = log.at("head");
     const auto &revisions = log.at("revisions");
     if (action == "undo")
@@ -169,7 +244,8 @@ Json Session::navigate(const std::string &action, int revision) {
     } else if (action != "checkout")
         throw std::runtime_error("Expected undo, redo or checkout");
     if (revision < 0) throw std::runtime_error("No revision in that direction");
-    snapshot(revision);
+    auto target = snapshot(revision);
+    if (!reservations().empty()) checkReservations(read(), loadDocumentIFLOW(target.string()), author);
     auto next = log;
     next["head"] = revision;
     publish(std::move(next));
@@ -203,6 +279,32 @@ void Session::replay(const fs::path &output, int delay) const {
 }
 
 int runSession(const std::vector<std::string> &args) {
+    if (args.at(1) == "reserve") {
+        std::string project, author = "cli";
+        Json region = nullptr;
+        int ttl = 300, release = -1;
+        for (size_t i = 2; i < args.size(); i += 2) {
+            if (i + 1 >= args.size()) throw std::runtime_error("Missing reservation argument");
+            auto flag = args[i], v = args[i + 1];
+            if (flag == "--project")
+                project = v;
+            else if (flag == "--author")
+                author = v;
+            else if (flag == "--ttl")
+                ttl = parseIntInRange(v, "ttl", 1, 86400);
+            else if (flag == "--release")
+                release = parseIntInRange(v, "release", 1, INT_MAX);
+            else if (flag == "--region")
+                for (auto &n : splitByChar(v, ','))
+                    region.push_back(parseIntStrict(n, "region"));
+            else
+                throw std::runtime_error("Unknown option " + flag);
+        }
+        if (project.empty() || (release >= 0 && !region.is_null()))
+            throw std::runtime_error("Expected --project and at most one of --region or --release");
+        std::cout << Session(project).reserve(author, region, ttl, release).dump() << "\n";
+        return 0;
+    }
     const bool editing = args.at(1) == "edit";
     std::string project, author = "cli", action, arg, expect, at, delay = "10";
     for (size_t i = 2; i < args.size(); ++i) {
@@ -215,7 +317,7 @@ int runSession(const std::vector<std::string> &args) {
             project = value();
         else if (flag == "--expect")
             expect = value();
-        else if (editing && flag == "--author")
+        else if (flag == "--author")
             author = value();
         else if (editing && (flag == "--op" || flag == "--ops-json" || flag == "--ops-file"))
             value();
@@ -250,7 +352,7 @@ int runSession(const std::vector<std::string> &args) {
             s.branch(arg, at.empty() ? s.history().at("head").get<int>() : parseIntStrict(at, "revision"));
         result = s.status();
     } else
-        result = s.navigate(action, action == "checkout" ? parseIntStrict(arg, "revision") : -1);
+        result = s.navigate(action, action == "checkout" ? parseIntStrict(arg, "revision") : -1, author);
     std::cout << result.dump() << "\n";
     return 0;
 }

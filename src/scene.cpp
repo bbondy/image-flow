@@ -3,6 +3,7 @@
 #include "cli_ops_resolve.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
+#include "session.h"
 #include <iostream>
 #include <nlohmann/json.hpp>
 
@@ -98,6 +99,14 @@ void spatial(const Document &doc, Bounds r, const Json &opts, Json &out) {
         masks.push_back(std::move(mask));
     }
     std::reverse(hits.begin(), hits.end());
+    auto claims = opts.value("reservations", Json::array());
+    for (auto &claim : claims) {
+        auto [x, y, w, h] = claim.at("region").get<std::array<int, 4>>();
+        for (int j = std::max(y, r.y); j < std::min(y + h, r.y + r.h); ++j)
+            for (int i = std::max(x, r.x); i < std::min(x + w, r.x + r.w); ++i)
+                taken[size_t(j - r.y) * r.w + i - r.x] = true;
+    }
+    out["reservations"] = claims;
     out["largest_empty"] = largestEmpty(taken, r);
 }
 template <class F> void visit(LayerNode &node, F fn) {
@@ -288,7 +297,6 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
 int runInspect(const std::vector<std::string> &args) {
     std::string path, thumbnail, v;
     if (!getFlagValue(args, "--in", path)) throw std::runtime_error("inspect requires --in");
-    auto doc = loadDocumentIFLOW(path);
     Json opts = Json::object();
     for (size_t i = 2; i < args.size(); i += 2) {
         auto flag = args[i];
@@ -316,6 +324,13 @@ int runInspect(const std::vector<std::string> &args) {
         } else
             throw std::runtime_error("Unknown inspect flag " + flag);
     }
+    std::unique_ptr<Session> session;
+    if (opts.value("spatial", false) &&
+        std::filesystem::exists(std::filesystem::canonical(path).string() + ".history/index.json")) {
+        session = std::make_unique<Session>(path);
+        opts["reservations"] = session->reservations();
+    }
+    auto doc = loadDocumentIFLOW(path);
     std::cout << inspectScene(doc, opts, thumbnail).dump() << "\n";
     return 0;
 }

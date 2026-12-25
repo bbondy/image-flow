@@ -16,13 +16,13 @@
 namespace {
 int runCommand(const std::vector<std::string>& args) {
     if (args.size() < 2) {
-        std::cerr << "Usage: image_flow <new|info|inspect|render|ops|edit|history|mcp|serve|help> ...\n";
+        std::cerr << "Usage: image_flow <new|info|inspect|render|ops|edit|reserve|history|mcp|serve|help> ...\n";
         return 1;
     }
 
     const std::string sub = args[1];
     if (sub == "mcp") return runMcp(args);
-    if (sub == "edit" || sub == "history") return runSession(args);
+    if (sub == "edit" || sub == "reserve" || sub == "history") return runSession(args);
     if (sub == "inspect") return runInspect(args);
     if (sub == "new") {
         return runIFLOWNew(args);

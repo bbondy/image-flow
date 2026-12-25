@@ -11,6 +11,7 @@ class Session {
     Json log;
     Path snapshot(int revision) const;
     void publish(Json updated);
+    void checkReservations(const Document &before, const Document &after, const std::string &author) const;
     Json commit(const Document &doc, Json revision);
 
   public:
@@ -22,10 +23,12 @@ class Session {
     Json status() const;
     Document read() const;
     Json edit(const std::vector<Operation> &ops, const std::string &author);
-    Json navigate(const std::string &action, int revision = -1);
+    Json reservations() const;
+    Json reserve(const std::string &author, const Json &region, int ttl, int release = -1);
+    Json navigate(const std::string &action, int revision = -1, const std::string &author = "cli");
     void branch(const Path &output, int revision) const;
     void replay(const Path &output, int delay) const;
     void expect(int version) const;
 };
-int runMcp(const std::vector<std::string>& args);
+int runMcp(const std::vector<std::string> &args);
 int runSession(const std::vector<std::string> &args);

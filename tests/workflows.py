@@ -82,6 +82,21 @@ class Workflows(unittest.TestCase):
             self.assertTrue(Path(feedback[kind]).read_bytes().startswith(b"\x89PNG"))
         self.assertEqual(json.loads(self.edit("--op", "delete-node path=@a"))["feedback"]["changed_pixels"], 1)
 
+    def test_claims(self):
+        def reserve(author, *args, **kwargs):
+            return run("reserve", "--project", self.doc, "--author", author, *args, **kwargs)
+        self.edit("--op", "add-layer id=ink")
+        claim = json.loads(reserve("ada", "--region", "0,0,12,32"))[0]
+        self.assertEqual(self.inspect("--spatial")["largest_empty"], [12, 0, 36, 32])
+        reserve("lee", "--region", "11,1,2,2", fail=True)
+        reserve("lee", "--release", str(claim["id"]), fail=True)
+        self.edit("--author", "ada", "--op", "add-layer id=cover fill=255,255,255,255")
+        self.edit("--author", "lee", "--op", "set-pixel path=@ink x=2 y=2 rgba=1,1,1,255", fail=True)
+        run("history", "--project", self.doc, "--author", "lee", "--undo", fail=True)
+        self.edit("--author", "lee", "--op", "set-pixel path=@ink x=12 y=2 rgba=1,1,1,255")
+        self.assertEqual(json.loads(reserve("ada", "--release", str(claim["id"]))), [])
+        self.edit("--author", "lee", "--op", "set-pixel path=@ink x=2 y=2 rgba=1,1,1,255")
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")
@@ -162,7 +177,7 @@ class Workflows(unittest.TestCase):
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
         self.assertEqual(len(lines), 7)
-        self.assertEqual(len(replies[2]["tools"]), 6)
+        self.assertEqual(len(replies[2]["tools"]), 7)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
         self.assertTrue(base64.b64decode(replies[4]["content"][0]["data"]).startswith(b"\x89PNG"))

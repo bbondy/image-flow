@@ -49,10 +49,16 @@ Json tools() {
                {"author", text},
                {"expect", integer}},
               {"ops"}),
+         tool("reserve", "List claims, reserve a region for ttl seconds, or release a claim by ID.",
+              {{"region", tuple(4)},
+               {"author", text},
+               {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
+               {"release", integer}}),
          tool("history", "Read revisions, authors, and operations.", Json::object()),
          tool("navigate", "Undo, redo or check out a revision. Supply the current version as expect.",
               {{"action", {{"type", "string"}, {"enum", {"undo", "redo", "checkout"}}}},
                {"revision", integer},
+               {"author", text},
                {"expect", integer}},
               {"action", "expect"})});
 }
@@ -104,7 +110,16 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
             result["document"] = Json::parse(documentJson(session.read()));
         else if (name == "history")
             result = session.history();
-        else if (name == "inspect") {
+        else if (name == "reserve") {
+            if (args.contains("region") && args.contains("release"))
+                throw std::runtime_error("Choose region or release");
+            result["reservations"] =
+                session.reserve(args.value("author", "mcp"), args.value("region", Json(nullptr)),
+                                args.contains("ttl") ? versionNumber(args.at("ttl")) : 300,
+                                args.contains("release") ? versionNumber(args.at("release")) : -1);
+        } else if (name == "inspect") {
+            auto options = args;
+            options["reservations"] = session.reservations();
             if (args.contains("against")) throw std::runtime_error("File access is disabled for MCP tools");
             auto doc = session.read();
             if (args.value("thumbnail", false)) {
@@ -112,11 +127,11 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
                 auto path = tmp.dir + "/preview.png";
                 if (args.value("size", 256) > 1024)
                     throw std::runtime_error("Maximum thumbnail size is 1024");
-                result["inspection"] = inspectScene(doc, args, path);
+                result["inspection"] = inspectScene(doc, options, path);
                 std::ifstream input(path, std::ios::binary);
                 content.push_back({{"type", "image"}, {"mimeType", "image/png"}, {"data", base64(input)}});
             } else
-                result["inspection"] = inspectScene(doc, args, "");
+                result["inspection"] = inspectScene(doc, options, "");
         } else if (name == "edit") {
             if (args.contains("expect")) session.expect(versionNumber(args.at("expect")));
             if (!args.at("ops").is_array()) throw std::runtime_error("Expected an ops array");
@@ -135,7 +150,8 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
         } else if (name == "navigate") {
             session.expect(versionNumber(args.at("expect")));
             auto action = args.at("action").get<std::string>();
-            result = session.navigate(action, action == "checkout" ? versionNumber(args.at("revision")) : -1);
+            result = session.navigate(action, action == "checkout" ? versionNumber(args.at("revision")) : -1,
+                                      args.value("author", "mcp"));
         } else
             throw std::runtime_error("Unknown tool");
     }
