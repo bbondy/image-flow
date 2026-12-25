@@ -258,6 +258,13 @@ class Workflows(unittest.TestCase):
                 after = json.loads(get("status"))
                 self.assertNotEqual(before["stamp"], after["stamp"])
                 self.assertEqual(len(after["timeline"]), 2)
+                self.assertEqual(after["timeline"][-1][3], 48*32)
+                self.assertTrue(get("feedback?revision=1&kind=diff").startswith(b"\x89PNG"))
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    get("feedback?revision=1&kind=../index")
+                error.exception.close()
+                run("reserve", "--project", self.doc, "--region", "0,0,2,2")
+                self.assertEqual(json.loads(get("status"))["reservations"][0]["region"], [0,0,2,2])
                 self.assertEqual(get("image?hide=@ink"), get("image?revision=0"))
                 self.assertNotEqual(get("image"), get("image?revision=0"))
                 self.assertEqual(get("image"), get("image?revision=1"))

@@ -34,6 +34,19 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(
 #layers label:hover{background:#ffffff07}
 #layers b{display:block;font-weight:500;overflow-wrap:anywhere;margin-bottom:4px}
 #layers small{color:var(--muted);font:11px monospace;overflow-wrap:anywhere}
+#activity{border-bottom:1px solid var(--line)}
+#activity select{max-width:158px;padding:5px 7px}
+#events{max-height:175px;overflow:auto}
+#events button{width:100%;justify-content:flex-start;background:none;border:none;border-radius:0;padding:9px 16px;font-size:12px}
+#events button:hover,#events [aria-current=true]{background:#393544}
+#events b{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#events small{max-width:70%;overflow:hidden;text-overflow:ellipsis;margin-left:auto;color:var(--muted);font-size:11px}
+#events button::before,#layers b::before{display:inline-block;content:"";background:var(--agent);width:8px;height:8px;flex:none;border-radius:50%;margin-right:5px}
+#changes{display:flex;gap:6px;padding:12px 16px}
+#changes:empty,#claims:empty{display:none}
+#changes figure{margin:0;flex:1;min-width:0;color:var(--muted);font-size:11px;text-align:center}
+#changes img{height:62px;width:100%;object-fit:contain;background:#18181d;border-radius:4px}
+#claims div{padding:6px 16px;font-size:12px;overflow-wrap:anywhere}
 #layers input{margin-left:auto;flex:none}
 input{accent-color:var(--accent);cursor:pointer}
 #layers label:has(:not(:checked)[type=checkbox]){opacity:.55}
@@ -64,7 +77,12 @@ aside{border-top:1px solid var(--line)}aside .bar,#layers label{padding:8px 12px
 <div id="stage"><canvas id="canvas" aria-label="Project preview"></canvas></div>
 <div class="mono" id="readout"></div>
 </article>
-<aside><div class="bar"><h2>Layers</h2><button id="reset">Reset view</button></div><div id="layers"></div></aside>
+<aside>
+<section id="activity" hidden>
+<div class="bar"><h2>Activity</h2><select id="agent" aria-label="Filter playback by author"></select></div>
+<div id="claims"></div><div id="events"></div><div id="changes"></div>
+</section>
+<div class="bar"><h2>Layers</h2><button id="reset">Reset view</button></div><div id="layers"></div></aside>
 </main>
 <footer>
 <select id="mode" aria-label="Preview source"><option>Project</option></select>
@@ -78,6 +96,63 @@ const el=id=>document.getElementById(id);
 const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 const scrub=el('scrub'),mode=el('mode'),stage=el('stage');
 let state={},hidden=new Set(),shown=new Set(),scale=0,sequence=0,decoder,playing=false,timer,busy=false;
+const agent=el('agent');
+function color(name){
+  let hue=0;
+  for(const ch of name)hue=(hue*31+ch.codePointAt(0))%360;
+  return 'hsl('+hue+' 73% 74%)';
+}
+function timeline(){
+  if(!agent.value)return state.timeline;
+  const edits=state.timeline.filter(r=>r[0]&&r[1]===agent.value);
+  const start=state.timeline.indexOf(edits[0]);
+  return start>0?[state.timeline[start-1],...edits]:edits;
+}
+function activity(){
+  const previous=agent.value, authors=new Set(state.timeline.slice(1).map(r=>r[1]));
+  agent.replaceChildren(new Option('All agents',''));
+  for(const name of authors)agent.add(new Option(name,name));
+  if(authors.has(previous))agent.value=previous;
+  el('activity').hidden=!authors.size&&!state.reservations?.length;
+  el('claims').replaceChildren();
+  for(const {region,author} of state.reservations||[]){
+    const claim=document.createElement('div');
+    claim.textContent=author+' reserved '+region.join(', ');
+    claim.style.color=color(author);el('claims').append(claim);
+  }
+  const list=el('events');
+  list.replaceChildren();
+  for(const [id,name,count,pixels,time,undo] of state.timeline.slice(1).reverse()){
+    if(agent.value && name!==agent.value)continue;
+    const btn=document.createElement('button'),who=document.createElement('b'),meta=document.createElement('small');
+    btn.dataset.revision=id;btn.style.setProperty('--agent',color(name));
+    who.textContent=name;
+    meta.textContent=undo?'undo '+undo:count+' op'+(count===1?'':'s')+(pixels!=null?' · '+pixels.toLocaleString()+' px':'');
+    btn.title=(time?new Date(time*1000).toLocaleString()+' · ':'')+name;
+    btn.append('r'+id,who,meta);
+    btn.onclick=()=>{
+      stop();mode.value='History';
+      const frames=timeline();
+      scrub.max=frames.length-1;scrub.value=frames.findIndex(r=>r[0]===id);
+      scrub.disabled=el('play').disabled=false;refresh();
+    };
+    list.append(btn);
+  }
+}
+function changes(revision){
+  for(const event of el('events').children){
+    const current=+event.dataset.revision===revision?.[0];
+    event.setAttribute('aria-current',current);
+    if(current&&playing)event.scrollIntoView({block:'nearest'});
+  }
+  const strip=el('changes');strip.replaceChildren();
+  if(revision?.[3]==null)return;
+  for(const [kind,label] of [['before','Before'],['diff','Changes'],['after','After']]){
+    const frame=document.createElement('figure'),image=new Image();
+    image.src='/feedback?revision='+revision[0]+'&kind='+kind;
+    image.alt=label;frame.append(image,label);strip.append(frame);
+  }
+}
 const animated=()=>mode.value==='Animation';
 const historyMode=()=>mode.value==='History';
 async function fetchOk(url){
@@ -117,7 +192,8 @@ function tree(root){
       label.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#bcacd9" stroke-width="1.3"><path d="'+(n.children?'M1 3h6l2 2h6v9H1z':'M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3')+'"/></svg>';
       const b=document.createElement('b'),small=document.createElement('small');
       b.textContent=n.name;
-      small.textContent=n.selector+' · '+Math.round(n.opacity*100)+'%';
+      b.style.setProperty('--agent',color(n.creator));
+      small.textContent=n.selector+' · '+Math.round(n.opacity*100)+'% · '+n.creator;
       text.append(b,small);
       const box=document.createElement('input');
       box.type='checkbox';box.checked=shown.has(n.selector)||(n.visible&&!hidden.has(n.selector));
@@ -149,11 +225,11 @@ async function refresh(){
       if(token!==sequence){image.close();return}
       delay=(image.duration||100000)/1000;
       paint(image,image.displayWidth,image.displayHeight);
-      tree(null);
+      tree(null);changes(null);
       el('detail').textContent=Math.round(delay)+' ms';
     }else{
       const p=new URLSearchParams();
-      const revision=historyMode()?state.timeline[i]:null;
+      const revision=historyMode()?timeline()[i]:null;
       if(revision)p.set('revision',revision[0]);
       const info=await (await fetchOk('/tree?'+p)).json();
       if(token!==sequence)return;
@@ -168,8 +244,8 @@ async function refresh(){
       const frame=await createImageBitmap(await (await fetchOk('/image?'+p)).blob());
       if(token!==sequence){frame.close();return}
       paint(frame,frame.width,frame.height);
-      tree(info.root);
-      el('detail').textContent=revision?'r'+revision[0]+' · '+revision[1]+' · '+revision[2]+' edits':'Current project';
+      tree(info.root);changes(revision||state.timeline.at(-1));
+      el('detail').textContent=revision?'r'+revision[0]+' · '+revision[1]+' · '+revision[2]+(revision[2]===1?' op':' ops'):'Current project';
     }
     el('counter').textContent=(i+1)+' / '+(+scrub.max+1);
     el('warning').textContent='';
@@ -179,20 +255,21 @@ async function refresh(){
 }
 function select(){
   stop();
-  scrub.max=animated()?decoder.tracks.selectedTrack.frameCount-1:historyMode()?state.timeline.length-1:0;
+  scrub.max=animated()?decoder.tracks.selectedTrack.frameCount-1:historyMode()?timeline().length-1:0;
   scrub.disabled=el('play').disabled=+scrub.max===0;
   scrub.value=historyMode()?scrub.max:0;
   refresh();
 }
 scrub.oninput=()=>{stop();refresh()};
-mode.onchange=select;
+mode.onchange=()=>{if(!historyMode()){agent.value='';activity()}select()};
+agent.onchange=()=>{mode.value='History';activity();select()};
 el('play').onclick=()=>{
   if(playing){stop();return}
   playing=true;el('play').textContent='Ⅱ';el('play').setAttribute('aria-label','Pause');
   if(scrub.value===scrub.max)scrub.value=0;
   refresh();
 };
-el('reset').onclick=()=>{hidden.clear();shown.clear();mode.value='Project';scale=0;select()};
+el('reset').onclick=()=>{hidden.clear();shown.clear();mode.value='Project';agent.value='';activity();scale=0;select()};
 async function poll(){
   if(busy)return;busy=true;
   try{
@@ -210,7 +287,7 @@ async function poll(){
         decoder?.close();decoder=replacement;
       }else el('readout').textContent='GIF scrubbing requires WebCodecs ImageDecoder.';
     }
-    state=next;
+    state=next;activity();
     mode.replaceChildren(new Option('Project'));
     if(next.timeline.length)mode.add(new Option('History'));
     if(decoder)mode.add(new Option('Animation'));

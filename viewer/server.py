@@ -3,6 +3,7 @@ import argparse
 import json
 import subprocess
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -73,6 +74,11 @@ def main():
                     state["animation"] = stamp(animation)
                 if index.is_file():
                     state["stamp"] += stamp(index)
+                    claims = history / "reservations.json"
+                    if claims.is_file() and not claims.is_symlink():
+                        active = [r for r in json.loads(claims.read_text())["claims"] if r["expires"] > time.time()]
+                        state["reservations"] = active
+                        state["stamp"] += f"-{stamp(claims)}-{len(active)}"
                     if query.get("known") != [state["stamp"]]:
                         log = json.loads(index.read_text())
                         i = log["head"]
@@ -80,10 +86,21 @@ def main():
                             if len(state["timeline"]) >= len(log["revisions"]):
                                 raise ValueError("cycle")
                             rev = log["revisions"][i]
-                            state["timeline"].append([i, rev["author"], len(rev["ops"])])
+                            state["timeline"].append([i, rev["author"], len(rev["ops"]), rev.get("changed_pixels"),
+                                                      rev.get("time"), rev.get("undo_author")])
                             i = rev["parent"]
                         state["timeline"].reverse()
                 return self.send("application/json", json.dumps(state).encode())
+            if url.path == "/feedback":
+                revision = int(query["revision"][0])
+                kind = query["kind"][0]
+                if (kind not in ("before", "after", "diff") or revision < 1 or history.is_symlink()
+                        or revision >= len(json.loads(index.read_text())["revisions"])):
+                    return self.send_error(400)
+                path = history / f"{revision}-{kind}.png"
+                if path.is_symlink():
+                    return self.send_error(403)
+                return self.send("image/png", path.read_bytes())
             with tempfile.TemporaryDirectory() as folder:
                 path = project
                 if "revision" in query:
