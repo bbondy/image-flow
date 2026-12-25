@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. On @walls draw a solid RGB 220,182,130 rectangle (16,40,64,48) and a door (40,60,16,28) in RGB 44,50,70.\nReturn a JSON array. Start with {\"action\":\"add-layer\",\"id\":\"walls\"}.\nThen use {\"action\":\"draw-fill-rect\",\"path\":\"@walls\",\"x\":1,\"y\":2,\"width\":3,\"height\":4,\"rgba\":[1,2,3,255]},\ndraw-fill-circle with cx,cy,radius or draw-fill-polygon with points:[[x,y],...] instead of x,y,width,height.\nAll drawing operations require path and rgba.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "[{\"action\":\"add-layer\",\"id\":\"walls\"},{\"action\":\"draw-fill-rect\",\"path\":\"@walls\",\"x\":16,\"y\":40,\"width\":64,\"height\":48,\"rgba\":[220,182,130,255]},{\"action\":\"draw-fill-rect\",\"path\":\"@walls\",\"x\":40,\"y\":60,\"width\":16,\"height\":28,\"rgba\":[44,50,70,255]}]",
+  "tokens": 302,
+  "seconds": 5.068
+}

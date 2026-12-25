@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. On @walls draw a solid RGB 220,182,130 rectangle (16,40,64,48) and a door (40,60,16,28) in RGB 44,50,70.\nReturn only Python Pillow calls on an existing ImageDraw object named draw.\nUse draw.rectangle([left,top,right,bottom], fill=(r,g,b)), draw.ellipse with the same signature\nor draw.polygon([(x,y),...], fill=(r,g,b)). Literal integers only. No imports or variables.\nBounding boxes include both endpoints.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "draw.rectangle([16, 40, 79, 87], fill=(220, 182, 130))\ndraw.rectangle([40, 60, 55, 87], fill=(44, 50, 70))",
+  "tokens": 234,
+  "seconds": 3.935
+}

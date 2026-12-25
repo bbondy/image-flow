@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. On @badge draw a filled circle centered at (48,48), radius 32, RGB 16,120,152. Add an opaque white plus using rectangles (44,28,8,40) and (28,44,40,8).\nReturn a JSON array. Start with {\"action\":\"add-layer\",\"id\":\"badge\"}.\nThen use {\"action\":\"draw-fill-rect\",\"path\":\"@badge\",\"x\":1,\"y\":2,\"width\":3,\"height\":4,\"rgba\":[1,2,3,255]},\ndraw-fill-circle with cx,cy,radius or draw-fill-polygon with points:[[x,y],...] instead of x,y,width,height.\nAll drawing operations require path and rgba.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "[{\"action\":\"add-layer\",\"id\":\"badge\"},{\"action\":\"draw-fill-circle\",\"path\":\"@badge\",\"cx\":48,\"cy\":48,\"radius\":32,\"rgba\":[16,120,152,255]},{\"action\":\"draw-fill-rect\",\"path\":\"@badge\",\"x\":44,\"y\":28,\"width\":8,\"height\":40,\"rgba\":[255,255,255,255]},{\"action\":\"draw-fill-rect\",\"path\":\"@badge\",\"x\":28,\"y\":44,\"width\":40,\"height\":8,\"rgba\":[255,255,255,255]}]",
+  "tokens": 389,
+  "seconds": 6.625
+}

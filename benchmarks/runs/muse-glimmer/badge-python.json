@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. On @badge draw a filled circle centered at (48,48), radius 32, RGB 16,120,152. Add an opaque white plus using rectangles (44,28,8,40) and (28,44,40,8).\nReturn only Python Pillow calls on an existing ImageDraw object named draw.\nUse draw.rectangle([left,top,right,bottom], fill=(r,g,b)), draw.ellipse with the same signature\nor draw.polygon([(x,y),...], fill=(r,g,b)). Literal integers only. No imports or variables.\nBounding boxes include both endpoints.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "draw.ellipse([16, 16, 80, 80], fill=(16, 120, 152))\ndraw.rectangle([44, 28, 51, 67], fill=(255, 255, 255))\ndraw.rectangle([28, 44, 67, 51], fill=(255, 255, 255))",
+  "tokens": 325,
+  "seconds": 6.069
+}

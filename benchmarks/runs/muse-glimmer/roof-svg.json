@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. Existing walls occupy (16,40,64,48). Return the roof alone on transparent pixels. Leave @walls untouched. On a new @roof layer draw a filled RGB 188,60,45 triangular roof. Its base extends 8 pixels beyond each side at the top of the walls. Its apex is centered 32 pixels above the base.\nReturn one SVG with width=\"96\" height=\"96\". Use only filled rect, circle or polygon\nelements directly inside svg, with explicit coordinates and hexadecimal #rrggbb fills.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "<svg width=\"96\" height=\"96\" xmlns=\"http://www.w3.org/2000/svg\"><polygon points=\"8,40 88,40 48,8\" fill=\"#bc3c2d\"/></svg>",
+  "tokens": 320,
+  "seconds": 7.517
+}

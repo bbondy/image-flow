@@ -1,6 +1,40 @@
 # Drawing benchmarks
 
-Run from the repository root after `make`. No model or service is bundled.
+Run from the repository root after `make`.
+
+## Compare image-flow, SVG and Python
+
+The [recorded run](../benchmarks/runs/muse-glimmer/) used the local
+`muse-glimmer-1.5:latest` model. Recompute it offline or record another model
+installed in Ollama. Use a new folder for each run.
+
+```sh
+python3 -m venv build/bench-env
+build/bench-env/bin/pip install Pillow
+py=build/bench-env/bin/python
+"$py" benchmarks/compare.py benchmarks/runs/muse-glimmer
+"$py" benchmarks/test_compare.py
+"$py" benchmarks/compare.py build/another-run --model muse-glimmer-1.5:latest
+```
+
+| Format | Badge | Walls | Roof | Mean |
+|---|---:|---:|---:|---:|
+| image-flow JSON | 0.9703 | 1.0000 | 0.9744 | 0.9816 |
+| SVG | 0.9979 | 1.0000 | 0.9968 | 0.9982 |
+| Python with Pillow | 0.9653 | 1.0000 | 0.9170 | 0.9608 |
+
+These are nine single responses on three 96×96 geometry tasks. Each interface
+gets the same drawing brief and its own syntax instructions. The roof is scored
+alone using fixed wall bounds. Targets use 16 geometry samples per pixel.
+All nine answers parsed. Edge coverage affects the score even when coordinates
+are correct. This run says little about complex drawings or collaboration.
+
+The [scorer](../benchmarks/compare.py) accepts filled rectangles, circles and
+polygons. For Python it interprets literal Pillow calls without executing the
+response. Each record includes the model digest, prompt, settings, raw answer,
+token count and elapsed request time, which can include model loading.
+
+## Test a JSON agent on a shared drawing
 
 ```sh
 python3 benchmarks/run.py --label reference

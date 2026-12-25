@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. Existing walls occupy (16,40,64,48). Return the roof alone on transparent pixels. Leave @walls untouched. On a new @roof layer draw a filled RGB 188,60,45 triangular roof. Its base extends 8 pixels beyond each side at the top of the walls. Its apex is centered 32 pixels above the base.\nReturn a JSON array. Start with {\"action\":\"add-layer\",\"id\":\"roof\"}.\nThen use {\"action\":\"draw-fill-rect\",\"path\":\"@roof\",\"x\":1,\"y\":2,\"width\":3,\"height\":4,\"rgba\":[1,2,3,255]},\ndraw-fill-circle with cx,cy,radius or draw-fill-polygon with points:[[x,y],...] instead of x,y,width,height.\nAll drawing operations require path and rgba.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "[{\"action\":\"add-layer\",\"id\":\"roof\"},{\"action\":\"draw-fill-polygon\",\"path\":\"@roof\",\"points\":[[8,40],[88,40],[48,8]],\"rgba\":[188,60,45,255]}]",
+  "tokens": 224,
+  "seconds": 4.195
+}

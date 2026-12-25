@@ -1,0 +1,14 @@
+{
+  "model": "muse-glimmer-1.5:latest",
+  "digest": "48d59e0e5f2db7772de3d77408f35ee67da3ee92d29a181ff4fed31e64c1e156",
+  "prompt": "Draw on a transparent 96x96 canvas. Top-left origin. Rectangles in the task use x,y,width,height. Opaque colors. Return raw code only, no explanation or Markdown. On @badge draw a filled circle centered at (48,48), radius 32, RGB 16,120,152. Add an opaque white plus using rectangles (44,28,8,40) and (28,44,40,8).\nReturn one SVG with width=\"96\" height=\"96\". Use only filled rect, circle or polygon\nelements directly inside svg, with explicit coordinates and hexadecimal #rrggbb fills.",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "num_ctx": 4096
+  },
+  "answer": "<svg width=\"96\" height=\"96\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"48\" cy=\"48\" r=\"32\" fill=\"#107898\"/><rect x=\"44\" y=\"28\" width=\"8\" height=\"40\" fill=\"#ffffff\"/><rect x=\"28\" y=\"44\" width=\"40\" height=\"8\" fill=\"#ffffff\"/></svg>",
+  "tokens": 268,
+  "seconds": 4.891
+}
