@@ -8,9 +8,11 @@ the same `.iflow` project, reserve space and replay each author’s changes.
   <img src="samples/lantern-bay.gif" width="50%" alt="Lantern Bay, a lakeside village drawn in 30 steps by Codex agents">
 </p>
 
+[Dusk source](samples/dusk.json) · [Lantern Bay source](samples/lantern-bay.json) · [How 30 agents drew it](benchmarks/runs/lantern-bay/)
+
 ## Try it
 
-[Install the build dependencies](docs/build.md), then render [Dusk](samples/dusk.json), the scene on the left.
+[Install the build dependencies](docs/build.md), then render Dusk.
 
 ```sh
 make
@@ -27,4 +29,4 @@ Open the printed URL. In another terminal, move the moon and watch the preview u
 ```
 
 [CLI reference](docs/cli.md) · [Drawing](docs/drawing.md) · [Animation and viewer](docs/animation.md) ·
-[Shared edits and history](docs/sessions.md) · [Inspection and MCP](docs/agents.md) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)
+[Shared edits and history](docs/sessions.md) · [Compact JSON](docs/agents.md#compact-shapes) · [Inspection and MCP](docs/agents.md) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)

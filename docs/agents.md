@@ -16,7 +16,8 @@ bin=./build/bin/image_flow
 JSON
 ```
 
-`--ops-json` reads a file or standard input (`-`) as a nonempty array. Each object
+`--ops-json` reads a file or standard input (`-`). Pass a nonempty array of
+operations or a [compact shapes block](#compact-shapes). Each ordinary operation
 has an `action` and the parameters listed by `image_flow help ops <action>`. Use
 JSON numbers and booleans, arrays for colors and coordinate pairs, nested arrays
 for points and color lists, and an array of names for blend lists. The original
@@ -30,6 +31,45 @@ stable `selector`, `visible`, `opacity`, `blend`, `offset` and local transform
 `matrix`. Layers also report `width`, `height` and `has_mask`. Pass `selector`
 directly as a later operation's `path` or `parent`. The root has a null ID and
 selector `/`.
+
+## Compact shapes
+
+Set the layer path once and list the shapes in drawing order. A block can
+stand alone for an existing layer or appear alongside ordinary operations.
+
+```sh
+./build/bin/image_flow ops --width 96 --height 96 --render build/house.png --ops-json - <<'JSON'
+[
+  {"action":"add-layer","id":"house"},
+  {"path":"@house","shapes":[
+    ["rect",[220,182,130],16,40,64,48],
+    ["rect",[44,50,70],40,60,16,28],
+    ["poly",[188,60,45],[[8,40],[48,8],[88,40]]],
+    ["circle",[255,239,181,200],52,75,2]
+  ]}
+]
+JSON
+```
+
+Each entry starts with a tag and an RGB or RGBA byte array. Alpha defaults to
+255. Coordinates are integers in layer space. Rectangles, ellipses, circles
+and polygons are filled.
+
+| Tag | Arguments after color |
+|---|---|
+| `rect` | x, y, width, height |
+| `round-rect` | x, y, width, height, corner radius |
+| `ellipse` | center x, center y, radius x, radius y |
+| `circle` | center x, center y, radius |
+| `poly` | One array of at least three `[x,y]` pairs |
+| `line` | x0, y0, x1, y1 |
+| `polyline` | One array of at least two `[x,y]` pairs |
+
+`help ops --json` lists the entry order under `compact` on each supported
+action. Use the ordinary action for masks, custom stroke styles and other
+options. Every shape counts as one operation for `--frame-every`. A single
+`edit` call still produces one atomic revision. Validation errors include the
+zero-based shape index, for example `stdin[1].shapes[2]`.
 
 ## Discover operations
 
@@ -85,7 +125,7 @@ to [share edits](sessions.md). Adapt the paths in this client configuration.
 | `schema` | Optional `action` |
 | `info` | No arguments. Returns the document, head and version |
 | `inspect` | Optional `path`, `point`, `region`, `spatial`, `thumbnail` and `size` up to 1024 |
-| `edit` | `ops` array, optional `author` and `expect` version |
+| `edit` | `ops` array or compact shapes block, optional `author` and `expect` version |
 | `reserve` | No arguments to list. Use `author` with `region` and optional `ttl` in seconds to claim, or `release` with the claim ID |
 | `history` | No arguments. Returns the revision tree and operations |
 | `navigate` | `expect` and `action` of `undo`, `redo`, `checkout` (with `revision`) or `undo-author` (with `target`). Optional `author` identifies the caller |

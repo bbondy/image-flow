@@ -281,6 +281,28 @@ class Workflows(unittest.TestCase):
             run("ops", "--check", "--ops-json", "-", data=json.dumps(block), fail=True)
         self.assertEqual(self.doc.read_bytes(), initial)
 
+    def test_lantern_bay_matches_recorded_operations(self):
+        root = Path(__file__).resolve().parents[1]
+        folder = root / "benchmarks/runs/lantern-bay"
+        full = json.loads((folder / "background.json").read_text())
+        artists = json.loads((folder / "results.json").read_text())["artists"]["iflow"]
+        for artist in artists:
+            x, y, width, height = artist["tile"]
+            path = "@" + artist["id"]
+            full.extend([dict(action="add-layer", id=artist["id"], width=width, height=height),
+                         dict(action="set-layer", path=path, offset=[x, y])])
+            for op in json.loads(artist["response"]):
+                self.assertIn(op["action"], ("draw-fill-rect", "draw-fill-ellipse", "draw-fill-polygon"))
+                self.assertEqual(op["path"], path)
+                full.append(op)
+        recorded = self.folder / "recorded.iflow"
+        packed = self.folder / "packed.iflow"
+        args = ("ops", "--width", "900", "--height", "540", "--ops-json")
+        run(*args, "-", "--out", recorded, data=json.dumps(full))
+        run(*args, root / "samples/lantern-bay.json", "--out", packed)
+        diff = json.loads(run("inspect", "--in", packed, "--against", recorded))
+        self.assertEqual(diff["changed_pixels"], 0)
+
     def test_mcp(self):
         def call(name, **arguments):
             return ("tools/call", {"name": name, "arguments": arguments})

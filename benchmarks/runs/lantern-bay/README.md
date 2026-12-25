@@ -6,6 +6,14 @@
 
 [Recorded prompts, responses, usage and checks](results.json) · [Shared background](background.json)
 
+Render the [compact image-flow scene](../../../samples/lantern-bay.json) from
+the repository root after `make`.
+
+```sh
+./build/bin/image_flow ops --width 900 --height 540 --ops-json samples/lantern-bay.json \
+  --out build/lantern-bay.iflow --render build/lantern-bay.png
+```
+
 Thirty independent Codex sessions per format drew assigned parts of a 900 × 540
 village. Each artist got a subject, bounds and the same palette. Artists worked
 on transparent tiles without seeing other responses. The runner assembled them
@@ -50,7 +58,9 @@ Re-encoding the **same 536 image-flow shapes** gave these estimates with
 | Text operations | 25,565 | 16.3% |
 | One path per batch with positional shape arrays | 21,232 | 30.5% |
 
-The compact arrays decoded to the same operations. Generation time with
+The [compact arrays](../../../docs/agents.md#compact-shapes) now render directly.
+The workflow tests compare the result against the original 536 shapes pixel
+by pixel. Generation time with
 compact input was not measured. One batch of ordinary JSON and one batch
 of text operations each took about 97 ms to save the project and render a
 final PNG, using medians of five warm runs.
