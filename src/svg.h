@@ -6,6 +6,18 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <unordered_map>
+#include <utility>
+
+struct SVGElement {
+    std::string tag;
+    std::unordered_map<std::string,std::string> attributes;
+};
+std::string readSVGSource(const std::string& filename);
+std::pair<int,int> validateSVG(const std::string& source, int width, int height);
+std::vector<SVGElement> svgElements(const std::string& source);
+std::string editSVG(const std::string& source,const std::string& id,
+                    const std::string& attribute,const std::string& value);
 
 class Layer;
 
@@ -23,6 +35,7 @@ public:
     std::uint8_t alphaAt(int x, int y) const override;
     void setAlpha(int x, int y, std::uint8_t alpha) override;
     bool save(const std::string& filename) const;
+    static SVGImage render(const std::string& source, int width, int height);
     static SVGImage load(const std::string& filename);
     static SVGImage load(const std::string& filename, int rasterWidth, int rasterHeight);
 

@@ -1,4 +1,5 @@
 #include "cli_json.h"
+#include "svg.h"
 #include "cli_shared.h"
 
 #include <nlohmann/json.hpp>
@@ -107,8 +108,13 @@ Json groupJson(const LayerGroup& group, const std::string& path, const std::stri
             const auto& layer = node.asLayer();
             auto child = properties(layer, childPath, node.id());
             child["type"] = "layer";
-            child["width"] = layer.image().width();
-            child["height"] = layer.image().height();
+            child["width"] = layer.width();
+            child["height"] = layer.height();
+            if (!layer.svgSource().empty()) {
+                auto& elements = child["svg_elements"] = Json::array();
+                for (const auto& e : svgElements(layer.svgSource()))
+                    elements.push_back({{"id",e.attributes.at("id")},{"tag",e.tag},{"attributes",e.attributes}});
+            }
             child["has_mask"] = layer.hasMask();
             children.push_back(std::move(child));
         }

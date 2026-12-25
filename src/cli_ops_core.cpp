@@ -209,8 +209,8 @@ void importImageIntoLayer(Layer& layer, const std::string& imagePath, std::uint8
         return;
     }
     if (ext == "svg") {
-        int rasterWidth = layer.image().width();
-        int rasterHeight = layer.image().height();
+        int rasterWidth = layer.width();
+        int rasterHeight = layer.height();
         const auto widthIt = kv.find("width");
         const auto heightIt = kv.find("height");
         if (widthIt != kv.end()) {
@@ -219,9 +219,7 @@ void importImageIntoLayer(Layer& layer, const std::string& imagePath, std::uint8
         if (heightIt != kv.end()) {
             rasterHeight = std::stoi(heightIt->second);
         }
-        SVGImage svg = SVGImage::load(imagePath, rasterWidth, rasterHeight);
-        layer.image() = ImageBuffer(svg.width(), svg.height());
-        copyToLayer(svg, layer, alpha);
+        layer.setSVG(readSVGSource(imagePath), rasterWidth, rasterHeight, alpha);
         if (layer.hasMask()) {
             layer.clearMask();
         }
@@ -284,6 +282,13 @@ void applyDocumentOperation(Document& document, const Operation& op,
                             const std::function<void(const std::string&)>& emitOutput) {
     const auto& action = op.action;
     const auto& kv = op.params;
+    if (action == "set-svg") {
+        Layer& layer = resolveLayerPath(document, kv.at("path"));
+        if (layer.svgSource().empty()) throw std::runtime_error("Expected a retained SVG layer");
+        layer.setSVG(editSVG(layer.svgSource(), kv.at("element"), kv.at("attribute"), kv.at("value")),
+                     layer.width(), layer.height(), layer.svgAlpha());
+        return;
+    }
     if (action == "duplicate-node" || action == "move-node" || action == "delete-node") {
         editNode(document, action, kv);
         return;

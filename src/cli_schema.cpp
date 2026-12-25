@@ -34,6 +34,7 @@ const std::unordered_map<std::string, std::string> schemas = {
     {"add-grid-layers", "parent=/ name_prefix=Tile rows:positive=1 cols:positive=1 border:int=0 start_x:int=0 start_y:int=0 tile_width:positive= tile_height:positive= opacity:unit=1 blend:blend=normal fill:rgba= fills:colors= blends:blends="},
     {"set-layer", properties}, {"set-group", properties},
     {"set-transform", transform}, {"concat-transform", transform}, {"clear-transform", "path"},
+    {"set-svg", "path element attribute value"},
     {"import-image", "path file alpha:byte=255 width:positive= height:positive="},
     {"resize-layer", "path width:positive height:positive filter:nearest|bilinear|box|boxaverage|box_average=bilinear "
                      "fit_mode:stretch|contain|cover=stretch anchor:center|top|bottom|left|right=center background:color="},

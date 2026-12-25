@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "svg.h"
 
 #include <algorithm>
 #include <cmath>
@@ -359,14 +360,14 @@ bool Layer::hasMask() const {
 
 ImageBuffer& Layer::ensureMask(const PixelRGBA8& fill) {
     if (!m_hasMask) {
-        m_mask = ImageBuffer(m_image.width(), m_image.height(), fill);
+        m_mask = ImageBuffer(width(), height(), fill);
         m_hasMask = true;
     }
     return m_mask;
 }
 
 void Layer::enableMask(const PixelRGBA8& fill) {
-    m_mask = ImageBuffer(m_image.width(), m_image.height(), fill);
+    m_mask = ImageBuffer(width(), height(), fill);
     m_hasMask = true;
 }
 
@@ -397,11 +398,31 @@ const ImageBuffer& Layer::mask() const {
     return maskOrThrow();
 }
 
+void Layer::setSVG(const std::string& source, int width, int height, std::uint8_t alpha) {
+    if (source.size() > kMaxIFLOWStringBytes) throw std::runtime_error("SVG source exceeds 1 MiB");
+    auto size = validateSVG(source,width,height);
+    if (size.first != this->width() || size.second != this->height()) clearMask();
+    m_svg = source;
+    m_svgWidth = size.first;
+    m_svgHeight = size.second;
+    m_svgAlpha = alpha;
+    m_image = {};
+}
+
 ImageBuffer& Layer::image() {
+    if (!m_svg.empty()) {
+        static_cast<const Layer&>(*this).image();
+        m_svg.clear();
+    }
     return m_image;
 }
 
 const ImageBuffer& Layer::image() const {
+    if (!m_svg.empty() && !m_image.width()) {
+        Layer rendered("",width(),height());
+        copyToLayer(SVGImage::render(m_svg,width(),height()),rendered,m_svgAlpha);
+        m_image = std::move(rendered.m_image);
+    }
     return m_image;
 }
 
@@ -763,6 +784,7 @@ void copyToRasterImage(const ImageBuffer& source, RasterImage& destination) {
 }
 
 void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
+    m_svg.clear();
     m_image = fromRasterImage(source, alpha);
     m_hasMask = false;
     m_mask = ImageBuffer();
@@ -770,7 +792,7 @@ void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
 
 namespace {
 constexpr char kIFLOWMagic[8] = {'I', 'F', 'L', 'O', 'W', '0', '1', '\0'};
-constexpr std::uint32_t kIFLOWVersion = 4;
+constexpr std::uint32_t kIFLOWVersion = 5;
 
 template <typename T>
 void writeBinary(std::ostream& out, const T& value) {
@@ -879,7 +901,14 @@ void writeLayer(std::ostream& out, const Layer& layer) {
     writeBinary(out, static_cast<float>(layer.transform().d()));
     writeBinary(out, static_cast<float>(layer.transform().tx()));
     writeBinary(out, static_cast<float>(layer.transform().ty()));
-    writeImageBuffer(out, layer.image());
+    writeString(out,layer.svgSource());
+    if (layer.svgSource().empty()) {
+        writeImageBuffer(out, layer.image());
+    } else {
+        writeBinary(out,static_cast<std::int32_t>(layer.width()));
+        writeBinary(out,static_cast<std::int32_t>(layer.height()));
+        writeBinary(out,layer.svgAlpha());
+    }
     writeBinary(out, static_cast<std::uint8_t>(layer.hasMask() ? 1 : 0));
     if (layer.hasMask()) {
         writeImageBuffer(out, layer.mask());
@@ -903,20 +932,27 @@ Layer readLayer(std::istream& in, std::uint32_t version) {
         const double ty = readBinary<float>(in);
         transform = Transform2D::fromMatrix(a, b, c, d, tx, ty);
     }
-    ImageBuffer image = readImageBuffer(in);
+    const auto svg = version >= 5 ? readString(in) : "";
+    Layer layer;
+    layer.setName(name);
+    if (svg.empty()) {
+        layer.image() = readImageBuffer(in);
+    } else {
+        const int w = readBinary<std::int32_t>(in);
+        const int h = readBinary<std::int32_t>(in);
+        checkedPixelCount(w,h,"SVG layer");
+        layer.setSVG(svg,w,h,readBinary<std::uint8_t>(in));
+    }
     const bool hasMask = readBinary<std::uint8_t>(in) != 0;
-
-    Layer layer(name, image.width(), image.height(), PixelRGBA8(0, 0, 0, 0));
     layer.setVisible(visible);
     layer.setOpacity(opacity);
     layer.setBlendMode(blendMode);
     layer.setOffset(offsetX, offsetY);
     layer.transform() = transform;
-    layer.image() = image;
 
     if (hasMask) {
         ImageBuffer mask = readImageBuffer(in);
-        if (mask.width() != image.width() || mask.height() != image.height()) {
+        if (mask.width() != layer.width() || mask.height() != layer.height()) {
             throw std::runtime_error("IFLOW layer mask dimensions do not match layer image");
         }
         layer.enableMask();

@@ -134,6 +134,28 @@ class Workflows(unittest.TestCase):
         run("history", "--project", self.doc, "--undo", fail=True)
         self.assertEqual(self.doc.read_bytes(), states[-1])
 
+    def test_retained_svg(self):
+        source = self.folder / "star.svg"
+        original = ('<svg viewBox="0 0 500 500"><!-- keep -->'
+                    '<g id="sky"><circle id="star" cx="10" cy="8" r="5" fill="#ff0000"/></g></svg>')
+        source.write_text(original)
+        run("new", "--from-image", source, "--out", self.doc)
+        source.unlink()
+        self.assertLess(self.doc.stat().st_size, 1000)
+        node = json.loads(run("info", "--in", self.doc, "--json"))["root"]["children"][0]
+        self.assertEqual([e["id"] for e in node["svg_elements"]], ["sky", "star"])
+        self.edit("--op", "set-svg path=@1 element=star attribute=fill value=#00ff00",
+                  "--op", "set-svg path=@1 element=sky attribute=transform value=translate(6,0)")
+        self.assertEqual(self.inspect("--point", "16,8")["rgba"], [0,255,0,255])
+        run("render", "--in", self.doc, "--svg-source", "@1", "--out", source)
+        self.assertEqual(source.read_text(), original.replace("#ff0000", "#00ff00").replace(
+            "<g ", '<g transform="translate(6,0)" '))
+        self.edit("--op", "set-svg path=@1 element=missing attribute=fill value=red", fail=True)
+        self.history("--undo")
+        self.assertEqual(self.inspect("--point", "10,8")["rgba"], [255,0,0,255])
+        self.edit("--op", "fill-layer path=@1 rgba=1,2,3,255")
+        self.edit("--op", "set-svg path=@1 element=star attribute=fill value=red", fail=True)
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")

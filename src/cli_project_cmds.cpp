@@ -1,6 +1,8 @@
 #include "cli_project_cmds.h"
 
 #include "cli_args.h"
+#include "cli_ops_resolve.h"
+#include <fstream>
 #include "cli_json.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
@@ -51,11 +53,10 @@ Document createProject(const std::vector<std::string>& args) {
     if (hasFromImage) {
         addBaseLayer = true;
         if (extensionLower(fromImagePath) == "svg") {
-            auto svg = SVGImage::load(fromImagePath);
-            width = svg.width();
-            height = svg.height();
-            baseLayer = Layer("Base", width, height);
-            copyToLayer(svg, baseLayer);
+            baseLayer.setName("Base");
+            baseLayer.setSVG(readSVGSource(fromImagePath));
+            width = baseLayer.width();
+            height = baseLayer.height();
         } else {
             BMPImage bmp;
             PNGImage png;
@@ -135,6 +136,17 @@ int runIFLOWRender(const std::vector<std::string>& args) {
     }
 
     Document document = loadDocumentIFLOW(inPath);
+    std::string source;
+    if (getFlagValue(args, "--svg-source", source)) {
+        const auto& svg = resolveLayerPath(document, source).svgSource();
+        if (svg.empty() || extensionLower(outPath) != "svg")
+            throw std::runtime_error("Expected a retained SVG layer and .svg output");
+        std::ofstream out(outPath);
+        out.exceptions(std::ios::badbit | std::ios::failbit);
+        out << svg;
+        out.close();
+        return 0;
+    }
     ImageBuffer composite = document.composite();
 
     const std::filesystem::path outFsPath(outPath);

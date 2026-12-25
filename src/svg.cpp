@@ -12,6 +12,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -36,6 +37,8 @@ struct XmlNode {
     std::string name;
     std::unordered_map<std::string, std::string> attrs;
     std::vector<XmlNode> children;
+    std::size_t insertAt = 0;
+    std::unordered_map<std::string,std::size_t> positions;
 };
 
 class XmlParser {
@@ -86,7 +89,8 @@ private:
         }
     }
 
-    XmlNode parseElement() {
+    XmlNode parseElement(int depth = 0) {
+        if (depth > 128) throw std::runtime_error("SVG is too deeply nested");
         expect('<');
         if (m_pos < m_text.size() && m_text[m_pos] == '/') {
             throw std::runtime_error("Unexpected closing tag");
@@ -94,12 +98,14 @@ private:
 
         XmlNode node;
         node.name = parseName();
+        node.insertAt = m_pos;
         skipWhitespace();
         while (m_pos < m_text.size() && m_text[m_pos] != '>' && m_text[m_pos] != '/') {
             const std::string key = parseName();
             skipWhitespace();
             expect('=');
             skipWhitespace();
+            if (!node.positions.emplace(key,m_pos+1).second) throw std::runtime_error("Duplicate SVG attribute");
             const std::string value = parseQuoted();
             node.attrs[key] = value;
             skipWhitespace();
@@ -137,7 +143,7 @@ private:
                 throw std::runtime_error("Unexpected end of XML");
             }
             if (m_text[m_pos] == '<') {
-                node.children.push_back(parseElement());
+                node.children.push_back(parseElement(depth + 1));
             } else {
                 skipText();
             }
@@ -576,7 +582,9 @@ void svgPath(cairo_t* cr, const std::string& data) {
 }
 
 namespace {
-SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHeight, bool useForcedSize) {
+} // namespace
+
+std::string readSVGSource(const std::string& filename) {
     std::ifstream in(filename);
     if (!in) {
         throw std::runtime_error("Cannot open SVG file: " + filename);
@@ -584,7 +592,12 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
 
     std::ostringstream buffer;
     buffer << in.rdbuf();
-    const std::string content = buffer.str();
+    return buffer.str();
+}
+
+namespace {
+SVGImage loadSVGImpl(const std::string& content, int forcedWidth, int forcedHeight, bool useForcedSize,
+                     std::pair<int,int>* dimensions = nullptr) {
 
     XmlParser parser(content);
     XmlNode root = parser.parse();
@@ -631,7 +644,7 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
 
     if (static_cast<std::uint64_t>(width) * height > 100000000)
         throw std::runtime_error("SVG exceeds maximum pixel count");
-    SVGImage image(width, height, Color(255, 255, 255));
+    if (dimensions) *dimensions = {width,height};
 
     PreserveAspectRatio par = parsePreserveAspectRatio(root.attrs);
     if (hasViewBox && !par.valid) {
@@ -670,7 +683,8 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
         viewTransform = scale * viewTransform;
     }
 
-    CairoSurface surface(CAIRO_FORMAT_ARGB32, width, height);
+    // Validate paths and styles on an empty surface without allocating a raster.
+    CairoSurface surface(CAIRO_FORMAT_ARGB32, dimensions ? 0 : width, dimensions ? 0 : height);
     auto* cr = surface.get();
     auto transform = [&](const Transform2D& t) {
         cairo_matrix_t matrix{t.a(), t.b(), t.c(), t.d(), t.tx(), t.ty()};
@@ -745,6 +759,9 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
     };
     visit(root, {{"fill", "black"}, {"stroke", "none"}, {"stroke-width", "1"},
                  {"fill-opacity", "1"}, {"stroke-opacity", "1"}});
+    surface.check();
+    if (dimensions) return SVGImage();
+    SVGImage image(width, height, Color(255, 255, 255));
     for (int y = 0; y < height; ++y) {
         const auto* row = reinterpret_cast<const std::uint32_t*>(surface.row(y));
         for (int x = 0; x < width; ++x) {
@@ -763,11 +780,62 @@ SVGImage loadSVGImpl(const std::string& filename, int forcedWidth, int forcedHei
 } // namespace
 
 SVGImage SVGImage::load(const std::string& filename) {
-    return loadSVGImpl(filename, 0, 0, false);
+    return loadSVGImpl(readSVGSource(filename), 0, 0, false);
 }
 
 SVGImage SVGImage::load(const std::string& filename, int rasterWidth, int rasterHeight) {
-    return loadSVGImpl(filename, rasterWidth, rasterHeight, true);
+    return render(readSVGSource(filename), rasterWidth, rasterHeight);
+}
+
+SVGImage SVGImage::render(const std::string& source, int width, int height) {
+    return loadSVGImpl(source, width, height, true);
+}
+
+std::pair<int,int> validateSVG(const std::string& source, int width, int height) {
+    std::pair<int,int> size;
+    loadSVGImpl(source,width,height,width || height,&size);
+    return size;
+}
+
+namespace {
+template<class Visitor>
+void visitIds(const XmlNode& node, const Visitor& visit) {
+    if (node.attrs.count("id")) visit(node);
+    for (const auto& child : node.children) visitIds(child,visit);
+}
+}
+
+std::vector<SVGElement> svgElements(const std::string& source) {
+    std::vector<SVGElement> elements;
+    visitIds(XmlParser(source).parse(), [&](const XmlNode& node) {
+        elements.push_back({node.name,node.attrs});
+    });
+    return elements;
+}
+
+std::string editSVG(const std::string& source,const std::string& id,
+                    const std::string& attribute,const std::string& value) {
+    static const std::unordered_set<std::string> allowed = {
+        "fill","stroke","opacity","stroke-width","fill-opacity","stroke-opacity","fill-rule",
+        "transform","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","d","points"
+    };
+    if (!allowed.count(attribute) || value.find_first_of("<>&\"'") != std::string::npos)
+        throw std::runtime_error("Invalid SVG attribute or value");
+    auto root = XmlParser(source).parse();
+    const XmlNode* target = nullptr;
+    visitIds(root, [&](const XmlNode& node) {
+        if (node.attrs.at("id") != id) return;
+        if (target) throw std::runtime_error("Ambiguous SVG ID: " + id);
+        target = &node;
+    });
+    if (!target) throw std::runtime_error("Unknown SVG ID: " + id);
+    // Patch just this value. Preserve original whitespace, metadata and untouched XML.
+    auto result = source;
+    if (target->attrs.count(attribute))
+        result.replace(target->positions.at(attribute), target->attrs.at(attribute).size(), value);
+    else
+        result.insert(target->insertAt, " " + attribute + "=\"" + value + "\"");
+    return result;
 }
 
 void copyToRasterImage(const SVGImage& source, RasterImage& destination) {

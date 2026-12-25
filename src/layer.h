@@ -84,6 +84,11 @@ public:
     ImageBuffer& mask();
     const ImageBuffer& mask() const;
 
+    void setSVG(const std::string& source, int width = 0, int height = 0, std::uint8_t alpha = 255);
+    const std::string& svgSource() const { return m_svg; }
+    std::uint8_t svgAlpha() const { return m_svgAlpha; }
+    int width() const { return m_svg.empty() ? m_image.width() : m_svgWidth; }
+    int height() const { return m_svg.empty() ? m_image.height() : m_svgHeight; }
     ImageBuffer& image();
     const ImageBuffer& image() const;
     void setImageFromRaster(const RasterImage& source, std::uint8_t alpha = 255);
@@ -95,7 +100,10 @@ private:
     BlendMode m_blendMode;
     int m_offsetX;
     int m_offsetY;
-    ImageBuffer m_image;
+    mutable ImageBuffer m_image;
+    std::string m_svg;
+    int m_svgWidth = 0, m_svgHeight = 0;
+    std::uint8_t m_svgAlpha = 255;
     bool m_hasMask;
     ImageBuffer m_mask;
 };

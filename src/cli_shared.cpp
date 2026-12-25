@@ -152,7 +152,7 @@ void printGroupInfo(const LayerGroup& group, const std::string& indent, const st
         }
         const Layer& layer = node.asLayer();
         std::cout << indent << "  " << childPath << " Layer '" << layer.name() << "'"
-                  << " @" << node.id() << " size=" << layer.image().width() << "x" << layer.image().height()
+                  << " @" << node.id() << " size=" << layer.width() << "x" << layer.height()
                   << " visible=" << (layer.visible() ? "true" : "false")
                   << " opacity=" << layer.opacity()
                   << " blendMode=" << blendModeName(layer.blendMode())
