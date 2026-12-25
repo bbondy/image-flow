@@ -797,7 +797,7 @@ void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
 
 namespace {
 constexpr char kIFLOWMagic[8] = {'I', 'F', 'L', 'O', 'W', '0', '1', '\0'};
-constexpr std::uint32_t kIFLOWVersion = 5;
+constexpr std::uint32_t kIFLOWVersion = 6;
 
 template <typename T>
 void writeBinary(std::ostream& out, const T& value) {
@@ -1065,13 +1065,15 @@ bool saveDocumentIFLOW(const Document& document, const std::string& path) {
 
     try {
         out.write(kIFLOWMagic, sizeof(kIFLOWMagic));
-        writeBinary(out, kIFLOWVersion);
+        writeBinary(out, document.rules.empty() ? std::uint32_t{5} : kIFLOWVersion);
         writeBinary(out, static_cast<std::int32_t>(document.width()));
         writeBinary(out, static_cast<std::int32_t>(document.height()));
         NodeIds ids;
         ids.next = document.m_nextId;
         writeGroup(out, document.rootGroup(), ids);
         writeBinary(out, ids.next);
+        if (document.rules.size() > kMaxIFLOWStringBytes) throw std::runtime_error("Project rules too large");
+        if (!document.rules.empty()) writeString(out, document.rules);
     } catch (const std::exception& ex) {
         std::cerr << "saveDocumentIFLOW failed for '" << path << "': " << ex.what() << "\n";
         return false;
@@ -1111,6 +1113,7 @@ Document loadDocumentIFLOW(const std::string& path) {
     NodeIds ids;
     document.rootGroup() = readGroup(in, version, ids);
     document.m_nextId = version >= 3 ? readBinary<std::uint64_t>(in) : ids.next;
+    if (version >= 6) document.rules = readString(in);
     if (document.m_nextId < ids.next) throw std::runtime_error("Invalid IFLOW next node ID");
     return document;
 }

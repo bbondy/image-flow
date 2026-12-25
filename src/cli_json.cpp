@@ -212,6 +212,8 @@ std::vector<Operation> readJsonOps(std::istream& input, const std::string& sourc
 }
 
 std::string documentJson(const Document& document) {
-    return Json{{"width", document.width()}, {"height", document.height()},
-                {"root", groupJson(document.rootGroup(), "", "")}}.dump();
+    Json result{{"width", document.width()}, {"height", document.height()},
+                {"root", groupJson(document.rootGroup(), "", "")}};
+    if (!document.rules.empty()) result["rules"] = Json::parse(document.rules);
+    return result.dump();
 }

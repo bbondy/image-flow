@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "rules.h"
 #include "cli.h"
 #include "cli_args.h"
 #include "cli_help.h"
@@ -92,6 +93,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     Document document = hasIn ? loadDocumentIFLOW(inPath) : createProject(args);
     GIFRecorder recorder;
     const auto capture = [&](int delayCs) {
+        syncRules(document);
         if (check) return;
         GIFImage frame(document.width(), document.height());
         copyToRasterImage(document.composite(), frame);
@@ -119,6 +121,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
                 capture(params.count("delay_cs") ? std::stoi(params.at("delay_cs")) : defaultDelay);
             } else {
                 applyDocumentOperation(document, op, emitOutput);
+                syncRules(document);
                 if (automatic && op.action != "emit" && ++pendingEdits == every) {
                     capture(defaultDelay);
                     pendingEdits = 0;

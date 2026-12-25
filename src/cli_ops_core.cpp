@@ -1,5 +1,6 @@
 #include "scene.h"
 #include "cli_ops_core.h"
+#include "rules.h"
 #include "paint.h"
 
 #include "cli_ops_draw.h"
@@ -340,6 +341,7 @@ void applyDocumentOperation(Document& document, const Operation& op,
     const auto actionTypeIt = actionTypes.find(action);
     const ActionType actionType = actionTypeIt == actionTypes.end() ? ActionType::Unknown : actionTypeIt->second;
 
+    if (applyRule(document, op)) return;
     if (applyScene(document, op)) return;
     if (applyPaint(document, op)) return;
     if (tryApplyEffectsOperation(action, document, kv)) {

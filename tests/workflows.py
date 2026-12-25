@@ -306,6 +306,27 @@ class Workflows(unittest.TestCase):
     def team(self, **request):
         return json.loads(run("team", "--project", self.doc, "--json", "-", data=json.dumps(request)))
 
+    def test_reactive_layers(self):
+        self.edit("--op", "add-layer id=sun", "--op", "add-layer id=shade", "--op", "add-layer id=echo",
+                  "--op", "assign path=/1 agent=lee role=lighting",
+                  "--op", "link path=/1 source=/0 factor=-1,0 light=-0.05",
+                  "--op", "link path=@echo source=@shade factor=2,0 opacity=1")
+        self.edit("--author", "ada", "--op", "set-layer path=@sun offset=4,10")
+        self.assertEqual(self.team()["rules"]["@shade"]["owner"]["agent"], "lee")
+        def nodes(project):
+            return json.loads(run("info", "--in", project, "--json"))["root"]["children"]
+        self.assertEqual(nodes(self.doc)[2]["offset"], [-8, 0])
+        self.assertAlmostEqual(nodes(self.doc)[2]["opacity"], .5)
+        self.edit("--op", "link path=@sun source=@echo", fail=True)
+        self.edit("--op", "delete-node path=@sun", fail=True)
+        copy = self.folder / "copy.iflow"
+        run("ops", "--in", self.doc, "--op", "keyframe path=@sun translate=3,0 frames=3",
+            "--animate", self.folder / "linked.gif", "--out", copy)
+        self.assertEqual(nodes(copy)[2]["offset"], [-14, 0])
+        self.history("--undo-author", "ada")
+        self.assertEqual(nodes(self.doc)[2]["offset"], [0, 0])
+        self.edit("--op", "unlink path=@shade", "--op", "delete-node path=@sun")
+
     def test_negotiate(self):
         def bid(name, *positions, **kw):
             return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)

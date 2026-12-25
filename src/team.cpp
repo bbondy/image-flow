@@ -121,8 +121,10 @@ Json Session::team(const Json &request) {
     auto action = request.value("action", "status");
     if (action == "plan")
         result.update(plan(doc, request, reservations()));
-    else if (action == "status")
+    else if (action == "status") {
         result["reservations"] = reservations();
+        result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
+    }
     else
         throw std::runtime_error("Unknown team action");
     return result;

@@ -29,3 +29,31 @@ write. A plan neither reserves nor paints. Re-plan after a stale write.
   artwork too, pass `"avoid":["@tree"]` for its rendered bounding box.
 * Use up to 64 offers, each with a unique ID and 1–16 in-bounds positions.
   MCP exposes the same request through the `team` tool.
+
+## Relationships and owners
+
+Use ordinary operations in a shared edit or a standalone script.
+
+```sh
+"$bin" edit --project build/team.iflow --author ada \
+  --op 'add-layer id=sun' --op 'add-layer id=shadow' \
+  --op 'assign path=@shadow agent=lee role=lighting' \
+  --op 'link path=@shadow source=@sun factor=-1,0 light=-0.005' \
+  --op 'set-layer path=@sun offset=12,10'
+"$bin" team --project build/team.iflow
+```
+
+The shadow moves 12 pixels left and loses 0.05 opacity. Links remember
+the pose when created. Each axis follows the source's change in offset
+plus matrix translation, multiplied by the corresponding `factor` (default
+`1,1`). The target's offset is controlled until `unlink path=@shadow`.
+For lighting, `light` multiplies the change in source y and `opacity`
+multiplies the change in source opacity. Their sum adjusts the original
+target opacity, clamped to 0–1. Both default to zero.
+
+Links use local coordinates, including during keyframes. They chain across
+layers. Cycles and dangling references fail the edit. Remove links and
+assignments before deleting their nodes. `assign` records responsibility,
+independent of creator or write access. Reassign with another `assign` or use
+`unassign path=@shadow`. Rules travel with the layer tree in IFLOW v6.
+Projects without rules still write v5. Inspect rules with `info --json`.

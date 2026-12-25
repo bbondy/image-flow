@@ -212,6 +212,8 @@ public:
     const LayerGroup& rootGroup() const;
 
     ImageBuffer composite(const Layer* only = nullptr) const;
+    // Serialized, versioned with the layer tree so branches retain their rules.
+    std::string rules;
     void resizeCanvas(int width, int height);
 
     // New subtrees get fresh identities. Moves preserve their existing identities.

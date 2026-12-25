@@ -21,6 +21,10 @@ const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square
                                   "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
+    {"link", "path source factor:pair=1,1 light:num=0 opacity:num=0"},
+    {"unlink", "path"},
+    {"assign", "path agent role"},
+    {"unassign", "path"},
     {"instance", "path " + instance},
     {"merge-project", "file " + instance},
     {"trim-canvas", "padding:int=0"},
@@ -119,7 +123,7 @@ void validate(const std::string& key, const std::string& type, const std::string
     } else if (type == "blend" || type.find('|') != std::string::npos) {
         const auto options = splitByChar(type == "blend" ? blend : type, '|');
         if (std::find(options.begin(), options.end(), toLower(value)) == options.end()) invalid();
-    } else if (key == "path" || key == "parent") {
+    } else if (key == "path" || key == "parent" || key == "source") {
         if (value.front() == '@' && validNodeId(value.substr(1))) return;
         if (value.front() != '/') throw std::runtime_error("Expected numeric path or @id for " + key);
         if (value != "/") {
@@ -253,7 +257,7 @@ std::string operationSchema(const std::string &action) {
         for (const auto &field : fieldsFor(name)) {
             auto type = field.type;
             if (type.empty())
-                type = field.name == "path" || field.name == "parent" ? "selector"
+                type = field.name == "path" || field.name == "parent" || field.name == "source" ? "selector"
                        : field.name == "id"                           ? "id"
                                                                       : "string";
             Json p = {{"type", type}, {"required", field.required}};

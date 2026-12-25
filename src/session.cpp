@@ -5,6 +5,7 @@
 #include "cli_shared.h"
 #include "history_storage.h"
 #include "scene.h"
+#include "rules.h"
 #include <array>
 #include <climits>
 #include <ctime>
@@ -202,12 +203,13 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
             if (op.action == "emit" || op.action == "frame" || op.action == "keyframe")
                 throw std::runtime_error("Output operations require ops");
             // Resolve positional selectors against the state immediately before each operation.
-            for (auto key : {"path", "parent"}) {
+            for (auto key : {"path", "parent", "source"}) {
                 auto it = op.params.find(key);
                 if (it != op.params.end() && it->second != "/")
                     it->second = "@" + resolveNodePath(doc, it->second).id();
             }
             applyDocumentOperation(doc, op, {});
+            syncRules(doc);
             if (op.params.count("index")) {
                 auto &group = resolveGroupPath(doc, op.params.count("parent") ? op.params.at("parent") : "/");
                 size_t index = std::stoul(op.params.at("index"));
@@ -317,6 +319,7 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
                     op.params["index"] = std::to_string(index);
                 }
                 applyDocumentOperation(doc, op, {});
+                syncRules(doc);
             }
         } catch (const std::exception &e) {
             throw std::runtime_error("Selective undo conflicts with revision " + std::to_string(i) + ": " +
