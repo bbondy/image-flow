@@ -109,8 +109,8 @@ public:
         Group
     };
 
-    explicit LayerNode(const Layer& layer, const std::string& id = {});
-    explicit LayerNode(const LayerGroup& group, const std::string& id = {});
+    explicit LayerNode(const Layer& layer, const std::string& id = {}, const std::string& creator = "initial");
+    explicit LayerNode(const LayerGroup& group, const std::string& id = {}, const std::string& creator = "initial");
     LayerNode(const LayerNode& other);
     LayerNode& operator=(const LayerNode& other);
     LayerNode(LayerNode&& other) noexcept;
@@ -118,6 +118,7 @@ public:
     ~LayerNode();
 
     const std::string& id() const { return m_id; }
+    const std::string& creator() const { return m_creator; }
     Kind kind() const;
     bool isLayer() const;
     bool isGroup() const;
@@ -130,7 +131,7 @@ public:
 
 private:
     friend class Document;
-    std::string m_id;
+    std::string m_id, m_creator;
     Kind m_kind;
     Layer m_layer;
     std::unique_ptr<LayerGroup> m_group;
@@ -214,6 +215,7 @@ private:
     int m_height;
     LayerGroup m_root;
     std::uint64_t m_nextId = 1;
+    std::string m_author = "initial";
     friend class Session;
     friend bool saveDocumentIFLOW(const Document&, const std::string&);
     friend Document loadDocumentIFLOW(const std::string&);

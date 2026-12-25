@@ -112,6 +112,7 @@ Json groupJson(const LayerGroup& group, const std::string& path, const std::stri
             child["has_mask"] = layer.hasMask();
             children.push_back(std::move(child));
         }
+        children.back()["creator"] = node.creator();
     }
     return result;
 }

@@ -404,13 +404,13 @@ const ImageBuffer& Layer::image() const {
     return m_image;
 }
 
-LayerNode::LayerNode(const Layer& layer, const std::string& id) : m_id(id), m_kind(Kind::Layer), m_layer(layer) {}
+LayerNode::LayerNode(const Layer& layer, const std::string& id, const std::string& creator) : m_id(id), m_creator(creator), m_kind(Kind::Layer), m_layer(layer) {}
 
-LayerNode::LayerNode(const LayerGroup& group, const std::string& id)
-    : m_id(id), m_kind(Kind::Group),
+LayerNode::LayerNode(const LayerGroup& group, const std::string& id, const std::string& creator)
+    : m_id(id), m_creator(creator), m_kind(Kind::Group),
       m_group(std::make_unique<LayerGroup>(group)) {}
 
-LayerNode::LayerNode(const LayerNode& other) : m_id(other.m_id), m_kind(other.m_kind), m_layer(other.m_layer) {
+LayerNode::LayerNode(const LayerNode& other) : m_id(other.m_id), m_creator(other.m_creator), m_kind(other.m_kind), m_layer(other.m_layer) {
     if (other.m_group) {
         m_group = std::make_unique<LayerGroup>(*other.m_group);
     }
@@ -422,6 +422,7 @@ LayerNode& LayerNode::operator=(const LayerNode& other) {
     }
 
     m_id = other.m_id;
+    m_creator = other.m_creator;
     m_kind = other.m_kind;
     m_layer = other.m_layer;
     if (other.m_group) {
@@ -653,6 +654,7 @@ void Document::assignNewIds(LayerNode& node, const std::string& id) {
         if (!validNodeId(id, false)) throw std::runtime_error("Invalid node ID: " + id);
         if (findId(m_root, id, path)) throw std::runtime_error("Duplicate node ID: " + id);
     }
+    node.m_creator = m_author;
     node.m_id = id.empty() ? generateId(m_nextId) : id;
     if (node.isGroup()) {
         auto& group = node.asGroup();
@@ -767,7 +769,7 @@ void Layer::setImageFromRaster(const RasterImage& source, std::uint8_t alpha) {
 
 namespace {
 constexpr char kIFLOWMagic[8] = {'I', 'F', 'L', 'O', 'W', '0', '1', '\0'};
-constexpr std::uint32_t kIFLOWVersion = 3;
+constexpr std::uint32_t kIFLOWVersion = 4;
 
 template <typename T>
 void writeBinary(std::ostream& out, const T& value) {
@@ -960,6 +962,7 @@ void writeGroup(std::ostream& out, const LayerGroup& group, NodeIds& ids) {
         const auto id = node.id().empty() ? generateId(ids.next) : node.id();
         ids.record(id);
         writeString(out, id);
+        writeString(out, node.creator());
         if (node.isLayer()) {
             writeBinary(out, static_cast<std::uint8_t>(0));
             writeLayer(out, node.asLayer());
@@ -994,11 +997,12 @@ LayerGroup readGroup(std::istream& in, std::uint32_t version, NodeIds& ids) {
     for (std::uint32_t i = 0; i < nodeCount; ++i) {
         const auto id = version >= 3 ? readString(in) : generateId(ids.next);
         ids.record(id);
+        const auto creator = version >= 4 ? readString(in) : "initial";
         const std::uint8_t nodeType = readBinary<std::uint8_t>(in);
         if (nodeType == 0) {
-            group.insertNode(i, LayerNode(readLayer(in, version), id));
+            group.insertNode(i, LayerNode(readLayer(in, version), id, creator));
         } else if (nodeType == 1) {
-            group.insertNode(i, LayerNode(readGroup(in, version, ids), id));
+            group.insertNode(i, LayerNode(readGroup(in, version, ids), id, creator));
         } else {
             throw std::runtime_error("Invalid IFLOW node type");
         }

@@ -51,6 +51,16 @@ class Workflows(unittest.TestCase):
         self.assertEqual(before, self.doc.read_bytes())
         self.assertEqual(self.history()["head"], 30)
 
+    def test_creators_and_operation_targets(self):
+        self.edit("--author", "ada", "--op", "add-group id=sky", "--op", "add-layer parent=/0 id=star")
+        self.edit("--author", "lee", "--op", "set-layer path=/0/0 offset=1,1",
+                  "--op", "duplicate-node path=/0/0 id=moon")
+        tree = json.loads(run("info", "--in", self.doc, "--json"))["root"]["children"]
+        self.assertEqual([tree[0]["creator"], tree[0]["children"][0]["creator"], tree[1]["creator"]],
+                         ["ada", "ada", "lee"])
+        rev = self.history()["revisions"][2]
+        self.assertEqual((rev["author"], rev["ops"][0]["path"]), ("lee", "@star"))
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")

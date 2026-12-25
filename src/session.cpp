@@ -1,8 +1,10 @@
 #include "session.h"
 #include "cli_args.h"
+#include "cli_ops_resolve.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
 #include <array>
+#include <ctime>
 #include <fcntl.h>
 #include <fstream>
 #include <iostream>
@@ -104,14 +106,23 @@ void Session::publish(Json updated) {
 
 Json Session::edit(const std::vector<Operation> &ops, const std::string &author) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
+    if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
     auto doc = read();
+    doc.m_author = author;
     // Branching from an old snapshot must not recycle automatic IDs from another branch.
     doc.m_nextId = std::max(doc.m_nextId, log.value("nextId", std::uint64_t{1}));
+    const auto firstId = doc.m_nextId;
     Json changes = Json::array();
-    for (const auto &op : ops) {
+    for (auto op : ops) {
         try {
             if (op.action == "emit" || op.action == "frame" || op.action == "keyframe")
                 throw std::runtime_error("Output operations require ops");
+            // Resolve positional selectors against the state immediately before each operation.
+            for (auto key : {"path", "parent"}) {
+                auto it = op.params.find(key);
+                if (it != op.params.end() && it->second != "/")
+                    it->second = "@" + resolveNodePath(doc, it->second).id();
+            }
             applyDocumentOperation(doc, op, {});
             Json item = op.params;
             item["action"] = op.action;
@@ -122,7 +133,11 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
     }
     auto next = log;
     int id = next["revisions"].size();
-    next["revisions"].push_back({{"parent", log["head"]}, {"author", author}, {"ops", std::move(changes)}});
+    next["revisions"].push_back({{"parent", log["head"]},
+                                 {"author", author},
+                                 {"time", std::time(nullptr)},
+                                 {"firstId", firstId},
+                                 {"ops", std::move(changes)}});
     next["head"] = id;
     next["nextId"] = doc.m_nextId;
     if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
