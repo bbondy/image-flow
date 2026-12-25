@@ -60,6 +60,10 @@ Json tools() {
                {"author", text},
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
+         tool("team", "Inspect claims or plan competing offers. Each offer needs id, author, size and positions. Optional slot groups alternatives, plane separates depths, score is 0..100.",
+              {{"action", {{"type", "string"}, {"enum", {"status", "plan"}}}},
+               {"offers", {{"type","array"},{"items",{{"type","object"},{"required",{"id","author","size","positions"}}}}}},
+               {"avoid", {{"type","array"},{"items",text}}}, {"expect",integer}}),
          tool("history", "Read revisions, authors, and operations.", Json::object()),
          tool("navigate",
               "Undo, redo or check out a revision. For undo-author pass target. Supply the current version "
@@ -117,6 +121,8 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
         result = session.status();
         if (name == "info")
             result["document"] = Json::parse(documentJson(session.read()));
+        else if (name == "team")
+            result = session.team(args);
         else if (name == "history")
             result = session.history();
         else if (name == "reserve") {

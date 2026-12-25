@@ -1,0 +1,149 @@
+#include "cli_ops_resolve.h"
+#include "session.h"
+#include <fstream>
+#include <iostream>
+#include <set>
+
+using Json = nlohmann::json;
+namespace {
+int number(const Json &n, int max) {
+    if (!n.is_number_integer() || n < 0 || n > max) throw std::runtime_error("Team parameter outside range");
+    return n.get<int>();
+}
+std::pair<int, int> pairOf(const Json &p, int w, int h) {
+    if (!p.is_array() || p.size() != 2) throw std::runtime_error("Expected a coordinate pair");
+    return {number(p[0], w), number(p[1], h)};
+}
+struct Box {
+    int x, y, w, h;
+    bool intersects(const Box &b) const {
+        return x < b.x + b.w && b.x < x + w && y < b.y + b.h && b.y < y + h;
+    }
+};
+struct Choice {
+    std::string id, slot, plane;
+    Box box;
+    int rank, score;
+};
+struct Plan {
+    std::vector<const Choice *> chosen;
+    int score = 0, rank = 0;
+    bool operator<(const Plan &b) const {
+        if (chosen.size() != b.chosen.size()) return chosen.size() > b.chosen.size();
+        if (score != b.score) return score > b.score;
+        return rank < b.rank;
+    }
+};
+// Each slot is one design decision. Keep competing partial layouts so a
+// flexible bidder can yield its preferred spot to a constrained neighbour.
+Json plan(Document &doc, const Json &request, const Json &claims) {
+    const auto &offers = request.at("offers");
+    if (!offers.is_array() || offers.empty() || offers.size() > 64)
+        throw std::runtime_error("Expected 1..64 offers");
+    auto avoid = request.value("avoid", std::vector<std::string>{});
+    std::vector<Box> blocked;
+    for (const auto &path : avoid) {
+        auto mask = doc.composite(&resolveLayerPath(doc, path));
+        int x0 = doc.width(), y0 = doc.height(), x1 = -1, y1 = -1;
+        for (int y = 0; y < doc.height(); ++y)
+            for (int x = 0; x < doc.width(); ++x)
+                if (mask.getPixel(x, y).a) {
+                    x0 = std::min(x, x0);
+                    y0 = std::min(y, y0);
+                    x1 = std::max(x, x1);
+                    y1 = std::max(y, y1);
+                }
+        if (x1 >= 0) blocked.push_back({x0, y0, x1 - x0 + 1, y1 - y0 + 1});
+    }
+    std::map<std::string, std::vector<Choice>> slots;
+    std::set<std::string> ids;
+    for (const auto &o : offers) {
+        auto id = o.at("id").get<std::string>(), author = o.at("author").get<std::string>();
+        auto slot = o.value("slot", id), plane = o.value("plane", "front");
+        if (!validNodeId(id, false) || !ids.insert(id).second || author.empty() || slot.empty() ||
+            plane.empty())
+            throw std::runtime_error("Invalid or duplicate offer");
+        const auto &positions = o.at("positions");
+        auto [w, h] = pairOf(o.at("size"), doc.width(), doc.height());
+        if (!w || !h || !positions.is_array() || positions.empty() || positions.size() > 16)
+            throw std::runtime_error("Expected positive size and 1..16 positions");
+        int rank = 0, score = number(o.value("score", Json(0)), 100);
+        for (const auto &p : positions) {
+            auto [x, y] = pairOf(p, doc.width() - w, doc.height() - h);
+            Choice c{id, slot, plane, {x, y, w, h}, rank++, score};
+            if (std::any_of(blocked.begin(), blocked.end(),
+                            [&](const Box &b) { return c.box.intersects(b); }))
+                continue;
+            bool taken = false;
+            for (const auto &r : claims) {
+                auto [a, b, u, v] = r.at("region").get<std::array<int, 4>>();
+                if (r.at("author") != author && c.box.intersects({a, b, u, v})) taken = true;
+            }
+            if (!taken) slots[slot].push_back(c);
+        }
+    }
+    std::vector<Plan> plans(1);
+    for (const auto &entry : slots) {
+        auto next = plans;
+        for (const auto &c : entry.second)
+            for (const auto &base : plans) {
+                if (std::any_of(base.chosen.begin(), base.chosen.end(), [&](auto other) {
+                        return other->plane == c.plane && other->box.intersects(c.box);
+                    }))
+                    continue;
+                auto &p = next.emplace_back(base);
+                p.chosen.push_back(&c);
+                p.score += c.score;
+                p.rank += c.rank;
+            }
+        std::stable_sort(next.begin(), next.end());
+        if (next.size() > 128) next.resize(128);
+        plans = std::move(next);
+    }
+    Json placements = Json::array();
+    for (auto c : plans.front().chosen) {
+        ids.erase(c->id);
+        placements.push_back({{"id", c->id},
+                              {"slot", c->slot},
+                              {"offset", {c->box.x, c->box.y}},
+                              {"rank", c->rank},
+                              {"score", c->score}});
+    }
+    return {{"placements", placements}, {"rejected", ids}};
+}
+} // namespace
+
+Json Session::team(const Json &request) {
+    if (!request.is_object()) throw std::runtime_error("Expected a team request");
+    if (request.contains("expect")) expect(number(request.at("expect"), INT_MAX));
+    auto doc = read();
+    auto result = status();
+    auto action = request.value("action", "status");
+    if (action == "plan")
+        result.update(plan(doc, request, reservations()));
+    else if (action == "status")
+        result["reservations"] = reservations();
+    else
+        throw std::runtime_error("Unknown team action");
+    return result;
+}
+int runTeam(const std::vector<std::string> &args) {
+    std::string path, file;
+    for (size_t i = 2; i < args.size(); i += 2) {
+        if (i + 1 >= args.size()) throw std::runtime_error("Missing team argument");
+        if (args[i] == "--project")
+            path = args[i + 1];
+        else if (args[i] == "--json")
+            file = args[i + 1];
+        else
+            throw std::runtime_error("Unknown team option");
+    }
+    if (path.empty()) throw std::runtime_error("Expected --project");
+    Json request = Json::object();
+    if (file == "-")
+        request = Json::parse(std::cin);
+    else if (!file.empty())
+        request = Json::parse(std::ifstream(file));
+    std::cout << Session(path).team(request).dump() << "\n";
+    return 0;
+}

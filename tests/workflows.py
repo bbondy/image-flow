@@ -303,6 +303,23 @@ class Workflows(unittest.TestCase):
         diff = json.loads(run("inspect", "--in", packed, "--against", recorded))
         self.assertEqual(diff["changed_pixels"], 0)
 
+    def team(self, **request):
+        return json.loads(run("team", "--project", self.doc, "--json", "-", data=json.dumps(request)))
+
+    def test_negotiate(self):
+        def bid(name, *positions, **kw):
+            return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)
+        bids = [bid("a", [0, 0], [10, 0]), bid("b", [0, 0]),
+                bid("c", [20, 0], slot="roof", score=20), bid("d", [20, 0], slot="roof", score=80)]
+        result = self.team(action="plan", offers=bids)
+        self.assertEqual(result["rejected"], ["c"])
+        self.assertEqual(result["placements"][0]["offset"], [10, 0])
+        self.assertEqual(result["version"], 0)
+        self.edit("--op", "add-layer id=tree width=10 height=10 fill=1,2,3,255")
+        run("reserve", "--project", self.doc, "--author", "c", "--region", "20,0,10,10")
+        result = self.team(action="plan", offers=bids, avoid=["@tree"])
+        self.assertEqual(result["rejected"], ["b", "d"])
+
     def test_mcp(self):
         def call(name, **arguments):
             return ("tools/call", {"name": name, "arguments": arguments})
@@ -330,7 +347,7 @@ class Workflows(unittest.TestCase):
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
         self.assertEqual(len(lines), 16)
-        self.assertEqual(len(replies[2]["tools"]), 7)
+        self.assertEqual(len(replies[2]["tools"]), 8)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
         self.assertTrue(base64.b64decode(replies[4]["content"][0]["data"]).startswith(b"\x89PNG"))

@@ -14,6 +14,7 @@ void writeUsage() {
         << "  image_flow serve --project <project> [--port 8080] [--animation file.gif]\n"
         << "  image_flow mcp --project <project>\n"
         << "  image_flow edit --project <project> [--author name] [--expect version] --ops-json <path|->\n"
+        << "  image_flow team --project <project> [--json request.json|-]\n"
         << "  image_flow reserve --project <project> [--author name] [--region x,y,w,h --ttl seconds|--release ID]\n"
         << "  image_flow history --project <project> [--author name] [--undo|--undo-author name|--redo|--checkout N|--branch new.iflow --at N|--animate replay.gif]\n"
         << "  image_flow inspect --in <project> [--path @id] [--spatial] [--region x,y,w,h] [--point x,y] [--thumbnail out.png --size 256] [--against other.iflow]\n"

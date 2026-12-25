@@ -20,6 +20,7 @@ class Session {
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
     const Json &history() const { return log; }
+    Json team(const Json &request);
     Json status() const;
     Document read() const;
     Json edit(const std::vector<Operation> &ops, const std::string &author);
@@ -31,5 +32,6 @@ class Session {
     void replay(const Path &output, int delay) const;
     void expect(int version) const;
 };
+int runTeam(const std::vector<std::string> &args);
 int runMcp(const std::vector<std::string> &args);
 int runSession(const std::vector<std::string> &args);
