@@ -1,4 +1,5 @@
 #include "cli_ops_resolve.h"
+#include "rules.h"
 #include "session.h"
 #include <fstream>
 #include <iostream>
@@ -123,9 +124,9 @@ Json Session::team(const Json &request) {
         result.update(plan(doc, request, reservations()));
     else if (action == "status") {
         result["reservations"] = reservations();
+        result.update(checkRules(doc, false));
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
-    }
-    else
+    } else
         throw std::runtime_error("Unknown team action");
     return result;
 }

@@ -1,5 +1,6 @@
 #include "scene.h"
 #include "rules.h"
+#include <nlohmann/json.hpp>
 #include "cli.h"
 #include "cli_args.h"
 #include "cli_help.h"
@@ -94,6 +95,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     GIFRecorder recorder;
     const auto capture = [&](int delayCs) {
         syncRules(document);
+        checkRules(document, true);
         if (check) return;
         GIFImage frame(document.width(), document.height());
         copyToRasterImage(document.composite(), frame);
@@ -102,6 +104,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
     int pendingEdits = 0;
     const auto emitOutput = [&](const std::string& outputPath) {
         if (check) return;
+        checkRules(document, true);
         const ImageBuffer composite = document.composite();
         const std::filesystem::path outFsPath(outputPath);
         if (outFsPath.has_parent_path()) {
@@ -132,6 +135,7 @@ int runIFLOWOpsImpl(const std::vector<std::string>& args) {
         }
     }
 
+    checkRules(document, true);
     if (check) return 0;
     if (pendingEdits) capture(defaultDelay);
     if (hasOut) {

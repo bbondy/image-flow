@@ -21,6 +21,8 @@ const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square
                                   "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
+    {"protect", "path minimum:unit mode:strict|repair|report=strict axis:x|y=x distance:positive=64"},
+    {"unprotect", "path"},
     {"link", "path source factor:pair=1,1 light:num=0 opacity:num=0"},
     {"unlink", "path"},
     {"assign", "path agent role"},

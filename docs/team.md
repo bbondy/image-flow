@@ -57,3 +57,34 @@ assignments before deleting their nodes. `assign` records responsibility,
 independent of creator or write access. Reassign with another `assign` or use
 `unassign path=@shadow`. Rules travel with the layer tree in IFLOW v6.
 Projects without rules still write v5. Inspect rules with `info --json`.
+
+## Visibility and repairs
+
+Try moving the moon in [Lantern Bay](../samples/lantern-bay.json). The
+reflection follows it horizontally. When a boat blocks too much light,
+the solver moves the moon 42 pixels left to keep 2,396 of 2,662 pixels.
+
+```sh
+"$bin" ops --width 900 --height 540 --ops-json samples/lantern-bay.json --out build/bay.iflow
+"$bin" edit --project build/bay.iflow --author ada \
+  --op 'link path=@a23 source=@a01 factor=1,0' \
+  --op 'protect path=@a23 minimum=0.9 mode=repair axis=x distance=64' \
+  --op 'set-layer path=@a01 offset=268,17'
+```
+
+Protect a top-level layer with translation only. Visibility is the fraction
+of masked alpha remaining after canvas clipping and foreground occlusion.
+An empty or hidden layer scores zero. Check the `visibility`, `repairs` and
+`tasks` in the edit reply. Use `team` to recheck outstanding tasks later.
+Remove a rule with `unprotect path=@a23`.
+
+* `strict` (default) rejects an edit below the minimum.
+* `report` allows the edit and returns a task for the assigned agent or
+  the layer creator. Tasks disappear when the violation clears.
+* `repair` tries the nearest integer offsets along x or y on the upstream
+  driver, negative direction first, up to `distance` (1–1024, default 64).
+  Repairs run once in selector order. Any remaining violations become
+  tasks. Strict rules still apply to the final result.
+
+Checks run at edit boundaries and each output frame. A task is data for a
+worker. The CLI never starts a model or executes instructions in a project.

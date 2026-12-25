@@ -303,6 +303,31 @@ class Workflows(unittest.TestCase):
         diff = json.loads(run("inspect", "--in", packed, "--against", recorded))
         self.assertEqual(diff["changed_pixels"], 0)
 
+        result = json.loads(run("edit", "--project", packed,
+                                "--op", "link path=@a23 source=@a01 factor=1,0",
+                                "--op", "protect path=@a23 minimum=0.9 mode=repair",
+                                "--op", "set-layer path=@a01 offset=268,17"))
+        self.assertEqual(result["repairs"], [{"driver":"@a01","path":"@a23","delta":[-42,0]}])
+        self.assertAlmostEqual(result["visibility"]["@a23"], 2396 / 2662)
+
+    def test_visibility(self):
+        self.edit("--op", "add-layer id=dot width=2 height=2 fill=0,0,0,255",
+                  "--op", "assign path=@dot agent=kim role=details",
+                  "--op", "protect path=@dot minimum=0.9")
+        initial = self.doc.read_bytes()
+        self.edit("--op", "set-layer path=@dot offset=-1,0", fail=True)
+        self.edit("--op", "add-layer id=fog fill=1,2,3,128", fail=True)
+        self.assertEqual(initial, self.doc.read_bytes())
+        self.edit("--op", "protect path=@dot minimum=0.9 mode=report",
+                  "--op", "add-layer id=fog fill=1,2,3,128")
+        task = self.team()["tasks"][0]
+        self.assertEqual(task["agent"], "kim")
+        self.assertAlmostEqual(task["visible"], 127/255)
+        self.edit("--op", "set-layer path=@fog offset=0,3")
+        self.assertEqual(self.team()["tasks"], [])
+        self.edit("--op", "unprotect path=@dot")
+        self.assertEqual(self.team()["visibility"], {})
+
     def team(self, **request):
         return json.loads(run("team", "--project", self.doc, "--json", "-", data=json.dumps(request)))
 

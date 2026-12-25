@@ -231,6 +231,8 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
 }
 
 Json Session::commit(Document &doc, Json revision) {
+    auto checks = checkRules(doc, true);
+    if (!checks.at("repairs").empty()) revision["repairs"] = checks.at("repairs");
     auto next = log;
     int id = next["revisions"].size();
     revision["parent"] = log["head"];
@@ -248,6 +250,7 @@ Json Session::commit(Document &doc, Json revision) {
     publish(std::move(next));
     auto result = status();
     result["feedback"] = std::move(feedback);
+    if (!doc.rules.empty()) result.update(checks);
     return result;
 }
 // Rebuild only the active branch. Exclusions are revision IDs, so an author can
@@ -321,6 +324,7 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
                 applyDocumentOperation(doc, op, {});
                 syncRules(doc);
             }
+            checkRules(doc, true);
         } catch (const std::exception &e) {
             throw std::runtime_error("Selective undo conflicts with revision " + std::to_string(i) + ": " +
                                      e.what());

@@ -354,6 +354,12 @@ void Layer::setOffset(int x, int y) {
     m_offsetY = y;
 }
 
+float Layer::pixelAlpha(int x, int y) const {
+    if (!visible()) return 0;
+    float alpha = image().getPixel(x, y).a * opacity();
+    return hasMask() ? alpha * maskWeight(mask().getPixel(x, y)) : alpha;
+}
+
 bool Layer::hasMask() const {
     return m_hasMask;
 }
@@ -753,10 +759,10 @@ void Document::resizeCanvas(int width, int height) {
     m_height = height;
 }
 
-ImageBuffer Document::composite(const Layer* only) const {
+ImageBuffer Document::composite(const Layer* only, std::size_t first) const {
     ImageBuffer out(m_width, m_height, PixelRGBA8(0, 0, 0, 0));
 
-    for (std::size_t i = 0; i < m_root.nodeCount(); ++i) {
+    for (std::size_t i = first; i < m_root.nodeCount(); ++i) {
         compositeNodeOnto(out, m_root.node(i), Transform2D::identity(), only);
     }
 

@@ -75,6 +75,7 @@ public:
     int offsetY() const;
     void setOffset(int x, int y);
 
+    float pixelAlpha(int x, int y) const;
     bool hasMask() const;
     ImageBuffer& ensureMask(const PixelRGBA8& fill = PixelRGBA8(255, 255, 255, 255));
     void enableMask(const PixelRGBA8& fill = PixelRGBA8(255, 255, 255, 255));
@@ -211,7 +212,7 @@ public:
     LayerGroup& rootGroup();
     const LayerGroup& rootGroup() const;
 
-    ImageBuffer composite(const Layer* only = nullptr) const;
+    ImageBuffer composite(const Layer* only = nullptr, std::size_t first = 0) const;
     // Serialized, versioned with the layer tree so branches retain their rules.
     std::string rules;
     void resizeCanvas(int width, int height);
