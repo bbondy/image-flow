@@ -1,5 +1,8 @@
 # Drawing benchmarks
 
+See [Lantern Bay](../benchmarks/runs/lantern-bay/) for the 90-session Codex comparison,
+animated drawings, concurrent edits and token counts.
+
 Run from the repository root after `make`.
 
 ## Compare image-flow, SVG and Python
