@@ -7,6 +7,20 @@
 #include <nlohmann/json.hpp>
 
 using Json = nlohmann::json;
+std::vector<const LayerNode *> visibleLayers(const LayerGroup &group) {
+    std::vector<const LayerNode *> layers;
+    std::function<void(const LayerGroup &)> collect = [&](const LayerGroup &g) {
+        for (size_t i = 0; i < g.nodeCount(); ++i) {
+            auto &n = g.node(i);
+            if (n.isGroup()) {
+                if (n.asGroup().visible() && n.asGroup().opacity() > 0) collect(n.asGroup());
+            } else if (n.asLayer().visible() && n.asLayer().opacity() > 0)
+                layers.push_back(&n);
+        }
+    };
+    collect(group);
+    return layers;
+}
 namespace {
 struct Bounds {
     int x, y, w, h;
@@ -24,6 +38,67 @@ Bounds bounds(const ImageBuffer &image, Bounds region) {
                 bottom = std::max(bottom, y);
             }
     return {left, top, right - left + 1, bottom - top + 1, count};
+}
+// The histogram for each scanline stores the height of the clear run above each pixel.
+// Popping a height from the stack determines the widest rectangle with that height.
+Json largestEmpty(const std::vector<bool> &taken, Bounds r) {
+    std::vector<int> heights(r.w + 1);
+    Json best = nullptr;
+    long long area = 0;
+    for (int y = 0; y < r.h; ++y) {
+        std::vector<int> stack;
+        for (int x = 0; x <= r.w; ++x) {
+            if (x < r.w) heights[x] = taken[size_t(y) * r.w + x] ? 0 : heights[x] + 1;
+            while (!stack.empty() && heights[stack.back()] > heights[x]) {
+                int height = heights[stack.back()];
+                stack.pop_back();
+                int start = stack.empty() ? 0 : stack.back() + 1;
+                long long candidate = 1LL * height * (x - start);
+                if (candidate > area) {
+                    best = {r.x + start, r.y + y + 1 - height, x - start, height};
+                    area = candidate;
+                }
+            }
+            stack.push_back(x);
+        }
+    }
+    return best;
+}
+void spatial(const Document &doc, Bounds r, const Json &opts, Json &out) {
+    auto layers = visibleLayers(doc.rootGroup());
+    auto &hits = out["hits"] = Json::array();
+    auto &overlaps = out["overlaps"] = Json::array();
+    std::vector<bool> taken(size_t(r.w) * r.h);
+    std::vector<std::vector<uint64_t>> masks;
+    for (auto *node : layers) {
+        auto image = doc.composite(&node->asLayer());
+        if (opts.contains("point")) {
+            auto &p = opts.at("point");
+            auto c = image.getPixel(p.at(0), p.at(1));
+            if (c.a)
+                hits.push_back(
+                    {{"selector", "@" + node->id()}, {"creator", node->creator()}, {"alpha", c.a}});
+        }
+        std::vector<uint64_t> mask((taken.size() + 63) / 64);
+        for (int y = 0; y < r.h; ++y)
+            for (int x = 0; x < r.w; ++x)
+                if (image.getPixel(x + r.x, y + r.y).a) {
+                    auto i = size_t(y) * r.w + x;
+                    taken[i] = true;
+                    mask[i / 64] |= uint64_t{1} << (i % 64);
+                }
+        for (size_t i = 0; i < masks.size(); ++i) {
+            size_t count = 0;
+            for (size_t j = 0; j < mask.size(); ++j)
+                count += __builtin_popcountll(mask[j] & masks[i][j]);
+            if (count)
+                overlaps.push_back(
+                    {{"layers", {"@" + layers[i]->id(), "@" + node->id()}}, {"pixels", count}});
+        }
+        masks.push_back(std::move(mask));
+    }
+    std::reverse(hits.begin(), hits.end());
+    out["largest_empty"] = largestEmpty(taken, r);
 }
 template <class F> void visit(LayerNode &node, F fn) {
     if (node.isLayer())
@@ -121,6 +196,7 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
         auto c = image.getPixel(xy[0], xy[1]);
         result["rgba"] = {c.r, c.g, c.b, c.a};
     }
+    if (options.value("spatial", false)) spatial(doc, region, options, result);
     if (options.contains("against")) {
         const auto other = loadDocumentIFLOW(options.at("against").get<std::string>()).composite();
         if (other.width() != w || other.height() != h)
@@ -164,6 +240,11 @@ int runInspect(const std::vector<std::string> &args) {
     Json opts = Json::object();
     for (size_t i = 2; i < args.size(); i += 2) {
         auto flag = args[i];
+        if (flag == "--spatial") {
+            opts["spatial"] = true;
+            --i;
+            continue;
+        }
         if (i + 1 == args.size()) throw std::runtime_error("Missing value for " + flag);
         v = args[i + 1];
         if (flag == "--in") continue;

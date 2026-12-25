@@ -203,7 +203,7 @@ public:
     LayerGroup& rootGroup();
     const LayerGroup& rootGroup() const;
 
-    ImageBuffer composite() const;
+    ImageBuffer composite(const Layer* only = nullptr) const;
     void resizeCanvas(int width, int height);
 
     // New subtrees get fresh identities. Moves preserve their existing identities.

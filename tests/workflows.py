@@ -61,6 +61,18 @@ class Workflows(unittest.TestCase):
         rev = self.history()["revisions"][2]
         self.assertEqual((rev["author"], rev["ops"][0]["path"]), ("lee", "@star"))
 
+    def test_spatial(self):
+        self.edit("--author", "ada", "--op", "add-group id=g", "--op", "set-group path=@g offset=2,0",
+                  "--op", "add-layer id=a parent=@g width=2 height=4 fill=255,0,0,255",
+                  "--op", "add-layer id=b width=3 height=2 fill=0,255,0,255",
+                  "--op", "mask-enable path=@b", "--op", "mask-set-pixel path=@b x=2 y=1 rgba=0,0,0,0")
+        data = self.inspect("--spatial", "--point", "2,0", "--region", "0,0,10,4")
+        self.assertEqual([hit["selector"] for hit in data["hits"]], ["@b", "@a"])
+        self.assertEqual(data["overlaps"], [{"layers": ["@a", "@b"], "pixels": 1}])
+        self.assertEqual(data["largest_empty"], [4, 0, 6, 4])
+        self.assertEqual(self.inspect("--hide", "@g", "--spatial")["overlaps"], [])
+        self.assertIsNone(self.inspect("--spatial", "--region", "2,0,2,4")["largest_empty"])
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")

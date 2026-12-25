@@ -217,8 +217,9 @@ void compositeBufferOnto(ImageBuffer& out, const ImageBuffer& src, BlendMode mod
     }
 }
 
-void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2D& parentTransform) {
+void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2D& parentTransform, const Layer* only) {
     if (node.isLayer()) {
+        if (only && &node.asLayer() != only) return;
         compositeLayerOnto(out, node.asLayer(), parentTransform);
         return;
     }
@@ -232,7 +233,7 @@ void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2
     const Transform2D groupTransform = combineTransform(parentTransform, group.offsetX(), group.offsetY(), group.transform());
 
     for (std::size_t i = 0; i < group.nodeCount(); ++i) {
-        compositeNodeOnto(groupSurface, group.node(i), groupTransform);
+        compositeNodeOnto(groupSurface, group.node(i), groupTransform, only);
     }
 
     compositeBufferOnto(out, groupSurface, group.blendMode(), group.opacity());
@@ -726,11 +727,11 @@ void Document::resizeCanvas(int width, int height) {
     m_height = height;
 }
 
-ImageBuffer Document::composite() const {
+ImageBuffer Document::composite(const Layer* only) const {
     ImageBuffer out(m_width, m_height, PixelRGBA8(0, 0, 0, 0));
 
     for (std::size_t i = 0; i < m_root.nodeCount(); ++i) {
-        compositeNodeOnto(out, m_root.node(i), Transform2D::identity());
+        compositeNodeOnto(out, m_root.node(i), Transform2D::identity(), only);
     }
 
     return out;
