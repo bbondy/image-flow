@@ -1,5 +1,6 @@
 #include "session.h"
 #include "cli_args.h"
+#include "cli_json.h"
 #include "cli_ops_resolve.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
@@ -115,6 +116,27 @@ void Session::publish(Json updated) {
     log = std::move(updated);
 }
 
+Json Session::presence(const Json &request) const {
+    auto path = dir / "presence.json";
+    auto peers = fs::exists(path) ? Json::parse(std::ifstream(path)) : Json::object();
+    auto now = std::time(nullptr);
+    for (auto it = peers.begin(); it != peers.end();)
+        if (it.value().at("expires") <= now) it = peers.erase(it);
+        else ++it;
+    if (!request.empty()) {
+        auto author = request.at("author").get<std::string>();
+        auto intent = request.at("intent").get<std::string>();
+        auto ttl = request.value("ttl", Json(120));
+        if (author.empty() || author.size() > 256 || intent.size() > 512 ||
+            !ttl.is_number_integer() || ttl < 1 || ttl > 86400)
+            throw std::runtime_error("Invalid author, intent or TTL");
+        if (intent.empty()) peers.erase(author);
+        else peers[author] = {{"intent",intent},{"expires",now+ttl.get<int>()},{"head",log.at("head")}};
+        saveJson(path,peers);
+    }
+    return peers;
+}
+
 Json Session::reservations() const {
     Json active = Json::array();
     if (fs::exists(dir / "reservations.json")) {
@@ -190,6 +212,27 @@ void Session::checkReservations(const Document &before, const Document &after,
 }
 
 Json Session::edit(const std::vector<Operation> &ops, const std::string &author) {
+    return applyEdit(ops, author, false);
+}
+
+namespace {
+Json summaries(const Document &doc) {
+    Json nodes = Json::object();
+    std::function<void(Json)> walk = [&](Json node) {
+        if (node.contains("children")) {
+            for (const auto &child : node.at("children")) walk(child);
+            node.erase("children");
+        }
+        auto path = node.at("selector").get<std::string>();
+        nodes[path] = std::move(node);
+    };
+    auto info = Json::parse(documentJson(doc));
+    walk(info.at("root"));
+    return nodes;
+}
+}
+
+Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
     if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
     auto doc = read();
@@ -224,6 +267,17 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
             throw std::runtime_error(op.location + " (" + op.action + "): " + e.what());
         }
     }
+    if (preview) {
+        auto before = read();
+        auto result = status();
+        result.update(checkRules(doc, true));
+        checkReservations(before, doc, author);
+        result["before"] = checkRules(before, false);
+        result["impact"] = editFeedback(before, doc, "");
+        result["nodes"] = Json::diff(summaries(before), summaries(doc));
+        result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
+        return result;
+    }
     return commit(doc, {{"author", author},
                         {"firstId", firstId},
                         {"anchors", std::move(anchors)},
@@ -231,7 +285,7 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
 }
 
 Json Session::commit(Document &doc, Json revision) {
-    auto checks = checkRules(doc, true);
+    auto checks = checkRules(doc, !revision.contains("signal"));
     if (!checks.at("repairs").empty()) revision["repairs"] = checks.at("repairs");
     auto next = log;
     int id = next["revisions"].size();
@@ -246,7 +300,7 @@ Json Session::commit(Document &doc, Json revision) {
     revision["bounds"] = feedback.at("bounds");
     next["revisions"].push_back(std::move(revision));
     next["head"] = id;
-    next["nextId"] = doc.m_nextId;
+    next["nextId"] = std::max(doc.m_nextId, log.value("nextId", std::uint64_t{1}));
     publish(std::move(next));
     auto result = status();
     result["feedback"] = std::move(feedback);

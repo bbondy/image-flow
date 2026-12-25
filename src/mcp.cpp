@@ -69,11 +69,22 @@ Json tools() {
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
          tool("team",
-              "Inspect rules and tasks, trace a point or plan competing offers. Each offer needs id, author, "
+              "Observe activity after a head, signal events, preview ops, query status, trace pixels or plan "
+              "offers. Each offer needs id, author, "
               "size and positions. Optional slot groups alternatives, plane separates depths, score is "
               "0..100.",
-              {{"action", {{"type", "string"}, {"enum", {"status", "plan", "trace"}}}},
+              {{"action",
+                {{"type", "string"},
+                 {"enum", {"status", "plan", "trace", "observe", "preview", "signal", "presence"}}}},
                {"point", tuple(2)},
+               {"author", text},
+               {"after", integer},
+               {"intent", text},
+               {"ttl", integer},
+               {"ops", {{"oneOf", {batch, block}}}},
+               {"region", tuple(4)},
+               {"hide", {{"type", "array"}, {"items", text}}},
+               {"signal", {{"type", "object"}, {"required", {"kind"}}}},
                {"offers", {{"type", "array"}, {"minItems", 1}, {"maxItems", 64}, {"items", offer}}},
                {"avoid", {{"type", "array"}, {"items", text}}},
                {"expect", integer}}),

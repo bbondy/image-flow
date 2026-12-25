@@ -1,10 +1,13 @@
+#include "cli_json.h"
 #include "cli_ops_resolve.h"
 #include "rules.h"
 #include "scene.h"
 #include "session.h"
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include <set>
+#include <sstream>
 
 using Json = nlohmann::json;
 namespace {
@@ -170,12 +173,78 @@ Json Session::trace(Document &doc, const Json &point) const {
             {"changes", events}};
 }
 
+Json Session::observe(Document &doc, const Json &request) const {
+    auto result = status();
+    int after = number(request.value("after", Json(0)), INT_MAX);
+    int cursor = log.at("head");
+    auto &events = result["events"] = Json::array();
+    // Follow ancestry, not insertion order: another branch can contain larger IDs.
+    while (cursor > 0 && cursor != after) {
+        const auto &rev = log.at("revisions").at(cursor);
+        Json event = {{"revision", cursor}, {"author", rev.at("author")}};
+        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal"})
+            if (rev.contains(key)) event[key] = rev.at(key);
+        std::set<std::string> targets, actions;
+        for (const auto &op : rev.at("ops")) {
+            actions.insert(op.at("action").get<std::string>());
+            if (op.contains("path")) targets.insert(op.at("path").get<std::string>());
+            if (op.contains("id")) targets.insert("@" + op.at("id").get<std::string>());
+        }
+        event["targets"] = targets;
+        event["actions"] = actions;
+        events.push_back(std::move(event));
+        int parent = rev.at("parent");
+        if (parent < 0 || parent >= cursor) throw std::runtime_error("Invalid revision parent");
+        cursor = parent;
+    }
+    std::reverse(events.begin(), events.end());
+    result["reset"] = cursor != after;
+    result["peers"] = presence(Json::object());
+    result["document"] = Json::parse(documentJson(doc));
+    result.update(checkRules(doc, false));
+    Json options = {{"spatial", true}, {"reservations", reservations()}};
+    for (auto key : {"region", "hide"})
+        if (request.contains(key)) options[key] = request.at(key);
+    result["space"] = inspectScene(doc, options, "");
+    auto &opportunities = result["opportunities"] = Json::array();
+    for (auto task : result.at("tasks")) {
+        task["kind"] = "repair";
+        opportunities.push_back(task);
+    }
+    if (!result["space"]["largest_empty"].is_null())
+        opportunities.push_back({{"kind", "open-space"}, {"region", result["space"]["largest_empty"]}});
+    return result;
+}
+
 Json Session::team(const Json &request) {
     if (!request.is_object()) throw std::runtime_error("Expected a team request");
     if (request.contains("expect")) expect(number(request.at("expect"), INT_MAX));
+    auto action = request.value("action", "status");
+    if (action == "presence") {
+        auto result = status();
+        result["peers"] = presence(request);
+        return result;
+    }
+    if (action == "preview") {
+        std::istringstream input(request.at("ops").dump());
+        auto ops = readJsonOps(input, "ops");
+        for (const auto &op : ops)
+            if (op.params.count("file") || op.params.count("font") || op.params.count("out"))
+                throw std::runtime_error("File access is disabled in previews");
+        return applyEdit(ops, request.value("author", "cli"), true);
+    }
     auto doc = read();
     auto result = status();
-    auto action = request.value("action", "status");
+    if (action == "observe") return observe(doc, request);
+    if (action == "signal") {
+        auto author = request.at("author").get<std::string>();
+        auto signal = request.at("signal");
+        if (author.empty() || author.size() > 256 || !signal.is_object() || !signal.contains("kind") ||
+            !signal.at("kind").is_string() || signal.at("kind").empty() || signal.dump().size() > 8192)
+            throw std::runtime_error("Expected author and signal object with kind (max 8192 bytes)");
+        return commit(
+            doc, {{"author", author}, {"ops", Json::array()}, {"firstId", doc.m_nextId}, {"signal", signal}});
+    }
     if (action == "plan")
         result.update(plan(doc, request, reservations()));
     else if (action == "trace")

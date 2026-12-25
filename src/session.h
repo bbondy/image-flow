@@ -9,6 +9,9 @@ class Session {
     Path project, dir;
     int lock = -1;
     Json log;
+    Json presence(const Json &request) const;
+    Json observe(Document &doc, const Json &request) const;
+    Json applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview);
     Json trace(Document &doc, const Json &point) const;
     Path snapshot(int revision) const;
     void publish(Json updated);

@@ -222,6 +222,7 @@ Json editFeedback(const Document &before, const Document &after, const std::stri
     if (a.width() > b.width() || a.height() > b.height()) scan(a, true);
     Json result = {{"changed_pixels", count}, {"bounds", nullptr}};
     if (count) result["bounds"] = {left, top, right - left + 1, bottom - top + 1};
+    if (prefix.empty()) return result;
     auto write = [&](const std::string &name, const ImageBuffer &image) {
         auto path = prefix + "-" + name + ".png";
         if (!saveCompositeByExtension(image, path)) throw std::runtime_error("Cannot save edit preview");

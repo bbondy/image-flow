@@ -396,6 +396,37 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.history()["revisions"][-1]["author"], "worker8")
         self.assertEqual(dispatch(self.doc, {"worker8":worker})["batches"], [])
 
+    def test_observe_and_preview(self):
+        self.edit("--author", "sky", "--op", "add-layer id=sun width=4 height=4 fill=1,2,3,255",
+                  "--op", "add-layer id=reflection width=4 height=4 fill=9,8,7,255",
+                  "--op", "set-layer path=@reflection offset=0,8",
+                  "--op", "link path=@reflection source=@sun", "--op", "protect path=@reflection minimum=1 mode=report")
+        self.team(action="presence", author="lee", intent="moving the sun")
+        old = self.doc.read_bytes()
+        ops = [dict(action="set-layer", path="@sun", offset=[46,0])]
+        preview = self.team(action="preview", author="lee", ops=ops, expect=1)
+        self.assertEqual(preview["before"]["visibility"]["@reflection"], 1)
+        self.assertEqual(preview["visibility"]["@reflection"], .5)
+        self.assertIn("/@reflection/offset/0", [p["path"] for p in preview["nodes"]])
+        self.assertEqual(self.doc.read_bytes(), old)
+        self.assertEqual(len(self.history()["revisions"]), 2)
+        change = json.loads(self.edit("--author","lee","--ops-json","-",data=json.dumps(ops)))
+        self.assertEqual(change["feedback"]["changed_pixels"], preview["impact"]["changed_pixels"])
+        self.team(action="signal", author="weather", signal=dict(kind="storm", level=12))
+        view = self.team(action="observe", after=1)
+        self.assertEqual(view["peers"]["lee"]["intent"], "moving the sun")
+        self.assertEqual([e["author"] for e in view["events"]], ["lee","weather"])
+        self.assertEqual(view["events"][-1]["signal"]["level"], 12)
+        self.assertEqual(view["opportunities"][0]["kind"], "repair")
+        self.team(action="presence", author="lee", intent="")
+        self.history("--undo")
+        reset = self.team(action="observe", after=3)
+        self.assertTrue(reset["reset"])
+        self.assertFalse(reset["peers"])
+        self.assertFalse(any("signal" in e for e in reset["events"]))
+        bad = dict(action="preview", ops=[dict(action="import-image",path="@sun",file="no.png")])
+        self.assertIn("File access",run("team","--project",self.doc,"--json","-",data=json.dumps(bad),fail=True))
+
     def test_negotiate(self):
         def bid(name, *positions, **kw):
             return dict(id=name, author=name, size=[10, 10], positions=positions, **kw)

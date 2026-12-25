@@ -136,3 +136,29 @@ Inspect `remaining` after each round. Workers run three at a time by default.
 Both helpers preflight the batch, then publish a revision per winner with
 a version check. If a concurrent edit or reservation interrupts the sequence,
 earlier published revisions remain. Fetch the current state before retrying.
+
+## Observe and preview
+
+Send JSON to `image_flow team --project build/team.iflow --json -` or the MCP
+`team` tool. Each example is a separate request.
+
+```json
+{"action":"presence","author":"lee","intent":"checking the shadows","ttl":120}
+{"action":"observe","after":0}
+{"action":"preview","author":"lee","ops":[{"action":"set-layer","path":"@sun","offset":[20,5]}]}
+{"action":"signal","author":"weather","signal":{"kind":"storm","level":12}}
+```
+
+* Presence expires in 1–86400 seconds. An empty intent clears it. It makes
+  no revision and grants no exclusive rights.
+* Observe returns peers, active branch events, the document tree, rules,
+  tasks, overlaps and available space. Pass the last **head** as `after`.
+  On `reset`, that head is outside the branch. Rebuild from the snapshot.
+  Optional `region` and `hide` apply only to space discovery. Reservations
+  count as occupied. Signals are ordinary authored history entries with a
+  JSON payload up to 8192 bytes. They carry data, never executable commands.
+* Preview runs links, repairs, strict checks and reservations without
+  publishing. Compare `before.visibility` with `visibility`, inspect the
+  node changes (JSON Patch), pixel count and bounds under `impact`. Use
+  the same author and ops with the returned **version** as `edit --expect`.
+  File access and output operations are unavailable during preview.

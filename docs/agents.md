@@ -127,7 +127,7 @@ to [share edits](sessions.md). Adapt the paths in this client configuration.
 | `inspect` | Optional `path`, `point`, `region`, `spatial`, `thumbnail` and `size` up to 1024 |
 | `edit` | `ops` array or compact shapes block, optional `author` and `expect` version |
 | `reserve` | No arguments to list. Use `author` with `region` and optional `ttl` in seconds to claim, or `release` with the claim ID |
-| [`team`](team.md) | `action` of `status` (default), `plan` with offers or `trace` with a point. Optional `expect` version |
+| [`team`](team.md) | `status`, `plan`, `trace`, `presence`, `observe`, `preview` or `signal`. Optional `expect` version |
 | `history` | No arguments. Returns the revision tree and operations |
 | `navigate` | `expect` and `action` of `undo`, `redo`, `checkout` (with `revision`) or `undo-author` (with `target`). Optional `author` identifies the caller |
 
