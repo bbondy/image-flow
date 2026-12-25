@@ -24,6 +24,16 @@ Json tools() {
     auto tuple = [](int n) {
         return Json{{"type", "array"}, {"minItems", n}, {"maxItems", n}, {"items", {{"type", "integer"}}}};
     };
+    Json operation = {{"type", "object"}, {"required", {"action"}}, {"properties", {{"action", text}}}};
+    Json shapes = {{"type", "array"},
+                   {"minItems", 1},
+                   {"description", "Each entry is [tag, RGB or RGBA array, ...]. See schema compact fields."},
+                   {"items", {{"type", "array"}, {"minItems", 3}}}};
+    Json block = {{"type", "object"},
+                  {"required", {"path", "shapes"}},
+                  {"additionalProperties", false},
+                  {"properties", {{"path", text}, {"shapes", shapes}}}};
+    Json batch = {{"type", "array"}, {"minItems", 1}, {"items", {{"oneOf", {operation, block}}}}};
     return Json::array(
         {tool("schema", "List ops and constraints, or inspect one action.", {{"action", text}}),
          tool("info", "Return version and layer tree with stable selectors.", Json::object()),
@@ -41,11 +51,7 @@ Json tools() {
          tool("edit",
               "Apply one atomic batch of drawing operations. Pass expect from info to reject stale edits. "
               "Returns before, after and diff PNGs. File and animation ops are unavailable.",
-              {{"ops",
-                {{"type", "array"},
-                 {"minItems", 1},
-                 {"items",
-                  {{"type", "object"}, {"required", {"action"}}, {"properties", {{"action", text}}}}}}},
+              {{"ops", {{"oneOf", {batch, block}}}},
                {"author", text},
                {"expect", integer}},
               {"ops"}),
@@ -137,8 +143,10 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
                 result["inspection"] = inspectScene(doc, options, "");
         } else if (name == "edit") {
             if (args.contains("expect")) session.expect(versionNumber(args.at("expect")));
-            if (!args.at("ops").is_array()) throw std::runtime_error("Expected an ops array");
-            std::istringstream in(args.at("ops").dump());
+            const auto &input = args.at("ops");
+            if (!input.is_array() && !input.contains("shapes"))
+                throw std::runtime_error("Expected an ops array or a compact shapes block");
+            std::istringstream in(input.dump());
             auto ops = readJsonOps(in, "ops");
             for (auto &op : ops)
                 if (op.params.count("file") || op.params.count("font") || op.params.count("out"))

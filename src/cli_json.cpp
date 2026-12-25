@@ -4,6 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -86,6 +87,48 @@ Operation jsonOperation(const Json& item, const std::string& location) {
     return op;
 }
 
+// Expand before execution so preflight, history, animation and undo see ordinary draw operations.
+Operation compactOperation(const Json& shape, const Json& path, const std::string& location) {
+    if (!shape.is_array() || shape.empty() || !shape[0].is_string())
+        throw std::runtime_error("Expected [shape name, color, ...]");
+    const auto& formats = compactShapes();
+    const auto& tag = shape[0].get_ref<const std::string&>();
+    const auto spec = std::find_if(formats.begin(), formats.end(),
+                                   [&](const CompactShape& format) { return format.tag == tag; });
+    if (spec == formats.end()) throw std::runtime_error("Unknown compact shape: " + tag);
+    if (shape.size() != spec->fields.size() + 1)
+        throw std::runtime_error(tag + " expects " + std::to_string(spec->fields.size()) + " arguments");
+
+    Json item = {{"action", spec->action}, {"path", path}};
+    for (size_t i = 0; i < spec->fields.size(); ++i) {
+        const auto& field = spec->fields[i];
+        const auto& value = shape[i + 1];
+        if (field == "rgba" || field == "points") {
+            if (!value.is_array()) throw std::runtime_error("Expected an array for " + field);
+        } else if (!value.is_number_integer()) {
+            throw std::runtime_error("Expected an integer for " + field);
+        }
+        item[field] = value;
+    }
+    return jsonOperation(item, location);
+}
+
+void appendShapes(const Json& block, const std::string& location, std::vector<Operation>& ops) {
+    if (block.size() != 2 || !block.contains("path") || !block.at("path").is_string())
+        throw std::runtime_error(location + ": expected only a layer path and shapes");
+    const auto& shapes = block.at("shapes");
+    if (!shapes.is_array() || shapes.empty())
+        throw std::runtime_error(location + ".shapes: expected a nonempty array");
+    for (size_t i = 0; i < shapes.size(); ++i) {
+        const auto where = location + ".shapes[" + std::to_string(i) + "]";
+        try {
+            ops.push_back(compactOperation(shapes[i], block.at("path"), where));
+        } catch (const std::exception& error) {
+            throw std::runtime_error(where + ": " + error.what());
+        }
+    }
+}
+
 template<class T>
 Json properties(const T& node, const std::string& path, const std::string& id) {
     const auto& t = node.transform();
@@ -146,10 +189,19 @@ std::vector<Operation> readJsonOps(std::istream& input, const std::string& sourc
         }
         data=std::move(converted);
     }
-    if (!data.is_array() || data.empty()) throw std::runtime_error(source + ": expected a nonempty array of operations");
     std::vector<Operation> ops;
+    if (data.is_object() && data.contains("shapes")) {
+        appendShapes(data, source, ops);
+        return ops;
+    }
+    if (!data.is_array() || data.empty())
+        throw std::runtime_error(source + ": expected an operation array or a compact shapes block");
     for (std::size_t i = 0; i < data.size(); ++i) {
         const auto location = source + "[" + std::to_string(i) + "]";
+        if (data[i].contains("shapes")) {
+            appendShapes(data[i], location, ops);
+            continue;
+        }
         try {
             ops.push_back(jsonOperation(data[i], location));
         } catch (const std::exception& error) {

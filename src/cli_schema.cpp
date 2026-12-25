@@ -132,8 +132,28 @@ void validate(const std::string& key, const std::string& type, const std::string
 }
 } // namespace
 
+const std::vector<CompactShape>& compactShapes() {
+    static const std::vector<CompactShape> shapes = {
+        {"rect", "draw-fill-rect", {"rgba", "x", "y", "width", "height"}},
+        {"round-rect", "draw-fill-round-rect", {"rgba", "x", "y", "width", "height", "radius"}},
+        {"ellipse", "draw-fill-ellipse", {"rgba", "cx", "cy", "rx", "ry"}},
+        {"circle", "draw-fill-circle", {"rgba", "cx", "cy", "radius"}},
+        {"poly", "draw-fill-polygon", {"rgba", "points"}},
+        {"line", "draw-line", {"rgba", "x0", "y0", "x1", "y1"}},
+        {"polyline", "draw-polyline", {"rgba", "points"}},
+    };
+    return shapes;
+}
+
 std::string operationHelp(const std::string& action) {
-    return action + " " + schema(action) + "\nUse key=value. Parameters marked with = are optional.";
+    auto help = action + " " + schema(action) + "\nUse key=value. Parameters marked with = are optional.";
+    for (const auto& shape : compactShapes()) {
+        if (shape.action != action) continue;
+        help += "\nCompact shapes entry: [\"" + shape.tag + "\"";
+        for (const auto& field : shape.fields) help += ", " + field;
+        help += "]";
+    }
+    return help;
 }
 
 Operation parseOperation(const std::string& spec) {
@@ -318,6 +338,11 @@ std::string operationSchema(const std::string &action) {
         }
         if (name == "gradient-layer") result[name]["incompatible"] = {{"stops", "from"}, {"stops", "to"}};
         if (name == "draw-brush") result[name]["pressureCount"] = "1 or number of points";
+    }
+    for (const auto& shape : compactShapes()) {
+        if (!result.contains(shape.action)) continue;
+        auto& entry = result[shape.action]["compact"] = Json::array({shape.tag});
+        for (const auto& field : shape.fields) entry.push_back(field);
     }
     return result.dump();
 }

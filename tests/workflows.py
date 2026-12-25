@@ -234,6 +234,53 @@ class Workflows(unittest.TestCase):
         run("ops", "--width", "40", "--height", "40", "--ops-json", "-", "--check",
             data='{"strokes":[{"kind":"line","points":[[0.5,0],[2,2]]}]}')
 
+    def test_compact_shapes(self):
+        rgb = [220, 145, 94]
+        block = {"path": "@ink", "shapes": [
+            ["rect", rgb, 0, 1, 4, 3],
+            ["round-rect", rgb, 7, 2, 8, 10, 2],
+            ["ellipse", rgb, 22, 10, 5, 3],
+            ["circle", rgb, 38, 10, 3],
+            ["poly", rgb, [[10, 18], [12, 22], [5, 21]]],
+            ["line", rgb, 1, 25, 9, 27],
+            ["polyline", [1, 2, 3, 90], [[5, 29], [20, 28], [32, 30]]],
+        ]}
+        script = [{"action": "add-layer", "id": "ink"}, block]
+        self.edit("--ops-json", "-", data=json.dumps(script))
+        schema = json.loads(run("help", "ops", "--json"))
+        tags = {op["compact"][0]: (name, op["compact"][1:]) for name, op in schema.items()
+                if "compact" in op}
+        self.assertEqual(tags["rect"], ("draw-fill-rect", ["rgba", "x", "y", "width", "height"]))
+        full = script[:1]
+        for tag, *args in block["shapes"]:
+            name, fields = tags[tag]
+            full.append(dict(action=name, path="@ink", **dict(zip(fields, args))))
+        ref = self.folder / "full.iflow"
+        run("ops", "--width", "48", "--height", "32", "--ops-json", "-", "--out", ref,
+            data=json.dumps(full))
+        self.assertEqual(self.inspect("--against", ref)["changed_pixels"], 0)
+        self.assertEqual(self.inspect("--point", "1,2")["rgba"], rgb + [255])
+        self.assertEqual(len(self.history()["revisions"][1]["ops"]), 8)
+        self.edit("--author", "ada", "--ops-json", "-",
+                  data='{"path":"/0","shapes":[["rect",[2,4,6,8],0,0,4,4]]}')
+        self.assertEqual(self.inspect("--point", "1,2")["rgba"], [2,4,6,8])
+        self.history("--undo-author", "ada")
+        self.assertEqual(self.inspect("--against", ref)["changed_pixels"], 0)
+
+    def test_compact_preflight(self):
+        initial = self.doc.read_bytes()
+        good = ["rect", [12, 40, 50], 1, 2, 3, 4]
+        for shape in [[], ["file", [0,0,0]], good[:-1], good + [1], good[:-1] + [0],
+                      ["circle", [0,0,256], 1, 2, 3], ["poly", [0,0,0], [[0,0],[1,1]]],
+                      ["line", [0,0,0], 1.2, 3, 4, 5], ["rect", "1,2,3", 1, 2, 3, 4]]:
+            script = [{"action": "add-layer", "id": "ink"}, {"path": "@ink", "shapes": [good, shape]}]
+            err = self.edit("--ops-json", "-", data=json.dumps(script), fail=True)
+            self.assertIn("stdin[1].shapes[1]", err)
+        for block in [{"shapes": [good]}, {"path": "@ink", "shapes": []},
+                      {"path": "@ink", "shapes": [good], "action": "emit"}]:
+            run("ops", "--check", "--ops-json", "-", data=json.dumps(block), fail=True)
+        self.assertEqual(self.doc.read_bytes(), initial)
+
     def test_mcp(self):
         def call(name, **arguments):
             return ("tools/call", {"name": name, "arguments": arguments})
@@ -250,13 +297,17 @@ class Workflows(unittest.TestCase):
             call("edit", ops=[{"action": "add-layer", "fill": [1,2,3,255]}], author="lee"),
             call("reserve", release=1, author="ada"),
             call("edit", ops=[{"action": "add-layer", "id": "moon"}], author="lee"),
-            call("navigate", action="undo-author", target="lee", expect=3)]
+            call("navigate", action="undo-author", target="lee", expect=3),
+            call("edit", ops=[{"action": "add-layer", "id": "ink"},
+                              {"path": "@ink", "shapes": [["circle", [1,2,3], 10,10,3]]}]),
+            call("edit", ops={"path": "@ink", "shapes": [["rect", [1,2,3], 0,0,2,2]]}),
+            call("edit", ops={"path": "@ink", "shapes": [["emit", "bad.png"]]})]
         data = "".join(json.dumps(dict(jsonrpc="2.0", method=m, params=p,
                                        **({} if i == 1 else {"id": i})))+"\n"
                        for i, (m, p) in enumerate(messages))
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
-        self.assertEqual(len(lines), 13)
+        self.assertEqual(len(lines), 16)
         self.assertEqual(len(replies[2]["tools"]), 7)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
@@ -270,7 +321,10 @@ class Workflows(unittest.TestCase):
         self.assertTrue(replies[10]["isError"])
         self.assertEqual(replies[11]["structuredContent"]["reservations"], [])
         self.assertEqual(replies[13]["structuredContent"]["feedback"]["diff"], 2)
-        self.assertEqual(self.history()["revisions"][-1]["removed"], [2])
+        self.assertEqual(self.history()["revisions"][3]["removed"], [2])
+        self.assertTrue(replies[14]["structuredContent"]["feedback"]["changed_pixels"])
+        self.assertEqual(replies[15]["structuredContent"]["feedback"]["changed_pixels"], 4)
+        self.assertTrue(replies[16]["isError"])
 
     def test_viewer(self):
         with subprocess.Popen([BIN, "serve", "--project", self.doc, "--port", "0"],
