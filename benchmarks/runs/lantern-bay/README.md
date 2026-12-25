@@ -46,6 +46,20 @@ outside the area covered by the old and new moon tiles.
 image-flow used `edit --expect`. The runner added locking, a source comparison
 and atomic replacement for SVG and Python. Each condition ran once.
 
+## Move the moon
+
+Open [index.html](index.html) locally in a browser. Drag the moon and try the
+three edit modes. Agent 01 drew the moon and agent 23 drew the reflection.
+Moving one without the other separates them. Linking them can hide the
+reflection behind the boat. The third mode finds the closest position that
+preserves the requested fraction of reflected pixels.
+
+The search is a browser prototype. It uses opaque foreground masks exported
+from the sample, limited to integer moon centers from x=100 to x=800. Expand
+the edit below the drawing to get ordinary operations for `--ops-json`.
+Run `python3 benchmarks/runs/lantern-bay/export.py` after `make` with Pillow
+installed to regenerate the preview planes and coverage counts.
+
 ## Token cost
 
 Re-encoding the **same 536 image-flow shapes** gave these estimates with

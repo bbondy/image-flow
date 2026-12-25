@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Bay · Two agents, one edit</title>
+<style>
+* { box-sizing: border-box }
+:root { color-scheme: dark; --muted:#b8bbce; --gold:#ffce95; --line:#36374d; --ink:#151626 }
+body { max-width:1400px; margin:auto; padding:4vw; background:var(--ink); color:#f7f1ed; font:15px/1.5 system-ui,sans-serif }
+header, .row, .stats, nav { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+header { margin-bottom:28px }
+h1 { margin:5px 0 0; font:normal clamp(34px,4vw,56px)/1.1 Georgia,serif }
+h2 { font-size:17px; margin:0 }
+small { color:var(--gold); font-size:11px; letter-spacing:2px; font-weight:650; text-transform:uppercase }
+p, label { color:var(--muted) }
+p { margin:8px 0 16px }
+a { color:var(--gold) }
+nav { gap:22px; font-size:14px }
+main { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:22px; align-items:start }
+#scene { position:relative; aspect-ratio:5/3; overflow:hidden; border-radius:12px; cursor:ew-resize; touch-action:pan-y }
+#scene img { position:absolute; width:100%; height:100%; pointer-events:none; user-select:none }
+.stats, aside { background:#1e2033; border:1px solid var(--line); border-radius:12px; padding:20px }
+.stats { margin-top:16px; padding:15px 22px }
+.stats span { display:block; font-size:12px; color:var(--muted) }
+.stats strong { font-size:22px; font-weight:500; font-variant-numeric:tabular-nums }
+output { color:var(--gold); font-variant-numeric:tabular-nums }
+input { margin:10px 0 18px; width:100%; accent-color:var(--gold) }
+button { background:transparent; font:inherit; color:inherit; border:1px solid #52556a; border-radius:8px; padding:9px 12px; cursor:pointer }
+button:hover { background:#333549 }
+button[aria-pressed=true] { color:var(--ink); background:var(--gold); border-color:var(--gold); font-weight:600 }
+#modes { display:grid; gap:6px }
+#modes button { text-align:left }
+#status { min-height:68px; margin:15px 0 0; font-size:14px; color:#f9dbb5 }
+details { margin-top:16px; max-width:100%; overflow:auto }
+summary { cursor:pointer; color:var(--gold) }
+pre { font-size:13px; padding-bottom:6px }
+aside p { font-size:14px }
+@media(max-width:950px) {
+  main { grid-template-columns:1fr }
+  .stats { padding:12px }
+  .stats strong { font-size:18px }
+  #status { min-height:0 }
+}
+</style>
+<header>
+  <div><small>Lantern Bay &nbsp; / &nbsp; interaction study</small><h1>Move the moon</h1></div>
+  <nav><a href="../../../samples/lantern-bay.gif">image-flow</a><a href="svg.gif">SVG</a><a href="python.gif">Pillow</a></nav>
+</header>
+<main>
+  <div>
+    <div id="scene" role="img" aria-label="Moonlit village with a reflection crossing the water behind a sailboat">
+      <img src="planes/sky.png" alt="">
+      <img src="planes/moon.png" id="moon" alt="">
+      <img src="planes/village.png" alt="">
+      <img src="planes/light.png" id="reflection" alt="">
+      <img src="planes/foreground.png" alt="">
+    </div>
+    <div class="stats">
+      <div><span>Moon center</span><strong id="center"></strong></div>
+      <div><span>Reflection offset</span><strong id="gap"></strong></div>
+      <div><span>Reflection visible</span><strong id="visible"></strong></div>
+      <div><span>Adjustment</span><strong id="adjust"></strong></div>
+    </div>
+    <details>
+      <summary>Show the image-flow edit for this position</summary>
+      <p>Use this JSON with the <a href="../../../samples/lantern-bay.json">original scene</a>. The page previews the edit locally.</p>
+      <pre id="patch"></pre>
+    </details>
+  </div>
+  <aside>
+    <div class="row"><h2>Two artists, one edit</h2><button id="reset">Reset</button></div>
+    <p>Agent 01 drew the moon. Agent 23 drew its reflection. Drag across the scene to place the moon, then decide how to handle the water.</p>
+    <label class="row" for="position">Requested center <output id="wanted" for="position"></output></label>
+    <input id="position" type="range" min="100" max="800" value="348">
+    <label class="row" for="minimum">Minimum visible <output id="limit" for="minimum"></output></label>
+    <input id="minimum" type="range" min="50" max="100" value="90">
+    <div id="modes" role="group" aria-label="How to resolve the edit">
+      <button>Move only the moon</button>
+      <button>Link the reflection</button>
+      <button>Find nearest valid position</button>
+    </div>
+    <p id="status" aria-live="polite"></p>
+  </aside>
+</main>
+<p>This browser prototype tests 701 positions against the actual foreground pixels. The proposed rule keeps the reflection aligned and protects it from excessive overlap. The boats and village stay fixed.</p>
+<script src="planes/coverage.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll('#modes button')];
+const position = el('position'), minimum = el('minimum');
+let mode = 1;
+const count = x => light.visible[x - light.first];
+const allowed = x => 100 * count(x) >= minimum.value * light.area;
+
+function closest(x) {
+  // Prefer the smaller displacement. On ties keep more of the reflection visible.
+  let best = light.original;
+  for (let i = light.first; i < light.first + light.visible.length; ++i) {
+    if (!allowed(i)) continue;
+    const d = Math.abs(i - x), previous = Math.abs(best - x);
+    if (d < previous || (d === previous && count(i) > count(best))) best = i;
+  }
+  return best;
+}
+
+function refresh() {
+  const requested = Number(position.value);
+  const x = mode === 2 ? closest(requested) : requested;
+  const reflected = mode === 0 ? light.original : x;
+  const shift = pos => 'translateX(' + (pos - light.original) * 100 / 900 + '%)';
+  el('moon').style.transform = shift(x);
+  el('reflection').style.transform = shift(reflected);
+  el('wanted').textContent = requested + ' px';
+  el('limit').textContent = minimum.value + '%';
+  el('center').textContent = x + ' px';
+  el('gap').textContent = Math.abs(x - reflected) + ' px';
+  el('visible').textContent = (100 * count(reflected) / light.area).toFixed(1) + '%';
+  el('adjust').textContent = (x - requested) + ' px';
+  buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === mode));
+  const note = x !== reflected ? 'The moon moved away from the reflection.' :
+    !allowed(x) ? (light.area - count(x)) + ' of ' + light.area + ' reflected pixels are hidden. Try the nearest valid position.' :
+    x === requested ? 'The requested position satisfies both rules.' :
+    'Moving both layers ' + Math.abs(x - requested) + ' px ' + (x < requested ? 'left' : 'right') +
+    ' of the request keeps ' + count(x) + ' of ' + light.area + ' reflected pixels visible.';
+  el('status').textContent = note;
+  const ops = [{action:'set-layer',path:'@a01',offset:[578+x-light.original,17]}];
+  if (mode !== 0) ops.push({action:'set-layer',path:'@a23',offset:[552+reflected-light.original,348]});
+  el('patch').textContent = '[\n  ' + ops.map(op => JSON.stringify(op)).join(',\n  ') + '\n]';
+}
+buttons.forEach((b, i) => b.onclick = () => { mode = i; refresh(); });
+position.oninput = minimum.oninput = refresh;
+el('reset').onclick = () => { position.value = 348; minimum.value = 90; mode = 1; refresh(); };
+function drag(e) {
+  const box = el('scene').getBoundingClientRect();
+  position.value = Math.round(900 * (e.clientX - box.left) / box.width);
+  refresh();
+}
+el('scene').onpointerdown = e => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); };
+el('scene').onpointermove = e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); };
+refresh();
+</script>
+</html>
