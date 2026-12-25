@@ -10,6 +10,8 @@ Examples run from the repository root. See [JSON, inspection and schema](agents.
 - `image_flow new --width <w> --height <h> --out <project.iflow>`
 - `image_flow new --from-image <file> [--fit <w>x<h>] --out <project.iflow>`
 - `image_flow info --in <project.iflow> [--json]`
+- `image_flow inspect --in <project.iflow> [--spatial] [--point x,y] [--region x,y,width,height]`
+- [Shared edits, reservations and history](sessions.md)
 - `image_flow render --in <project.iflow> --out <image.{png|bmp|jpg|gif|webp|svg}>`
 - `image_flow ops --in <project.iflow> --out <project.iflow> --op "<action key=value ...>" [--op ...]`
 - `image_flow ops --in <project.iflow> --out <project.iflow> --ops-file <ops.txt>`
@@ -156,6 +158,24 @@ Use `--out` to also keep the layered project. Scripts using `emit` may omit both
 ## SVG import
 Use `new --from-image`, `ops --from-image` or `import-image` with SVG. The supported subset includes groups, rectangle, circle, ellipse, line, polygon, polyline, and M/L/H/V/Q/C/Z paths (absolute and relative), with presentation attributes for fill, stroke, stroke width and opacity. CSS, external assets and gradients are outside this subset.
 
+SVG imports retain their XML in the project. `info --json` lists named elements
+under `svg_elements`. The layer selector and the SVG element ID are separate.
+
+```sh
+bin=./build/bin/image_flow
+echo '<svg width="64" height="64"><circle id="sun" cx="32" cy="32" r="20"/></svg>' > build/sun.svg
+"$bin" new --from-image build/sun.svg --out build/sun.iflow
+"$bin" edit --project build/sun.iflow --author ada \
+  --op 'set-svg path=@1 element=sun attribute=fill value=#faad38'
+"$bin" render --in build/sun.iflow --svg-source @1 --out build/edited.svg
+```
+
+`set-svg` changes one geometry, transform or presentation attribute. Missing
+or duplicate IDs fail the batch. `--svg-source` exports that layer’s XML,
+excluding project transforms, opacity and masks. Ordinary rendering composites
+the project. Pixel edits, resizing and `--fit` rasterize the affected layer.
+Retained sources are limited to 1 MiB each.
+
 ## Stable layer and group IDs
 Use `info` to see both the current path and the stable ID for each node. All `path` and
 `parent` arguments accept either form. The root is always `/`.
@@ -172,7 +192,7 @@ IDs are case-sensitive and unique within a project. Choose up to 128 ASCII lette
 digits, underscores, dots and hyphens, starting with a letter or underscore. Omit
 `id` for an automatic number. Moves and renames preserve IDs. Duplicating a group
 gives all its descendants new IDs. Older IFLOW files receive numeric IDs in tree
-order and save as version 3, which requires an updated reader. Use [edit](sessions.md) for shared projects.
+order and save as version 5, which requires an updated reader. Use [edit](sessions.md) for shared projects.
 
 ## Editing the layer stack
 `info` prints numeric paths. Use `duplicate-node path=/0 parent=/1 index=0`, `move-node path=/1/0 index=0` or `delete-node path=/2`. The destination defaults to the root and its last position. Indices are zero-based and refer to the final order after removal. Paths are resolved at each step. Duplicates have independent pixels, masks and children.

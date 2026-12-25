@@ -24,6 +24,34 @@ property apply in that order. To reject an edit based on stale state, pass
 `--expect N` using the `version` from `history` or MCP `info`. On conflict, inspect
 the project again before retrying. Use a local filesystem that supports `flock`.
 
+Each revision records the author, time and operations. Numeric selectors become
+stable IDs when the batch runs. `info --json` reports each node’s `creator`.
+Renames and moves preserve that credit. Duplicates belong to the copying agent.
+Merged groups credit the importer and preserve the creators of their children.
+Unattributed layers use `initial`. Author names are self-reported.
+
+The JSON response includes `feedback.changed_pixels`, canvas-space `bounds`
+and paths to three PNG thumbnails (`before`, `after`, `diff`). Pink marks changed
+pixels, including erasures. Renaming a layer can produce zero changed pixels.
+
+## Reserve space
+
+```sh
+bin=./build/bin/image_flow
+p=build/village.iflow
+"$bin" inspect --in "$p" --spatial --point 140,80
+"$bin" reserve --project "$p" --author ada --region 260,40,160,200 --ttl 300
+"$bin" reserve --project "$p"
+"$bin" reserve --project "$p" --author ada --release 1
+```
+
+Use the returned claim ID for `--release`. The rectangle is `x,y,width,height`.
+Claims last 300 seconds by default, up to 86400. Pass the same `--author` on
+edits. A foreign claim blocks overlapping claims, edits and history navigation
+that change covered pixels, including visible layers behind other artwork.
+Hidden layers are checked when shown. Release all claims before resizing.
+Reservations expire independently of project history.
+
 ## History
 
 ```sh
@@ -42,12 +70,22 @@ keeps both branches. Use `--checkout N` to switch, including when redo has
 multiple choices. `--branch` copies a snapshot to a new independent file.
 Replay follows the current branch from the original snapshot, one frame per revision.
 
+To remove one author’s edits on the current branch, run
+`image_flow history --project build/village.iflow --undo-author ada --author lee`.
+This appends a revision. A normal `--undo` restores the previous state.
+The editor replays other agents’ operations using stable IDs. If a later edit
+depends on a removed node, the command reports the conflicting revision and
+leaves the project unchanged. Replay also stops on legacy operations without
+stable targets and operations needing external files. A merge at the end of
+a batch can reuse its recorded subtree without the source file.
+
 Opening a session with `edit`, `history` or an MCP project tool creates
-`<project>.history/`. It stores the operation log and a full IFLOW snapshot per
-revision. Budget disk space accordingly. Move or back up this directory with the
+`<project>.history/`. It stores an initial snapshot, compressed binary changes,
+previews and a full checkpoint every ten edits along a branch. Older full
+snapshots remain readable. Move or back up this directory with the
 project to keep its history. Once tracked, use `edit` for writes. If another tool
 changes the project outside history, copy the changed file to a new name to
-start fresh. The original snapshots remain available in the history directory.
+start fresh. Use `--branch` to extract any revision from an intact project.
 
 ## Merge independent projects
 

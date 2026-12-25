@@ -1,7 +1,7 @@
 # image-flow
 
-Draw and edit layered images from the command line. Save the layers in an
-`.iflow` project, render a PNG, or record the edits as an animated GIF.
+Draw and edit layered images from the command line. Multiple agents can edit
+the same `.iflow` project, reserve space and replay each author’s changes.
 
 ![Dusk over a mountain lake, drawn by samples/dusk.json](tests/fixtures/dusk.png)
 
@@ -20,8 +20,8 @@ bin=./build/bin/image_flow
 Open the printed URL. In another terminal, move the moon and watch the preview update.
 
 ```sh
-./build/bin/image_flow edit --project build/dusk.iflow --op 'set-layer path=@moon offset=-60,12'
+./build/bin/image_flow edit --project build/dusk.iflow --author ada --op 'set-layer path=@moon offset=-60,12'
 ```
 
 [CLI reference](docs/cli.md) · [Drawing](docs/drawing.md) · [Animation and viewer](docs/animation.md) ·
-[Shared edits and history](docs/sessions.md) · [JSON and MCP](docs/agents.md) · [Benchmarks](docs/benchmarks.md)
+[Shared edits and history](docs/sessions.md) · [Inspection and MCP](docs/agents.md) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)

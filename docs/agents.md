@@ -58,6 +58,12 @@ an empty region. The sample point and thumbnail use the whole canvas.
 transforms, opacity and masks. Use repeatable `--hide @id` or `--show @id` for
 preview overrides. None of these change the file.
 
+Add `--spatial` to list overlapping layer pairs and their shared pixel counts.
+With `--point`, `hits` lists layers from front to back with their creator and
+alpha. `largest_empty` is the largest clear rectangle inside the region or
+null if none fits. It excludes active [reservations](sessions.md#reserve-space).
+Hide opaque backgrounds with `--hide` to find space above them.
+
 ## MCP
 
 Start one stdio server per client. Give clients the same absolute project path
@@ -78,10 +84,11 @@ to [share edits](sessions.md). Adapt the paths in this client configuration.
 |---|---|
 | `schema` | Optional `action` |
 | `info` | No arguments. Returns the document, head and version |
-| `inspect` | Optional `path`, `point`, `region`, `thumbnail` and `size` up to 1024 |
+| `inspect` | Optional `path`, `point`, `region`, `spatial`, `thumbnail` and `size` up to 1024 |
 | `edit` | `ops` array, optional `author` and `expect` version |
+| `reserve` | No arguments to list. Use `author` with `region` and optional `ttl` in seconds to claim, or `release` with the claim ID |
 | `history` | No arguments. Returns the revision tree and operations |
-| `navigate` | `expect` and `action` of `undo`, `redo` or `checkout`. Checkout requires `revision` |
+| `navigate` | `expect` and `action` of `undo`, `redo`, `checkout` (with `revision`) or `undo-author` (with `target`). Optional `author` identifies the caller |
 
 Call `info` to read the current version. For example, at version 2 an edit can
 use the following arguments.
@@ -89,6 +96,10 @@ use the following arguments.
 ```json
 {"author":"lee","expect":2,"ops":[{"action":"set-layer","path":"@roof","offset":[0,-2]}]}
 ```
+
+Edits and selective undo return three PNG content blocks. `feedback.before`,
+`feedback.after` and `feedback.diff` index those blocks. The JSON also includes
+`feedback.changed_pixels` and `feedback.bounds` in canvas coordinates.
 
 The server implements the [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 Calls are scoped to the configured project. File imports, font paths, image

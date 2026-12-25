@@ -14,6 +14,12 @@ in browsers with WebCodecs `ImageDecoder`. GIF frames are flattened.
 **Save PNG** downloads the displayed preview, capped at 8192 pixels per side
 for projects. Visibility changes stay in the browser.
 
+**Activity** lists revisions on the current branch. Select one to see its
+before, change and after thumbnails. Use the author menu and press Play to
+step through that agent’s edits, beginning with the state just before their
+first edit. Each frame shows the whole project at that revision. The colored
+dots in Layers identify original creators. Reset view follows live changes.
+
 The viewer binds to `127.0.0.1` and checks for changes every 750 ms.
 Use `--port 0` to pick a free port. Stop it with Ctrl+C.
 
