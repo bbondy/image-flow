@@ -156,6 +156,21 @@ class Workflows(unittest.TestCase):
         self.edit("--op", "fill-layer path=@1 rgba=1,2,3,255")
         self.edit("--op", "set-svg path=@1 element=star attribute=fill value=red", fail=True)
 
+    def test_replay_merged_project_and_order(self):
+        source = self.folder / "other.iflow"
+        run("new", "--width", "16", "--height", "16", "--out", source)
+        run("edit", "--project", source, "--author", "lee", "--op", "add-layer fill=1,2,3,255")
+        self.edit("--op", "add-layer id=first", "--op", "add-layer id=last")
+        self.edit("--author", "ada", "--op", "add-layer id=extra")
+        self.edit("--author", "mo", "--op", f"merge-project file={source} id=other")
+        self.edit("--author", "mo", "--op", "move-node path=@other index=1")
+        source.unlink()
+        self.history("--undo-author", "ada")
+        nodes = json.loads(run("info", "--in", self.doc, "--json"))["root"]["children"]
+        self.assertEqual([n["id"] for n in nodes], ["first", "other", "last"])
+        self.assertEqual(nodes[1]["creator"], "mo")
+        self.assertEqual(nodes[1]["children"][0]["creator"], "lee")
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")

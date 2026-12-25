@@ -12,7 +12,7 @@ class Session {
     Path snapshot(int revision) const;
     void publish(Json updated);
     void checkReservations(const Document &before, const Document &after, const std::string &author) const;
-    Json commit(const Document &doc, Json revision);
+    Json commit(Document &doc, Json revision);
 
   public:
     explicit Session(const Path &path);

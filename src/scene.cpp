@@ -340,7 +340,7 @@ bool applyScene(Document &doc, const Operation &op) {
     if (op.action == "instance" || op.action == "merge-project") {
         LayerNode node = op.action == "instance" ? resolveNodePath(doc, p.at("path"))
                                                  : LayerNode(loadDocumentIFLOW(p.at("file")).rootGroup());
-        doc.assignNewIds(node, p.at("id"));
+        doc.assignNewIds(node, p.at("id"), op.action == "merge-project");
         visit(node, [&](auto &item) {
             item.setVisible(true);
             item.setName(p.at("id"));

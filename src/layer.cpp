@@ -670,7 +670,7 @@ std::vector<std::size_t> Document::pathForId(const std::string& id) const {
     return path;
 }
 
-void Document::assignNewIds(LayerNode& node, const std::string& id) {
+void Document::assignNewIds(LayerNode& node, const std::string& id, bool preserveDescendantCreators) {
     if (!id.empty()) {
         std::vector<std::size_t> path;
         if (!validNodeId(id, false)) throw std::runtime_error("Invalid node ID: " + id);
@@ -680,7 +680,12 @@ void Document::assignNewIds(LayerNode& node, const std::string& id) {
     node.m_id = id.empty() ? generateId(m_nextId) : id;
     if (node.isGroup()) {
         auto& group = node.asGroup();
-        for (std::size_t i = 0; i < group.nodeCount(); ++i) assignNewIds(group.node(i));
+        for (std::size_t i = 0; i < group.nodeCount(); ++i) {
+            auto& child = group.node(i);
+            const auto original = child.creator();
+            assignNewIds(child, {}, preserveDescendantCreators);
+            if (preserveDescendantCreators) child.m_creator = original;
+        }
     }
 }
 

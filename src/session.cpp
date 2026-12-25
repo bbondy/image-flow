@@ -193,7 +193,7 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
     // Branching from an old snapshot must not recycle automatic IDs from another branch.
     doc.m_nextId = std::max(doc.m_nextId, log.value("nextId", std::uint64_t{1}));
     const auto firstId = doc.m_nextId;
-    Json changes = Json::array();
+    Json changes = Json::array(), anchors = Json::object();
     for (auto op : ops) {
         try {
             if (op.action == "emit" || op.action == "frame" || op.action == "keyframe")
@@ -205,6 +205,13 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
                     it->second = "@" + resolveNodePath(doc, it->second).id();
             }
             applyDocumentOperation(doc, op, {});
+            if (op.params.count("index")) {
+                auto &group = resolveGroupPath(doc, op.params.count("parent") ? op.params.at("parent") : "/");
+                size_t index = std::stoul(op.params.at("index"));
+                auto &following = anchors[std::to_string(changes.size())] = Json::array();
+                for (size_t i = index + 1; i < group.nodeCount(); ++i)
+                    following.push_back(group.node(i).id());
+            }
             Json item = op.params;
             item["action"] = op.action;
             changes.push_back(std::move(item));
@@ -212,18 +219,22 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
             throw std::runtime_error(op.location + " (" + op.action + "): " + e.what());
         }
     }
-    return commit(doc, {{"author", author}, {"firstId", firstId}, {"ops", std::move(changes)}});
+    return commit(doc, {{"author", author},
+                        {"firstId", firstId},
+                        {"anchors", std::move(anchors)},
+                        {"ops", std::move(changes)}});
 }
 
-Json Session::commit(const Document &doc, Json revision) {
+Json Session::commit(Document &doc, Json revision) {
     auto next = log;
     int id = next["revisions"].size();
     revision["parent"] = log["head"];
     revision["time"] = std::time(nullptr);
     if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
-    auto before = read(), after = loadDocumentIFLOW((dir / "edit.tmp").string());
-    checkReservations(before, after, revision.at("author"));
-    auto feedback = editFeedback(before, after, (dir / std::to_string(id)).string());
+    doc = loadDocumentIFLOW((dir / "edit.tmp").string());
+    auto before = read();
+    checkReservations(before, doc, revision.at("author"));
+    auto feedback = editFeedback(before, doc, (dir / std::to_string(id)).string());
     revision["changed_pixels"] = feedback.at("changed_pixels");
     revision["bounds"] = feedback.at("bounds");
     next["revisions"].push_back(std::move(revision));
@@ -266,17 +277,42 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
             if (!rev.contains("firstId")) throw std::runtime_error("Legacy edit lacks stable replay IDs");
             doc.m_author = rev.at("author");
             doc.m_nextId = rev.at("firstId");
+            size_t position = 0;
             for (auto item : rev.at("ops")) {
+                auto key = std::to_string(position++);
                 Operation op;
                 op.action = item.at("action");
                 item.erase("action");
                 op.params = item.get<decltype(op.params)>();
                 validateOperation(op);
+                // The final imported subtree is already in history. Reuse it without
+                // consulting the original file, which may have moved or changed.
+                if (op.action == "merge-project" && position == rev.at("ops").size()) {
+                    auto saved = loadDocumentIFLOW(snapshot(i).string());
+                    const auto &id = op.params.at("id");
+                    LayerNode node = resolveNodePath(saved, "@" + id);
+                    doc.assignNewIds(node, id, true);
+                    auto &parent =
+                        resolveGroupPath(doc, op.params.count("parent") ? op.params.at("parent") : "/");
+                    parent.insertNode(parent.nodeCount(), std::move(node));
+                    continue;
+                }
                 if (op.params.count("file") || op.params.count("font") || op.params.count("out") ||
                     op.action == "emit" || op.action == "frame" || op.action == "keyframe")
                     throw std::runtime_error("Cannot replay an external resource");
-                if (op.params.count("index"))
-                    throw std::runtime_error("Cannot replay positional insertion safely");
+                if (op.params.count("index")) {
+                    const auto &following = rev.at("anchors").at(key);
+                    auto &group =
+                        resolveGroupPath(doc, op.params.count("parent") ? op.params.at("parent") : "/");
+                    size_t index = 0;
+                    for (size_t j = 0; j < group.nodeCount(); ++j) {
+                        const auto &id = group.node(j).id();
+                        if (op.action == "move-node" && "@" + id == op.params.at("path")) continue;
+                        if (std::find(following.begin(), following.end(), id) != following.end()) break;
+                        ++index;
+                    }
+                    op.params["index"] = std::to_string(index);
+                }
                 applyDocumentOperation(doc, op, {});
             }
         } catch (const std::exception &e) {

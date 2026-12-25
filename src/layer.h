@@ -215,7 +215,7 @@ public:
     void resizeCanvas(int width, int height);
 
     // New subtrees get fresh identities. Moves preserve their existing identities.
-    void assignNewIds(LayerNode& node, const std::string& id = {});
+    void assignNewIds(LayerNode& node, const std::string& id = {}, bool preserveDescendantCreators = false);
     std::vector<std::size_t> pathForId(const std::string& id) const;
 
 private:
