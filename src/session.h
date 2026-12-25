@@ -11,6 +11,7 @@ class Session {
     Json log;
     Path snapshot(int revision) const;
     void publish(Json updated);
+    Json commit(const Document &doc, Json revision);
 
   public:
     explicit Session(const Path &path);

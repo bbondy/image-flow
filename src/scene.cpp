@@ -163,7 +163,66 @@ void animate(T &item, const Operation &op, int delay, const std::function<void(i
         capture(delay);
     }
 }
+ImageBuffer thumbnailImage(ImageBuffer image, int limit) {
+    int w = image.width(), h = image.height();
+    double factor = std::min(1., double(limit) / std::max(w, h));
+    if (factor < 1) {
+        Layer preview;
+        preview.image() = std::move(image);
+        resizeLayer(preview, std::max(1, int(std::round(w * factor))),
+                    std::max(1, int(std::round(h * factor))), ResizeFilter::BoxAverage);
+        image = std::move(preview.image());
+    }
+    return image;
+}
 } // namespace
+
+bool pixelChanged(PixelRGBA8 a, PixelRGBA8 b) {
+    return a.a != b.a || (a.a && (a.r != b.r || a.g != b.g || a.b != b.b));
+}
+
+Json editFeedback(const Document &before, const Document &after, const std::string &prefix) {
+    auto a = before.composite(), b = after.composite();
+    int w = std::max(a.width(), b.width()), h = std::max(a.height(), b.height());
+    int left = w, top = h, right = -1, bottom = -1;
+    size_t count = 0;
+    constexpr int limit = 256;
+    double factor = std::min(1., double(limit) / std::max(w, h));
+    ImageBuffer diff(std::max(1, int(std::round(w * factor))), std::max(1, int(std::round(h * factor))));
+    // Map every change into thumbnail space so even one erased pixel stays visible.
+    auto scan = [&](const ImageBuffer &im, bool removed) {
+        for (int y = 0; y < im.height(); ++y)
+            for (int x = 0; x < im.width(); ++x) {
+                if (removed && b.inBounds(x, y)) continue;
+                auto c = im.getPixel(x, y);
+                bool changed =
+                    pixelChanged(c, removed || !a.inBounds(x, y) ? PixelRGBA8() : a.getPixel(x, y));
+                int dx = int(int64_t(x) * diff.width() / w), dy = int(int64_t(y) * diff.height() / h);
+                if (changed) {
+                    ++count;
+                    left = std::min(left, x);
+                    top = std::min(top, y);
+                    right = std::max(right, x);
+                    bottom = std::max(bottom, y);
+                    diff.setPixel(dx, dy, {255, 40, 110, 255});
+                } else if (c.a && diff.getPixel(dx, dy).a == 0)
+                    diff.setPixel(dx, dy, {84, 99, 120, 150});
+            }
+    };
+    scan(b, false);
+    if (a.width() > b.width() || a.height() > b.height()) scan(a, true);
+    Json result = {{"changed_pixels", count}, {"bounds", nullptr}};
+    if (count) result["bounds"] = {left, top, right - left + 1, bottom - top + 1};
+    auto write = [&](const std::string &name, const ImageBuffer &image) {
+        auto path = prefix + "-" + name + ".png";
+        if (!saveCompositeByExtension(image, path)) throw std::runtime_error("Cannot save edit preview");
+        result[name] = path;
+    };
+    write("before", thumbnailImage(std::move(a), limit));
+    write("after", thumbnailImage(std::move(b), limit));
+    write("diff", diff);
+    return result;
+}
 
 Json inspectScene(Document &doc, const Json &options, const std::string &thumbnail) {
     auto selector = options.value("path", "/");
@@ -220,14 +279,7 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
     if (!thumbnail.empty()) {
         int limit = options.value("size", 256);
         if (limit < 1 || limit > 16384) throw std::runtime_error("Size must be 1..16384");
-        double factor = std::min(1., double(limit) / std::max(w, h));
-        if (factor < 1) {
-            Layer preview;
-            preview.image() = std::move(image);
-            resizeLayer(preview, std::max(1, int(std::round(w * factor))),
-                        std::max(1, int(std::round(h * factor))), ResizeFilter::BoxAverage);
-            image = std::move(preview.image());
-        }
+        image = thumbnailImage(std::move(image), limit);
         if (!saveCompositeByExtension(image, thumbnail)) throw std::runtime_error("Cannot write preview");
     }
     return result;

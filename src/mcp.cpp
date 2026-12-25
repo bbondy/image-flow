@@ -126,6 +126,12 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
                 if (op.params.count("file") || op.params.count("font") || op.params.count("out"))
                     throw std::runtime_error("File access is disabled for MCP tools");
             result = session.edit(ops, args.value("author", "mcp"));
+            for (auto key : {"before", "after", "diff"}) {
+                auto &path = result["feedback"][key];
+                std::ifstream input(path.get<std::string>(), std::ios::binary);
+                path = content.size();
+                content.push_back({{"type", "image"}, {"mimeType", "image/png"}, {"data", base64(input)}});
+            }
         } else if (name == "navigate") {
             session.expect(versionNumber(args.at("expect")));
             auto action = args.at("action").get<std::string>();

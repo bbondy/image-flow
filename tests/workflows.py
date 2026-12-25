@@ -73,6 +73,15 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.inspect("--hide", "@g", "--spatial")["overlaps"], [])
         self.assertIsNone(self.inspect("--spatial", "--region", "2,0,2,4")["largest_empty"])
 
+    def test_feedback(self):
+        result = json.loads(self.edit("--op", "add-layer id=a", "--op", "set-pixel path=@a x=3 y=9 rgba=1,2,3,255"))
+        feedback = result["feedback"]
+        self.assertEqual(feedback["bounds"], [3, 9, 1, 1])
+        self.assertEqual(feedback["changed_pixels"], 1)
+        for kind in ("before", "after", "diff"):
+            self.assertTrue(Path(feedback[kind]).read_bytes().startswith(b"\x89PNG"))
+        self.assertEqual(json.loads(self.edit("--op", "delete-node path=@a"))["feedback"]["changed_pixels"], 1)
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")
@@ -155,6 +164,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(len(lines), 7)
         self.assertEqual(len(replies[2]["tools"]), 6)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
+        self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
         self.assertTrue(base64.b64decode(replies[4]["content"][0]["data"]).startswith(b"\x89PNG"))
         self.assertEqual(replies[5]["structuredContent"]["document"]["root"]["children"][0]["id"], "paper")
         self.assertTrue(replies[6]["isError"])

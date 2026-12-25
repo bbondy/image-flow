@@ -3,6 +3,7 @@
 #include "cli_ops_resolve.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
+#include "scene.h"
 #include <array>
 #include <ctime>
 #include <fcntl.h>
@@ -131,19 +132,27 @@ Json Session::edit(const std::vector<Operation> &ops, const std::string &author)
             throw std::runtime_error(op.location + " (" + op.action + "): " + e.what());
         }
     }
+    return commit(doc, {{"author", author}, {"firstId", firstId}, {"ops", std::move(changes)}});
+}
+
+Json Session::commit(const Document &doc, Json revision) {
     auto next = log;
     int id = next["revisions"].size();
-    next["revisions"].push_back({{"parent", log["head"]},
-                                 {"author", author},
-                                 {"time", std::time(nullptr)},
-                                 {"firstId", firstId},
-                                 {"ops", std::move(changes)}});
+    revision["parent"] = log["head"];
+    revision["time"] = std::time(nullptr);
+    if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
+    auto feedback = editFeedback(read(), loadDocumentIFLOW((dir / "edit.tmp").string()),
+                                 (dir / std::to_string(id)).string());
+    revision["changed_pixels"] = feedback.at("changed_pixels");
+    revision["bounds"] = feedback.at("bounds");
+    next["revisions"].push_back(std::move(revision));
     next["head"] = id;
     next["nextId"] = doc.m_nextId;
-    if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
     fs::rename(dir / "edit.tmp", dir / (std::to_string(id) + ".iflow"));
     publish(std::move(next));
-    return status();
+    auto result = status();
+    result["feedback"] = std::move(feedback);
+    return result;
 }
 Json Session::navigate(const std::string &action, int revision) {
     int head = log.at("head");
