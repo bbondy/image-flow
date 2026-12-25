@@ -10,6 +10,10 @@ the same `.iflow` project, reserve space and replay each author’s changes.
 
 [Dusk source](samples/dusk.json) · [Lantern Bay source](samples/lantern-bay.json) · [How 30 agents drew it](benchmarks/runs/lantern-bay/) · [High water, a flood and rescue experiment](benchmarks/runs/flood/)
 
+[![Cocodona 250 at sunrise, with a winding sandstone trail through red rock country](samples/cocodona.png)](samples/cocodona.svg)
+
+[Cocodona source](samples/cocodona.json) · [Scalable SVG](samples/cocodona.svg)
+
 ## Try it
 
 [Install the build dependencies](docs/build.md), then render Dusk.

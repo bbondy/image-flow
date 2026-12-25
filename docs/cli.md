@@ -254,6 +254,13 @@ bin=./build/bin/image_flow
 "$bin" render --in build/bay.iflow --out build/second.svg --svg-strict
 ```
 
+Render the [Cocodona poster](../samples/cocodona.svg) entirely as vectors.
+
+```sh
+./build/bin/image_flow ops --width 1440 --height 900 --ops-json samples/cocodona.json \
+  --svg-strict --render build/cocodona.svg
+```
+
 Layers and groups keep stable IDs (`layer-moon` for `@moon`), names,
 creators, ordering, visibility, transforms and opacity. Simple geometry,
 Bézier curves, paths, clips, gradients and supported imported geometry stay
