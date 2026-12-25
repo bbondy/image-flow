@@ -240,6 +240,8 @@ void validateOperation(const Operation& op) {
     if (kv.count("index")) parseIntInRange(kv.at("index"), "index", 0, INT_MAX);
     if (kv.count("padding")) parseIntInRange(kv.at("padding"),"padding",0,1000000);
     if (kv.count("frames")) parseIntInRange(kv.at("frames"),"frames",1,10000);
+    if (op.action == "protect" && kv.count("distance")) parseIntInRange(kv.at("distance"), "distance", 1, 1024);
+    if (op.action == "assign" && kv.at("agent").size() > 256) throw std::runtime_error("Invalid agent");
     checkPaint(op);
     if (op.action == "drop-shadow" && kv.count("radius")) parseIntInRange(kv.at("radius"),"radius",0,256);
     if (op.action == "emit" && kv.count("file") + kv.count("out") != 1)
@@ -329,6 +331,8 @@ std::string operationSchema(const std::string &action) {
                 p["min"] = 0;
                 p["max"] = 256;
             }
+            if (name == "protect" && field.name == "distance") p["max"] = 1024;
+            if (name == "assign" && field.name == "agent") p["maxBytes"] = 256;
             if (name == "draw-path" && field.name == "spacing") p["max"] = 4096;
             if (field.name == "thickness") {
                 p["min"] = .01;

@@ -312,6 +312,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(result["repairs"], [{"driver":"@a01","path":"@a23","delta":[-42,0]}])
         self.assertAlmostEqual(result["visibility"]["@a23"], 2396 / 2662)
 
+    def test_rule_schema(self):
+        schema = json.loads(run("help", "ops", "--json"))
+        self.assertEqual(schema["protect"]["parameters"]["distance"]["max"], 1024)
+        self.assertEqual(schema["link"]["parameters"]["source"]["type"], "selector")
+        run("ops", "--check", "--op", "protect path=@layer minimum=1 distance=1025", fail=True)
+
     def test_visibility(self):
         self.edit("--op", "add-layer id=dot width=2 height=2 fill=0,0,0,255",
                   "--op", "assign path=@dot agent=kim role=details",

@@ -33,6 +33,17 @@ Json tools() {
                   {"required", {"path", "shapes"}},
                   {"additionalProperties", false},
                   {"properties", {{"path", text}, {"shapes", shapes}}}};
+    Json offer = {
+        {"type", "object"},
+        {"required", {"id", "author", "size", "positions"}},
+        {"properties",
+         {{"id", text},
+          {"author", text},
+          {"size", tuple(2)},
+          {"slot", text},
+          {"plane", text},
+          {"score", {{"type", "integer"}, {"minimum", 0}, {"maximum", 100}}},
+          {"positions", {{"type", "array"}, {"minItems", 1}, {"maxItems", 16}, {"items", tuple(2)}}}}}};
     Json batch = {{"type", "array"}, {"minItems", 1}, {"items", {{"oneOf", {operation, block}}}}};
     return Json::array(
         {tool("schema", "List ops and constraints, or inspect one action.", {{"action", text}}),
@@ -51,20 +62,21 @@ Json tools() {
          tool("edit",
               "Apply one atomic batch of drawing operations. Pass expect from info to reject stale edits. "
               "Returns before, after and diff PNGs. File and animation ops are unavailable.",
-              {{"ops", {{"oneOf", {batch, block}}}},
-               {"author", text},
-               {"expect", integer}},
-              {"ops"}),
+              {{"ops", {{"oneOf", {batch, block}}}}, {"author", text}, {"expect", integer}}, {"ops"}),
          tool("reserve", "List claims, reserve a region for ttl seconds, or release a claim by ID.",
               {{"region", tuple(4)},
                {"author", text},
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
-         tool("team", "Inspect rules and tasks, trace a point or plan competing offers. Each offer needs id, author, size and positions. Optional slot groups alternatives, plane separates depths, score is 0..100.",
+         tool("team",
+              "Inspect rules and tasks, trace a point or plan competing offers. Each offer needs id, author, "
+              "size and positions. Optional slot groups alternatives, plane separates depths, score is "
+              "0..100.",
               {{"action", {{"type", "string"}, {"enum", {"status", "plan", "trace"}}}},
                {"point", tuple(2)},
-               {"offers", {{"type","array"},{"items",{{"type","object"},{"required",{"id","author","size","positions"}}}}}},
-               {"avoid", {{"type","array"},{"items",text}}}, {"expect",integer}}),
+               {"offers", {{"type", "array"}, {"minItems", 1}, {"maxItems", 64}, {"items", offer}}},
+               {"avoid", {{"type", "array"}, {"items", text}}},
+               {"expect", integer}}),
          tool("history", "Read revisions, authors, and operations.", Json::object()),
          tool("navigate",
               "Undo, redo or check out a revision. For undo-author pass target. Supply the current version "
