@@ -84,19 +84,18 @@ def main():
                             i = rev["parent"]
                         state["timeline"].reverse()
                 return self.send("application/json", json.dumps(state).encode())
-            path = project
-            if "revision" in query:
-                revision = int(query["revision"][0])
-                if revision < 0:
-                    return self.send_error(400)
-                path = history / f"{revision}.iflow"
-                if path.is_symlink() or history.is_symlink():
-                    return self.send_error(403)
-            if url.path == "/tree":
-                tree = run("info", "--in", path, "--json")
-                return self.send("application/json", json.dumps(tree).encode())
-            if url.path == "/image":
-                with tempfile.TemporaryDirectory() as folder:
+            with tempfile.TemporaryDirectory() as folder:
+                path = project
+                if "revision" in query:
+                    revision = int(query["revision"][0])
+                    if revision < 0 or not index.is_file() or history.is_symlink():
+                        return self.send_error(400)
+                    path = Path(folder) / "snapshot.iflow"
+                    run("history", "--project", project, "--branch", path, "--at", str(revision))
+                if url.path == "/tree":
+                    tree = run("info", "--in", path, "--json")
+                    return self.send("application/json", json.dumps(tree).encode())
+                if url.path == "/image":
                     output = Path(folder) / "preview.png"
                     flags = []
                     for option in ("hide", "show"):

@@ -118,6 +118,22 @@ class Workflows(unittest.TestCase):
         self.assertIn("conflict", run("history", "--project", self.doc, "--undo-author", "ada", fail=True))
         self.assertEqual(self.doc.read_bytes(), before)
 
+    def test_incremental_storage(self):
+        history = Path(str(self.doc) + ".history")
+        states = [self.doc.read_bytes()]
+        for i in range(12):
+            self.edit("--op", "add-layer fill=10,20,30,255" if i % 3 != 2 else "delete-node path=/0")
+            states.append(self.doc.read_bytes())
+        self.assertEqual(sorted(p.name for p in history.glob("*.iflow")), ["0.iflow", "10.iflow"])
+        self.assertLess((history / "1.delta").stat().st_size, len(states[1]))
+        for i in (2, 3, 9, 10, 12):
+            self.history("--checkout", str(i))
+            self.assertEqual(self.doc.read_bytes(), states[i])
+        self.assertFalse((history / "restore.tmp").exists())
+        (history / "11.delta").write_bytes(b"truncated")
+        run("history", "--project", self.doc, "--undo", fail=True)
+        self.assertEqual(self.doc.read_bytes(), states[-1])
+
     def test_history_and_branch(self):
         self.edit("--op", "add-layer fill=12,25,45,255")
         self.edit("--op", "add-layer")
@@ -222,6 +238,7 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(len(after["timeline"]), 2)
                 self.assertEqual(get("image?hide=@ink"), get("image?revision=0"))
                 self.assertNotEqual(get("image"), get("image?revision=0"))
+                self.assertEqual(get("image"), get("image?revision=1"))
                 with self.assertRaises(urllib.error.HTTPError) as error:
                     get("image?revision=../../missing")
                 error.exception.close()

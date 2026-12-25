@@ -3,6 +3,7 @@
 #include "cli_ops_resolve.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
+#include "history_storage.h"
 #include "scene.h"
 #include <array>
 #include <climits>
@@ -66,7 +67,7 @@ Session::Session(const fs::path &path) : project(fs::canonical(path)), dir(proje
             Json next = Json::parse(std::ifstream(pending));
             int id = next.at("head");
             if (id >= 0 && size_t(id) < next.at("revisions").size() &&
-                identical(project, dir / (std::to_string(id) + ".iflow"))) {
+                identical(project, restoreRevision(dir, next, id))) {
                 fs::rename(pending, index);
                 log = std::move(next);
             } else if (identical(project, snapshot(log.at("head"))))
@@ -80,12 +81,13 @@ Session::Session(const fs::path &path) : project(fs::canonical(path)), dir(proje
         throw;
     }
 }
-Session::~Session() { close(lock); }
-fs::path Session::snapshot(int revision) const {
-    if (revision < 0 || size_t(revision) >= log.at("revisions").size())
-        throw std::runtime_error("Unknown revision");
-    return dir / (std::to_string(revision) + ".iflow");
+Session::~Session() {
+    std::error_code ec;
+    for (auto name : {"restore.tmp", "edit.tmp", "delta.tmp", "checkpoint.tmp"})
+        fs::remove(dir / name, ec);
+    close(lock);
 }
+fs::path Session::snapshot(int revision) const { return restoreRevision(dir, log, revision); }
 Document Session::read() const { return loadDocumentIFLOW(project.string()); }
 Json Session::status() const {
     return {{"head", log.at("head")}, {"version", log.at("version")}};
@@ -97,9 +99,12 @@ void Session::expect(int version) const {
 
 void Session::publish(Json updated) {
     updated["version"] = log.at("version").get<int>() + 1;
-    const int id = updated.at("head");
-    fs::copy_file(dir / (std::to_string(id) + ".iflow"), dir / "live.tmp",
-                  fs::copy_options::overwrite_existing);
+    if (updated.at("revisions").size() > log.at("revisions").size()) {
+        storeRevision(dir, project, updated);
+        fs::rename(dir / "edit.tmp", dir / "live.tmp");
+    } else {
+        fs::copy_file(snapshot(updated.at("head")), dir / "live.tmp", fs::copy_options::overwrite_existing);
+    }
     fs::permissions(dir / "live.tmp", fs::status(project).permissions());
     saveJson(dir / "pending.json", updated);
     fs::rename(dir / "live.tmp", project);
@@ -224,7 +229,6 @@ Json Session::commit(const Document &doc, Json revision) {
     next["revisions"].push_back(std::move(revision));
     next["head"] = id;
     next["nextId"] = doc.m_nextId;
-    fs::rename(dir / "edit.tmp", dir / (std::to_string(id) + ".iflow"));
     publish(std::move(next));
     auto result = status();
     result["feedback"] = std::move(feedback);
@@ -300,8 +304,8 @@ Json Session::navigate(const std::string &action, int revision, const std::strin
     } else if (action != "checkout")
         throw std::runtime_error("Expected undo, redo or checkout");
     if (revision < 0) throw std::runtime_error("No revision in that direction");
-    auto target = snapshot(revision);
-    if (!reservations().empty()) checkReservations(read(), loadDocumentIFLOW(target.string()), author);
+    if (!reservations().empty())
+        checkReservations(read(), loadDocumentIFLOW(snapshot(revision).string()), author);
     auto next = log;
     next["head"] = revision;
     publish(std::move(next));
