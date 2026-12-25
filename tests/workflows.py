@@ -396,6 +396,23 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.history()["revisions"][-1]["author"], "worker8")
         self.assertEqual(dispatch(self.doc, {"worker8":worker})["batches"], [])
 
+    def test_anchor_attachments(self):
+        self.edit("--op","add-group id=boat","--op","set-group path=@boat offset=10,4",
+                  "--op","add-layer parent=@boat id=hull width=12 height=4",
+                  "--op","add-layer id=sail width=4 height=6",
+                  "--op","attach path=@sail source=@hull at=0.5,0 anchor=0.5,1 gap=0,-1")
+        def offset():
+            return self.team(action="observe")["document"]["root"]["children"][1]["offset"]
+        self.assertEqual(offset(), [14,-3])
+        self.edit("--op","resize-layer path=@hull width=20 height=4")
+        self.assertEqual(offset(), [18,-3])
+        self.edit("--op","set-transform path=@boat rotate=90")
+        self.assertEqual(offset(), [8,7])
+        self.edit("--op","link path=@hull source=@sail",fail=True)
+        self.edit("--op","attach path=@sail source=@hull at=0,2",fail=True)
+        self.history("--undo")
+        self.assertEqual(offset(), [18,-3])
+
     def test_observe_and_preview(self):
         self.edit("--author", "sky", "--op", "add-layer id=sun width=4 height=4 fill=1,2,3,255",
                   "--op", "add-layer id=reflection width=4 height=4 fill=9,8,7,255",

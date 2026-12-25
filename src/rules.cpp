@@ -15,11 +15,37 @@ int coordinate(double value) {
         throw std::runtime_error("Linked offset outside range");
     return std::lround(value);
 }
+Transform2D parentPose(Document &doc, const std::string &path) {
+    auto indices = doc.pathForId(path.substr(1));
+    auto *parent = &doc.rootGroup();
+    Transform2D pose;
+    for (size_t i = 0; i + 1 < indices.size(); ++i) {
+        parent = &parent->node(indices[i]).asGroup();
+        pose *= Transform2D::translation(parent->offsetX(), parent->offsetY()) * parent->transform();
+    }
+    return pose;
+}
+void alignAnchors(Document &doc, const Json &link, const std::string &source, const std::string &target) {
+    const auto &from = resolveLayerPath(doc, source);
+    auto &to = resolveLayerPath(doc, target);
+    const auto [u, v] = link.at("at").get<std::array<double, 2>>();
+    const auto [a, b] = link.at("anchor").get<std::array<double, 2>>();
+    const auto [dx, dy] = link.at("gap").get<std::array<int, 2>>();
+    const auto world =
+        parentPose(doc, source) * Transform2D::translation(from.offsetX(), from.offsetY()) * from.transform();
+    const auto [sx, sy] = world.apply(u * from.width(), v * from.height());
+    const auto parent = parentPose(doc, target);
+    if (std::abs(parent.a() * parent.d() - parent.b() * parent.c()) <= 1e-12)
+        throw std::runtime_error("Cannot attach through a singular parent transform");
+    const auto [px, py] = parent.applyInverse(sx + dx, sy + dy);
+    const auto [tx, ty] = to.transform().apply(a * to.width(), b * to.height());
+    to.setOffset(coordinate(px - tx), coordinate(py - ty));
+}
 } // namespace
 bool applyRule(Document &doc, const Operation &op) {
     const auto &a = op.action;
-    if (a != "protect" && a != "unprotect" && a != "link" && a != "unlink" && a != "assign" &&
-        a != "unassign")
+    if (a != "attach" && a != "protect" && a != "unprotect" && a != "link" && a != "unlink" &&
+        a != "assign" && a != "unassign")
         return false;
     const auto &p = op.params;
     auto rules = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
@@ -35,6 +61,12 @@ bool applyRule(Document &doc, const Operation &op) {
     } else if (a == "assign") {
         if (p.at("agent").size() > 256) throw std::runtime_error("Invalid agent");
         rule["owner"] = {{"agent", p.at("agent")}, {"role", p.at("role")}};
+    } else if (a == "attach") {
+        const auto &source = resolveNodePath(doc, p.at("source"));
+        auto at = parseDoublePair(p.count("at") ? p.at("at") : "0.5,0.5");
+        auto anchor = parseDoublePair(p.count("anchor") ? p.at("anchor") : "0.5,0.5");
+        auto gap = parseIntPair(p.count("gap") ? p.at("gap") : "0,0");
+        rule["link"] = {{"source", "@" + source.id()}, {"at", at}, {"anchor", anchor}, {"gap", gap}};
     } else if (a == "link") {
         auto &source = resolveNodePath(doc, p.at("source"));
         auto &from = source.asLayer();
@@ -75,6 +107,12 @@ void syncRules(Document &doc) {
             auto target = chain.back();
             chain.pop_back();
             const auto &link = rules.at(target).at("link");
+            if (link.contains("at")) {
+                alignAnchors(doc, link, path, target);
+                done.insert(target);
+                path = target;
+                continue;
+            }
             auto &from = resolveLayerPath(doc, path);
             auto &to = resolveLayerPath(doc, target);
             auto [ox, oy, oa] = link.at("origin").get<std::array<double, 3>>();

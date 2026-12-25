@@ -23,6 +23,7 @@ const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|sub
 const std::unordered_map<std::string, std::string> schemas = {
     {"protect", "path minimum:unit mode:strict|repair|report=strict axis:x|y=x distance:positive=64"},
     {"unprotect", "path"},
+    {"attach", "path source at:pair=0.5,0.5 anchor:pair=0.5,0.5 gap:xy=0,0"},
     {"link", "path source factor:pair=1,1 light:num=0 opacity:num=0"},
     {"unlink", "path"},
     {"assign", "path agent role"},
@@ -240,6 +241,13 @@ void validateOperation(const Operation& op) {
     if (kv.count("index")) parseIntInRange(kv.at("index"), "index", 0, INT_MAX);
     if (kv.count("padding")) parseIntInRange(kv.at("padding"),"padding",0,1000000);
     if (kv.count("frames")) parseIntInRange(kv.at("frames"),"frames",1,10000);
+    if (op.action == "attach") {
+        for (auto key : {"at", "anchor"}) if (kv.count(key)) {
+            auto [u,v] = parseDoublePair(kv.at(key));
+            if (u < 0 || v < 0 || u > 1 || v > 1)
+                throw std::runtime_error("Attachment coordinates must be in [0,1]");
+        }
+    }
     if (op.action == "protect" && kv.count("distance")) parseIntInRange(kv.at("distance"), "distance", 1, 1024);
     if (op.action == "assign" && kv.at("agent").size() > 256) throw std::runtime_error("Invalid agent");
     checkPaint(op);

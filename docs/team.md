@@ -162,3 +162,19 @@ Send JSON to `image_flow team --project build/team.iflow --json -` or the MCP
   node changes (JSON Patch), pixel count and bounds under `impact`. Use
   the same author and ops with the returned **version** as `edit --expect`.
   File access and output operations are unavailable during preview.
+
+## Attach objects
+
+```sh
+"$bin" edit --project build/team.iflow --author lee \
+  --op 'add-layer id=label width=12 height=6' \
+  --op 'attach path=@label source=@sun at=0.5,0 anchor=0.5,1 gap=0,-3'
+```
+
+This puts the label's bottom center three canvas pixels above the sun's
+top center. `at` is a point on the source and `anchor` a point on the follower.
+Both default to the center, with (0,0) at top left and (1,1) at bottom right
+of the layer. The optional gap defaults to zero. Resizing or transforming
+either layer or its ancestors recomputes alignment, rounded to integer
+offsets in the follower's parent. An attachment replaces the follower's
+previous link. Use `unlink` to release it.

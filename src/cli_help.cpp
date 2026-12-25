@@ -60,7 +60,7 @@ void writeOpsUsage() {
         << "Common actions:\n"
         << "  - Structure: instance merge-project fit-canvas trim-canvas add-layer add-group add-grid-layers duplicate-node move-node delete-node set-layer set-group import-image resize-layer\n"
         << "  - Transform: set-transform concat-transform clear-transform\n"
-        << "  - Relationships: link unlink assign unassign protect unprotect\n"
+        << "  - Relationships: attach link unlink assign unassign protect unprotect\n"
         << "  - Drawing: draw-path draw-brush drop-shadow draw-text draw-fill draw-line draw-rect draw-fill-rect draw-round-rect draw-fill-round-rect draw-ellipse\n"
         << "             draw-fill-ellipse draw-polyline draw-polygon draw-fill-polygon draw-flood-fill draw-circle\n"
         << "             draw-fill-circle draw-arc draw-quadratic-bezier draw-bezier\n"
