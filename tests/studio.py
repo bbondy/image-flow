@@ -49,6 +49,19 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_evolution_ballot(self):
+        from benchmarks.evolution import advance, variants, validate
+
+        self.assertEqual(variants([]), [[]])
+        self.assertEqual(variants([4]), [[], [4]])
+        self.assertEqual(variants([3, 7]), [[], [3, 7], [3], [7]])
+        self.assertIn([7, 9], variants([3, 7, 9]))
+        for invalid in ([1, 1], [8], [True], [1, 2, 3]):
+            with self.assertRaises(ValueError):
+                validate([1, 2, 3], invalid, 2)
+        with self.assertRaises(ValueError):
+            advance([1, 2], dict(keep=[1], notes={"1": "Good"}))
+
     def test_review_archive(self):
         from benchmarks.atelier import OUT, playback, summarize, count, SPECIALISTS
 

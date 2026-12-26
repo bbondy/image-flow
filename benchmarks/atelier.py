@@ -322,7 +322,7 @@ def playback(data, group):
     return layers, rounds, picked
 
 
-def project(root, group, layers, pick):
+def project(root, group, layers, pick, *, authors=None):
     from tools.ensemble import edit, team
 
     p = root / f"{group}.iflow"
@@ -350,7 +350,8 @@ def project(root, group, layers, pick):
                 ]
             )
         if ops:
-            edit(p, "curator" if group == "crew" else "solo", team(p)["version"], ops)
+            author = authors[index] if authors else ("curator" if group == "crew" else "solo")
+            edit(p, author, team(p)["version"], ops)
     cli("render", "--in", p, "--out", root / f"{group}.png")
     proof = root / f"{group}-proof.png"
     render(layers[pick], proof)
