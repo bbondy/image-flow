@@ -41,6 +41,14 @@ class Studio(unittest.TestCase):
             [dict(action="add-layer", id="lamp", width=10, height=10, fill=[255, 220, 0, 255])],
         )
 
+    def test_recorded_streets(self):
+        from benchmarks.studio import measure, OUT
+
+        raw = (OUT / "streets.js").read_text()
+        result = measure()
+        self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
+        self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
+
     def test_supply(self):
         board = self.plan()
         self.assertEqual(

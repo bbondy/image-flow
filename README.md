@@ -1,7 +1,8 @@
 # image-flow
 
-Draw and edit layered images from the command line. Multiple agents can edit
-the same `.iflow` project, reserve space and replay each author’s changes.
+Draw and edit layered images from the command line. Agents can share an
+`.iflow` project, [publish their plans](docs/studio.md) and compare a scene
+with and without a proposed layer before committing it.
 
 <p align="center">
   <img src="tests/fixtures/dusk.png" width="48%" alt="Dusk over a mountain lake">
@@ -14,7 +15,7 @@ the same `.iflow` project, reserve space and replay each author’s changes.
 
 [Cocodona source](samples/cocodona.json) · [Scalable SVG](samples/cocodona.svg) · [Two edits that conflict only together](benchmarks/runs/switchbacks/)
 
-[100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial)
+[100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial) · [What changed when artists shared plans](benchmarks/runs/studio/)
 
 ## Try it
 
