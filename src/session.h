@@ -9,6 +9,8 @@ class Session {
     Path project, dir;
     int lock = -1;
     Json log;
+    Json studio(Document &doc, const Json &pending = nullptr, bool enforce = true) const;
+    Json studioEvent(Document &doc, const Json &request);
     Json knowledge(const Json &pending = nullptr) const;
     Json evaluate(Document &doc, bool enforce, const Json &pending = nullptr) const;
     Json remember(Document &doc, const Json &request);

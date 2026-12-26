@@ -270,11 +270,15 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
             throw std::runtime_error(op.location + " (" + op.action + "): " + e.what());
         }
     }
+    Json revision = {{"author", author}, {"firstId", firstId},
+                     {"anchors", std::move(anchors)}, {"ops", std::move(changes)}};
+    if (!parts.is_null()) revision["parts"] = parts;
     if (preview) {
         auto before = read();
         auto result = status();
         result.update(checkRules(doc, true));
         result.update(evaluate(doc, true));
+        result["studio"] = studio(doc, revision);
         if (parts.is_null()) checkReservations(before, doc, author);
         else if (!reservations().empty())
             for (const auto &item : parts) checkReservations(before, doc, item.at("author"));
@@ -284,16 +288,15 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
         return result;
     }
-    Json revision = {{"author", author}, {"firstId", firstId},
-                     {"anchors", std::move(anchors)}, {"ops", std::move(changes)}};
-    if (!parts.is_null()) revision["parts"] = parts;
     return commit(doc, std::move(revision));
 }
 
 Json Session::commit(Document &doc, Json revision) {
-    bool painting = !revision.contains("signal") && !revision.contains("memory");
+    bool painting = !revision.contains("signal") && !revision.contains("memory") && !revision.contains("studio");
     auto checks = checkRules(doc, painting);
     auto decisions = evaluate(doc, painting || revision.contains("memory"), revision);
+    auto board = studio(doc, revision);
+    bool share = revision.contains("studio");
     if (!checks.at("repairs").empty()) revision["repairs"] = checks.at("repairs");
     auto next = log;
     int id = next["revisions"].size();
@@ -316,6 +319,7 @@ Json Session::commit(Document &doc, Json revision) {
     result["feedback"] = std::move(feedback);
     if (!doc.rules.empty()) result.update(checks);
     if (!decisions.at("knowledge").empty()) result.update(decisions);
+    if (share) result["studio"] = std::move(board);
     return result;
 }
 // Rebuild only the active branch. Exclusions are revision IDs, so an author can
