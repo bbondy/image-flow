@@ -220,6 +220,14 @@ Json Session::observe(Document &doc, const Json &request) const {
         task["kind"] = "repair";
         opportunities.push_back(task);
     }
+    for (const auto &entry : result["studio"]["supply"].items()) {
+        const auto &supply = entry.value();
+        if (supply.at("shortage") == 0) continue;
+        const auto &need = result["studio"]["demand"].at(entry.key());
+        opportunities.push_back({{"kind", "shortage"}, {"role", entry.key()},
+                                 {"count", supply.at("shortage")}, {"why", need.at("why")},
+                                 {"unfilled", supply.at("visible") == 0 && supply.at("planned") == 0}});
+    }
     if (!result["space"]["largest_empty"].is_null())
         opportunities.push_back({{"kind", "open-space"}, {"region", result["space"]["largest_empty"]}});
     return result;

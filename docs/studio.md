@@ -33,6 +33,8 @@ turns into a delivery in that revision. Removing the layer removes its
 delivery. Cancel abandoned plans explicitly.
 
 * `supply` subtracts plans and visibly delivered layers from each target.
+  A worker's `observe` feed includes a `shortage` opportunity for each
+  deficit. `unfilled:true` means nobody has delivered or claimed that role.
   Visible means some ink survives clipping and foreground occlusion.
   Studio layers use the same top-level translation limits as `protect`.
 * The delivery's author can offer a visibility guarantee. An accepted

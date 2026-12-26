@@ -46,7 +46,12 @@ class Studio(unittest.TestCase):
         self.assertEqual(
             board["supply"]["lighting"], dict(target=2, planned=1, visible=0, shortage=1, surplus=0)
         )
-        self.assertEqual(team(self.project, action="observe", after=3)["studio"], board)
+        view = team(self.project, action="observe", after=3)
+        self.assertEqual(view["studio"], board)
+        self.assertIn(
+            dict(kind="shortage", role="lighting", count=1, why="Test", unfilled=False),
+            view["opportunities"],
+        )
         with self.assertRaisesRegex(RuntimeError, "claimed"):
             edit(self.project, "lee", 3, [dict(action="add-layer", id="lamp")])
         with self.assertRaisesRegex(RuntimeError, "planner"):

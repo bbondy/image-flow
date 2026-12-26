@@ -40,7 +40,7 @@ def frames(project, include_initial=True):
                     events.setdefault(path[1:], []).append(
                         dict(author=part["author"], why=part.get("why", ""), count=len(ops))
                     )
-            note = rev.get("memory", rev.get("signal", {}))
+            note = rev.get("studio", rev.get("memory", rev.get("signal", {})))
             if note.get("kind") == "review" and isinstance(note.get("objections"), list):
                 messages = [
                     f"{o.get('reviewer')}: {o.get('why')}"
@@ -48,6 +48,12 @@ def frames(project, include_initial=True):
                     if isinstance(o, dict)
                 ]
                 detail = " · ".join(messages) or note.get("error") or "Review completed without objections."
+            elif "studio" in rev:
+                detail = note["kind"] + " · " + note.get("why", note.get("style", ""))
+                if "path" in note and isinstance(note["path"], str):
+                    events.setdefault(note["path"][1:], []).append(
+                        dict(author=rev["author"], why=detail, count=0)
+                    )
             elif "memory" in rev:
                 detail = note["why"]
                 check = note.get("check", {})
