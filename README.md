@@ -24,6 +24,13 @@ with and without a proposed layer before committing it.
 
 [The last sky ferry · 30 artists and one director vs. one artist](benchmarks/runs/direction/) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet) · [What seven specialists changed in two rounds of review](benchmarks/runs/atelier/)
 
+<p align="center">
+  <a href="benchmarks/runs/atelier/solo.png"><img src="benchmarks/runs/atelier/solo.png" width="49%" alt="The moonlit sky ferry by one artist"></a>
+  <a href="benchmarks/runs/evolution/evolved.png"><img src="benchmarks/runs/evolution/evolved.png" width="49%" alt="The sky ferry with a brighter lantern and the sailboat reflected in the water"></a>
+</p>
+
+[Moonlit ferry · 30 proposed edits, two kept](benchmarks/runs/evolution/) · [With starlit spray](benchmarks/runs/evolution/spray.png)
+
 ## Try it
 
 [Install the build dependencies](docs/build.md), then render Dusk.
