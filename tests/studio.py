@@ -49,6 +49,16 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_retouch_group(self):
+        from benchmarks.retouch import edit
+
+        old = [1, 6, 10, 10, 4]
+        new = [[1, 7, 10, 10, 5], [1, 8, 10, 10, 3]]
+        canvas = {"lamp": dict(id="lamp", z=1, shapes=[old])}
+        proposal = {"patch": [dict(id="lamp", replace={"1": new})]}
+        self.assertEqual(edit(canvas, proposal)["lamp"]["shapes"], new)
+        self.assertEqual(canvas["lamp"]["shapes"], [old])
+
     def test_directed_print(self):
         from benchmarks.specialists import OUT, summary, verify
 
