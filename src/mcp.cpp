@@ -73,13 +73,13 @@ Json tools() {
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
          tool("team",
-              "Observe activity after a head, signal events, preview ops, query status, trace pixels or plan "
+              "Observe activity after a head, signal events, remember decisions, recall techniques, preview ops, query status, trace pixels or plan "
               "offers. Each offer needs id, author, "
               "size and positions. Optional slot groups alternatives, plane separates depths, score is "
               "0..100.",
               {{"action",
                 {{"type", "string"},
-                 {"enum", {"status", "plan", "trace", "observe", "preview", "signal", "presence"}}}},
+                 {"enum", {"status", "plan", "trace", "observe", "preview", "signal", "presence", "remember", "recall"}}}},
                {"point", tuple(2)},
                {"author", text},
                {"after", integer},
@@ -88,6 +88,10 @@ Json tools() {
                {"ops", {{"oneOf", {batch, block}}}},
                {"region", tuple(4)},
                {"hide", {{"type", "array"}, {"items", text}}},
+               {"memory", {{"type", "object"}, {"required", {"id", "kind", "why"}}}},
+               {"id", text},
+               {"path", text},
+               {"parameters", {{"type", "object"}}},
                {"signal", {{"type", "object"}, {"required", {"kind"}}}},
                {"offers", {{"type", "array"}, {"minItems", 1}, {"maxItems", 64}, {"items", offer}}},
                {"avoid", {{"type", "array"}, {"items", text}}},

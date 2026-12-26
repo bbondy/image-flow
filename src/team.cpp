@@ -189,7 +189,7 @@ Json Session::observe(Document &doc, const Json &request) const {
             rebuild = after != 0;
         }
         Json event = {{"revision", cursor}, {"author", rev.at("author")}};
-        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal"})
+        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal", "memory"})
             if (rev.contains(key)) event[key] = rev.at(key);
         std::set<std::string> targets, actions;
         for (const auto &op : rev.at("ops")) {
@@ -209,6 +209,7 @@ Json Session::observe(Document &doc, const Json &request) const {
     result["peers"] = presence(Json::object());
     result["document"] = Json::parse(documentJson(doc));
     result.update(checkRules(doc, false));
+    result.update(evaluate(doc, false));
     Json options = {{"spatial", true}, {"reservations", reservations()}};
     for (auto key : {"region", "hide"})
         if (request.contains(key)) options[key] = request.at(key);
@@ -242,6 +243,8 @@ Json Session::team(const Json &request) {
     }
     auto doc = read();
     auto result = status();
+    if (action == "remember") return remember(doc, request);
+    if (action == "recall") return recall(request);
     if (action == "observe") return observe(doc, request);
     if (action == "signal") {
         auto author = request.at("author").get<std::string>();
@@ -257,6 +260,7 @@ Json Session::team(const Json &request) {
     else if (action == "trace")
         result.update(trace(doc, request.at("point")));
     else if (action == "status") {
+        result.update(evaluate(doc, false));
         result["reservations"] = reservations();
         result.update(checkRules(doc, false));
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);

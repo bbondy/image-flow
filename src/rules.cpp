@@ -199,6 +199,7 @@ bool repair(Document &doc, const Json &rules, const std::string &path, Json &rep
     return false;
 }
 } // namespace
+double visibilityOf(Document &doc, const std::string &path) { return measure(doc, path); }
 Json checkRules(Document &doc, bool enforce) {
     Json result = {{"tasks", Json::array()}, {"repairs", Json::array()}, {"visibility", Json::object()}};
     if (doc.rules.empty()) return result;

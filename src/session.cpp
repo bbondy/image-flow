@@ -271,6 +271,7 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
         auto before = read();
         auto result = status();
         result.update(checkRules(doc, true));
+        result.update(evaluate(doc, true));
         checkReservations(before, doc, author);
         result["before"] = checkRules(before, false);
         result["impact"] = editFeedback(before, doc, "");
@@ -285,7 +286,9 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
 }
 
 Json Session::commit(Document &doc, Json revision) {
-    auto checks = checkRules(doc, !revision.contains("signal"));
+    bool painting = !revision.contains("signal") && !revision.contains("memory");
+    auto checks = checkRules(doc, painting);
+    auto decisions = evaluate(doc, painting || revision.contains("memory"), revision);
     if (!checks.at("repairs").empty()) revision["repairs"] = checks.at("repairs");
     auto next = log;
     int id = next["revisions"].size();
@@ -305,6 +308,7 @@ Json Session::commit(Document &doc, Json revision) {
     auto result = status();
     result["feedback"] = std::move(feedback);
     if (!doc.rules.empty()) result.update(checks);
+    if (!decisions.at("knowledge").empty()) result.update(decisions);
     return result;
 }
 // Rebuild only the active branch. Exclusions are revision IDs, so an author can

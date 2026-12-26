@@ -9,6 +9,10 @@ class Session {
     Path project, dir;
     int lock = -1;
     Json log;
+    Json knowledge(const Json &pending = nullptr) const;
+    Json evaluate(Document &doc, bool enforce, const Json &pending = nullptr) const;
+    Json remember(Document &doc, const Json &request);
+    Json recall(const Json &request) const;
     Json presence(const Json &request) const;
     Json observe(Document &doc, const Json &request) const;
     Json applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview);

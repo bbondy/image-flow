@@ -177,3 +177,39 @@ of the layer. The optional gap defaults to zero. Resizing or transforming
 either layer or its ancestors recomputes alignment, rounded to integer
 offsets in the follower's parent. An attachment replaces the follower's
 previous link. Use `unlink` to release it.
+
+## Shared decisions and techniques
+
+Use `team --project scene.iflow --json -` or MCP `team`. Read `status` for
+the current version, active `knowledge` and measured `checks`. Replace an
+entry by reusing its ID, or send kind `retire` with the same ID and a reason.
+Each write needs the current version as `expect`. Read `observe` for authors,
+reasons and prior versions. Keep the project's history directory with it.
+Standalone exports and copies without history lose this memory.
+
+```json
+{"action":"remember","author":"ada","expect":0,"memory":{
+  "id":"keep-trail","kind":"decision","why":"Keep the route legible at dusk.",
+  "check":{"type":"visibility","path":"@trail","minimum":0.85}}}
+```
+
+Leave out `check` for advice. Checked decisions must pass when added and
+after each shared edit, including previews and selective undo. Visibility
+uses the same measure as `protect`. [Cocodona decisions](../samples/cocodona-memory.json)
+show the other checks. `absent` tests an exact ID. `avoid_rgb` measures the
+alpha-weighted fraction of source ink in an inclusive RGB box before masks
+or blending. These checks cannot recognize a runner drawn under a different
+ID or decide whether a color looks natural. They apply to the session,
+not standalone `ops` scripts.
+
+```json
+{"action":"remember","author":"lee","expect":1,"memory":{
+  "kind":"technique","id":"lamp","why":"Warm light on a dark wall",
+  "limits":"Needs 12 by 12 pixels","parameters":{"ink":[255,215,120],"x":6},
+  "shapes":[["circle","$ink","$x",6,3]]}}
+```
+
+Send `{"action":"recall","id":"lamp","path":"@wall","parameters":{"x":10}}`.
+The result includes the attributed source and an `ops` block for preview
+or edit. Parameters replace whole values only. Remember an improved version
+under the same ID to change future uses. Existing drawings stay as drawn.

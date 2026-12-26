@@ -1,0 +1,12 @@
+[
+  {
+    "id": "sandstone", "kind": "decision", "targets": ["@trail"],
+    "why": "The ground looked like lava. Keep the switchbacks sandy in the sunrise.",
+    "check": {"type": "avoid_rgb", "path": "@trail", "low": [220,0,0], "high": [255,105,65], "maximum": 0.02}
+  },
+  {
+    "id": "landscape", "kind": "decision", "targets": ["@trail","@edge"],
+    "why": "The runner looked about to run off a cliff. Leave the landscape empty.",
+    "check": {"type": "absent", "path": "@runner"}
+  }
+]

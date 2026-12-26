@@ -340,6 +340,39 @@ class Workflows(unittest.TestCase):
     def team(self, **request):
         return json.loads(run("team", "--project", self.doc, "--json", "-", data=json.dumps(request)))
 
+    def test_cocodona_decisions(self):
+        run("ops", "--width", "1440", "--height", "900", "--ops-json", "samples/cocodona.json",
+            "--out", self.doc)
+        memories = json.loads(Path("samples/cocodona-memory.json").read_text())
+        for i, memory in enumerate(memories):
+            result = self.team(action="remember", expect=i, author="artist", memory=memory)
+            self.assertTrue(result["checks"][memory["id"]]["pass"])
+        for name, op in [("landscape", "add-layer id=runner"),
+                         ("sandstone", "fill-layer path=@trail rgba=255,55,22,255")]:
+            self.assertIn(name, self.edit("--op", op, fail=True))
+        self.assertEqual(self.team()["version"], 2)
+        self.team(action="remember", expect=2, author="editor",
+                  memory=dict(kind="retire", id="landscape", why="New brief"))
+        self.assertNotIn("landscape", self.team()["knowledge"])
+        self.history("--undo-author", "editor")
+        self.assertIn("landscape", self.team(action="observe", after=2)["knowledge"])
+        self.history("--checkout", "0")
+        self.assertFalse(self.team()["knowledge"])
+
+    def test_teach_and_reuse(self):
+        self.edit("--op", "add-layer id=sky")
+        recipe = dict(id="star", kind="technique", why="Clear night sky", limits="Small scales",
+                      parameters=dict(ink=[255,255,0], x=4), shapes=[["circle","$ink","$x",6,3]])
+        for version, author in [(1, "ada"), (2, "lee")]:
+            recipe["parameters"]["x"] = version
+            self.team(action="remember", expect=version, author=author, memory=recipe)
+        result = self.team(action="recall", id="star", path="@sky", parameters=dict(ink=[0,0,255]))
+        self.assertEqual(result["source"]["author"], "lee")
+        self.edit("--ops-json", "-", data=json.dumps(result["ops"]))
+        self.assertEqual(self.inspect("--point", "2,6")["rgba"], [0,0,255,255])
+        self.history("--undo-author", "lee")
+        self.assertEqual(self.team()["knowledge"]["star"]["author"], "ada")
+
     def test_reactive_layers(self):
         self.edit("--op", "add-layer id=sun", "--op", "add-layer id=shade", "--op", "add-layer id=echo",
                   "--op", "assign path=/1 agent=lee role=lighting",
