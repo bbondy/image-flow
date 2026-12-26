@@ -167,3 +167,24 @@ Adding the layer marks every attached idea delivered. Cancelling the
 intent or deleting the layer reopens them. Send `kind:"decline"` with
 `idea` and `why` to leave feedback without claiming the idea. The
 proposer can withdraw an open pitch with `kind:"retire-idea"`.
+
+### Share the geometry where layers meet
+
+A fin can sit behind a body in the finished image and still need the
+body outline before it can be drawn. Give each artist the finished
+shapes of just the layers it needs, in canvas coordinates.
+
+```python
+from tools.director import draw_connected
+
+paint_order = ["sky", "fin", "body", "houses", "lights"]
+needs = {"fin": ["body"], "houses": ["body"], "lights": ["houses"]}
+layers = draw_connected(paint_order, needs, draw, concurrency=3)
+ordered_layers = [layers[name] for name in paint_order]
+```
+
+Supply a callback `draw(name, references)` that returns drawing data.
+Here the sky and body can start together. The fin and houses each get
+their own copy of the body's data. Only the houses go to the lights
+artist. The scheduler checks for cycles and missing names before it
+calls any artist. It runs in batches and leaves publishing to the caller.

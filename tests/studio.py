@@ -49,6 +49,28 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_connecting_geometry(self):
+        from tools.director import draw_connected
+
+        seen = {}
+
+        def draw(key, refs):
+            seen[key] = refs
+            return key.upper()
+
+        order = ["tail", "sky", "body", "lantern"]
+        links = {"tail": ["body"], "lantern": ["tail", "body"]}
+        draw_connected(order, links, draw, concurrency=2)
+        self.assertEqual(
+            seen,
+            {"body": {}, "sky": {}, "tail": {"body": "BODY"}, "lantern": {"tail": "TAIL", "body": "BODY"}},
+        )
+        for bad in ({"tail": ["fin"]}, {"tail": ["body"], "body": ["tail"]}):
+            seen.clear()
+            with self.assertRaises(ValueError):
+                draw_connected(order, bad, draw)
+            self.assertEqual(seen, {})
+
     def test_director_and_independent_artists(self):
         from tools.director import direct
 

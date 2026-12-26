@@ -148,5 +148,36 @@ def main():
         print(json.dumps(reply, ensure_ascii=False), flush=True)
 
 
+def draw_connected(order, references, draw, concurrency=3):
+    """Draw in dependency order, passing each artist only the requested earlier results.
+
+    Keys can be layer IDs. The order breaks ties between ready artists and can
+    differ from the final back-to-front paint order. Check the entire graph
+    before making any calls to a potentially expensive drawing policy.
+    """
+    from copy import deepcopy
+    from tools.ensemble import parallel
+
+    remaining = list(order)
+    keys = set(remaining)
+    if concurrency < 1 or len(keys) != len(remaining) or not keys.issuperset(references):
+        raise ValueError("Invalid concurrency or duplicate/unknown artist")
+    waves = []
+    ready = set()
+    while remaining:
+        wave = [key for key in remaining if ready.issuperset(references.get(key, ()))][:concurrency]
+        if not wave:
+            raise ValueError(f"Cycle or missing reference for {remaining}")
+        waves.append(wave)
+        ready.update(wave)
+        remaining = [key for key in remaining if key not in ready]
+
+    results = {}
+    for wave in waves:
+        jobs = [(key, {ref: deepcopy(results[ref]) for ref in references.get(key, ())}) for key in wave]
+        results.update(zip(wave, parallel(jobs, lambda job: draw(*job), concurrency)))
+    return results
+
+
 if __name__ == "__main__":
     main()
