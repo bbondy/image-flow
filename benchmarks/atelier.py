@@ -379,23 +379,29 @@ def focus(before, after):
     ]
 
 
-def gallery(root, record, out):
+def svg_encoder(path, bank):
+    """Share identical rendered layers across an offline comparison."""
     from xml.etree import ElementTree as xml
-    import shutil
 
-    root.mkdir(exist_ok=True, parents=True)
-    out.mkdir(exist_ok=True, parents=True)
     xml.register_namespace("", "http://www.w3.org/2000/svg")
-    bank = {}
 
     def frame(layers):
-        path = root / "proof.svg"
         render(layers, path)
         groups = [xml.tostring(g, encoding="unicode") for g in xml.parse(path).getroot()]
         if len(groups) != len(layers):
             raise ValueError("Expected one SVG group per layer")
         return [bank.setdefault(g, len(bank)) for g in groups]
 
+    return frame
+
+
+def gallery(root, record, out):
+    import shutil
+
+    root.mkdir(exist_ok=True, parents=True)
+    out.mkdir(exist_ok=True, parents=True)
+    bank = {}
+    frame = svg_encoder(root / "proof.svg", bank)
     result = {}
     for group in ("solo", "crew"):
         data = record[group]

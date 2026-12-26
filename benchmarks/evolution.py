@@ -164,3 +164,77 @@ def playback(record):
         return apply(base, [proposals[i - 1] for i in group], limit=LIMIT)
 
     return base, ids, chosen, selected, combine(selected)
+
+
+def gallery(root, record, out):
+    import shutil
+
+    root.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    base, ids, chosen, selected, result = playback(record)
+    stages = [base]
+    for i in selected:
+        stages.append(
+            apply(base, [record["proposals"][j - 1] for j in selected[: len(stages)]], limit=LIMIT)
+        )
+    atelier.project(root, "evolved", stages, len(selected), authors=[f"artist{i:02}" for i in selected])
+    shutil.copyfile(root / "evolved.png", out / "evolved.png")
+    bank = {}
+    frame = atelier.svg_encoder(root / "proof.svg", bank)
+    view = dict(
+        original=frame(base),
+        final=frame(result),
+        shortlist=ids,
+        chosen=chosen,
+        selected=selected,
+        before=atelier.count(base),
+        after=atelier.count(result),
+        entries=[],
+    )
+    decisions = record["decisions"]
+    view["why"] = decisions.get("selection", {}).get("why", "The curator retained the original.")
+    for i, p in enumerate(record["proposals"], 1):
+        edited = apply(base, [p], limit=LIMIT)
+        batch = decisions[f"heat{(i-1)//6}"]
+        note = decisions.get("finalists", {}).get("notes", {}).get(str(i), batch["notes"][str(i)])
+        view["entries"].append(
+            dict(
+                frame=frame(edited),
+                box=atelier.focus(base, edited),
+                why=p["why"],
+                note=note,
+                delta=atelier.count(edited) - atelier.count(base),
+            )
+        )
+    view["bank"] = list(bank)
+    (root / "proof.svg").unlink()
+    (out / "study.js").write_text("const study=" + json.dumps(view, ensure_ascii=False, indent=2) + ";\n")
+    if out.resolve() != OUT.resolve():
+        shutil.copyfile(OUT / "index.html", out / "index.html")
+    print("Shortlisted", ids, "Tried", chosen, "Selected", selected, view["why"])
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--projects", type=Path, required=True, help="New directory for the layered print and gallery"
+    )
+    parser.add_argument(
+        "--live", action="store_true", help="Run 30 Codex artists and one curator with up to seven ballots"
+    )
+    args = parser.parse_args()
+    if args.projects.exists():
+        parser.error("Choose a new directory")
+    WORK = args.projects.resolve() / "answers"
+    out = args.projects / "gallery"
+    if args.live:
+        collect()
+        competition()
+        record = capture()
+        out.mkdir(exist_ok=True)
+        (out / "record.json").write_text(compact(record) + "\n")
+    else:
+        record = json.loads((OUT / "record.json").read_text())
+    gallery(args.projects, record, out)

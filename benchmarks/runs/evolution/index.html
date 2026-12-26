@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last sky ferry · 30 independent edits</title>
+<style>
+:root{color-scheme:dark;--cream:#fff2cf;--amber:#ffb568;--aqua:#64d4cc;--line:#3e4360}
+*{box-sizing:border-box}
+body{margin:3vh auto;padding:0 3vw;max-width:1660px;background:#101327;color:var(--cream);font:16px/1.5 system-ui}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:2vh}
+small{color:var(--amber);letter-spacing:.16em;font:600 12px system-ui;text-transform:uppercase}
+h1,h2{font:normal clamp(35px,4vw,58px)/1.15 Georgia;letter-spacing:-.03em;margin:7px 0}
+h2{font-size:28px}
+main{display:grid;grid-template-columns:2.65fr 1fr;gap:2.5vw}
+aside,article{min-width:0}
+figure{position:relative;margin:0 0 16px;--split:0%;overflow:hidden}
+img{display:block;width:100%;aspect-ratio:1.5;background:#202251}
+figure img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;background:transparent;cursor:ew-resize}
+input::-webkit-slider-thumb{appearance:none;width:20px;height:36px;border-radius:12px;border:2px solid #101327;background:var(--cream)}
+figure:after{content:"";position:absolute;left:var(--split);width:2px;top:0;bottom:0;background:var(--cream);pointer-events:none}
+figure span{position:absolute;bottom:9px;padding:3px 9px;border-radius:4px;background:#101327d9;pointer-events:none;font-size:14px}
+#left{left:8px}#right{right:8px}
+button,select,a{font:500 14px system-ui;color:var(--cream);cursor:pointer}
+button,select{background:#191e39;border:1px solid var(--line);border-radius:20px;padding:9px 15px}
+select{width:100%;border-radius:8px}
+button:hover,button:focus-visible,select:focus-visible{border-color:var(--aqua)}
+button[aria-pressed=true]{color:#101327;background:var(--cream)}
+p{color:#bdc9df;margin:8px 0 17px}
+a{color:var(--amber)}
+b{color:var(--aqua)}
+nav{justify-content:flex-start}
+section{margin:28px 0;border-top:1px solid var(--line);padding:18px 0}
+#grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+#grid button{border-radius:6px;overflow:hidden;padding:0 0 8px}
+#grid img{margin-bottom:7px}
+#grid .kept{border-color:var(--aqua)}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:18px}body{margin:2vh auto}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}button{padding:8px 12px}}
+</style>
+<header>
+  <div><small>Image-flow &nbsp; / &nbsp; Studio study 03</small><h1>The last sky ferry</h1></div>
+  <button id="reset">Curator’s selection</button>
+</header>
+<main>
+  <article>
+    <figure>
+      <img alt="Original moonlit sky ferry"><img alt="Selected edit">
+      <span id="left">Original</span><span id="right"></span>
+      <input type="range" min="0" max="100" value="0" aria-label="Before and after split">
+    </figure>
+    <nav><button id="before">Original</button><button id="split">Split</button><button id="after">After</button><button id="zoom">Zoom into edit</button><a target="_blank" rel="noopener">Full SVG ↗</a></nav>
+  </article>
+  <aside>
+    <select aria-label="Choose an entry"><option>Curator’s selection</option></select>
+    <h2></h2><b></b><p id="why"></p><small id="who"></small><p id="note"></p>
+    <nav id="picks"></nav>
+  </aside>
+</main>
+<section><h2>All 30 proposals</h2>
+<p>Each artist saw the same finished print. Choose a detail to compare it with the original. Drag across the picture to move the divider.</p>
+<div id="grid"></div></section>
+<script src="study.js"></script>
+<script>
+const q=s=>document.querySelector(s)
+const select=q('select'),slider=q('input'),cache=new Map()
+function url(frame,box) {
+  const key=JSON.stringify([frame,box])
+  if(!cache.has(key)){
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="'+(box||[0,0,1200,800]).join(' ')+'">'+frame.map(i=>study.bank[i]).join('')+'</svg>'
+    cache.set(key,URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})))
+  }
+  return cache.get(key)
+}
+function split(n){
+  slider.value=n
+  q('figure').style.setProperty('--split',n+'%')
+  q('#left').hidden=n<16
+  q('#right').hidden=n>80
+  for(const [key,v] of [['before',100],['split',50],['after',0]])q('#'+key).setAttribute('aria-pressed',String(n===v))
+}
+const label=i=>'Entry '+String(i).padStart(2,'0')
+const status=i=>study.selected.includes(i)?'Kept':study.shortlist.includes(i)?'Finalist':'Declined'
+function choose(i,zoom=true){
+  select.selectedIndex=i
+  const row=study.entries[i-1],box=zoom && row?row.box:null
+  const frame=row?row.frame:study.final
+  q('figure img').src=url(study.original,box)
+  q('figure img+img').src=url(frame,box)
+  q('a').href=url(frame)
+  q('#right').textContent=row?label(i):'Final print'
+  q('#zoom').hidden=!row || !row.box || row.box[2]===1200
+  q('#zoom').textContent=box?'Full print':'Zoom into edit'
+  q('#zoom').onclick=()=>choose(i,!box)
+  q('aside h2').textContent=row?label(i):study.selected.length+' of 30 edits kept'
+  q('aside b').textContent=row?status(i)+' · '+(row.delta>=0?'+':'')+row.delta+' shapes':study.before+' → '+study.after+' shapes'
+  q('#why').textContent=row?row.why:study.why
+  q('#who').textContent=row?'Curator’s review':'Selected edits'
+  q('#note').textContent=row?row.note:'Inspect each change on its own.'
+  q('#picks').hidden=!!row
+  q('#picks').style.display=row?'none':'flex'
+  q('#grid').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j+1===i)))
+  split(0)
+}
+function button(text,i){
+  const b=document.createElement('button')
+  b.textContent=text
+  b.onclick=()=>{choose(i);window.scrollTo(0,0)}
+  return b
+}
+study.entries.forEach((row,j)=>{
+  const i=j+1,text=label(i)+' · '+status(i)
+  const b=button(text,i),img=new Image()
+  img.src=url(row.frame,row.box)
+  img.alt=''
+  b.prepend(img)
+  if(study.selected.includes(i)){
+    b.className='kept'
+    q('#picks').append(button(label(i),i))
+  }
+  q('#grid').append(b)
+  select.add(new Option(text))
+})
+select.onchange=()=>choose(select.selectedIndex)
+q('#reset').onclick=()=>choose(0)
+slider.oninput=()=>split(Number(slider.value))
+q('#before').onclick=()=>split(100)
+q('#split').onclick=()=>split(50)
+q('#after').onclick=()=>split(0)
+choose(0)
+</script>
+</html>

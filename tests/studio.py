@@ -49,6 +49,26 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_evolution_archive(self):
+        from benchmarks.evolution import OUT, playback, LIMIT, apply, variants
+        from benchmarks.atelier import count, focus
+
+        record = json.loads((OUT / "record.json").read_text())
+        view = json.loads((OUT / "study.js").read_text().split("=", 1)[1].rstrip(";\n"))
+        base, finalists, tried, winners, result = playback(record)
+        self.assertEqual(view["shortlist"], finalists)
+        self.assertEqual(view["chosen"], tried)
+        self.assertEqual(view["selected"], winners)
+        self.assertIn(winners, variants(tried))
+        self.assertEqual(winners, [9, 17])
+        self.assertEqual(view["after"], count(result))
+        self.assertEqual(len(view["entries"]), 30)
+        for row, p in zip(view["entries"], record["proposals"]):
+            candidate = apply(base, [p], limit=LIMIT)
+            self.assertEqual(row["box"], focus(base, candidate))
+            self.assertEqual(row["delta"], count(candidate) - count(base))
+            self.assertEqual(len(row["frame"]), len(base))
+
     def test_evolution_ballot(self):
         from benchmarks.evolution import advance, variants, validate
 
