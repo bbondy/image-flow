@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last sky ferry · image-flow</title>
+<style>
+:root{color-scheme:dark;--ink:#fff2cf;--accent:#ffb568;--aqua:#64d4cc;--line:#353953;--muted:#bdc6df}
+*{box-sizing:border-box}
+body{margin:auto;padding:3vh 3vw 5vh;max-width:1920px;font:16px/1.5 system-ui,sans-serif;background:#0e1021;color:var(--ink)}
+header,.bar,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:2vh;border-bottom:1px solid var(--line)}
+small{font:600 12px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+h1,h2{font:normal clamp(34px,4vw,64px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:6px 0}
+h2{font-size:clamp(23px,2vw,34px)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw}
+article{min-width:0}
+.bar{padding:15px 0 12px}
+button,a{color:var(--ink);font:500 14px system-ui;cursor:pointer}
+button{border:1px solid #555c79;padding:10px 16px;background:transparent;border-radius:30px}
+button:hover,button:focus-visible{border-color:var(--aqua);color:var(--aqua)}
+#reveal{background:var(--ink);color:#101535;border:0;padding:13px 21px}
+img{display:block;width:100%;aspect-ratio:3/2;background:#1e2341}
+.art{display:block;cursor:zoom-in}
+p{color:var(--muted);margin:9px 0 12px;max-width:76ch}
+nav{justify-content:flex-start;font-size:14px}
+nav a{color:var(--accent)}
+b{font-weight:600;color:var(--aqua)}
+.metrics{padding:12px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+input[type=range]{display:block;width:100%;margin:0 0 12px;accent-color:var(--aqua)}
+input[type=checkbox]{accent-color:var(--aqua)}
+select{width:100%;background:#202442;color:var(--ink);border:1px solid var(--line);border-radius:5px;font:inherit;padding:7px}
+fieldset{margin:18px 0 0;padding:0;border:0;min-width:0}
+legend{width:100%;padding:0}
+label{cursor:pointer}
+[hidden]{display:none}
+footer{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;font-size:14px}
+footer p{max-width:none}
+@media(max-width:850px){main{grid-template-columns:1fr}header{gap:2px}body{padding:18px 4vw}.bar{padding:8px 0}button{padding:8px 13px}}
+</style>
+<header>
+  <div>
+    <small>Image-flow &nbsp; / &nbsp; Studio study</small>
+    <h1>The last sky ferry</h1>
+    <p>One brief, sixteen colors. Which print would you hang on your wall?</p>
+  </div>
+  <button id="reveal">Reveal artists &nbsp; ↓</button>
+</header>
+<main></main>
+<template>
+  <article>
+    <div class="bar"><h2></h2><button class="choose">My pick</button></div>
+    <a class="art" target="_blank" rel="noopener"><img></a>
+    <section hidden>
+      <div class="metrics"></div>
+      <fieldset>
+        <legend><span class="bar"><strong></strong><label><input type="checkbox"> Isolate layer</label></span></legend>
+        <input type="range" min="1" step="1" aria-label="Show layers through">
+        <select aria-label="Select a layer"></select>
+        <p class="detail"></p>
+        <nav><a class="svg" download>Full SVG ↓</a><a class="png" download>Full PNG ↓</a><button class="reset">Show all</button></nav>
+      </fieldset>
+    </section>
+  </article>
+</template>
+<footer>
+  <p id="intro">Open either print at full size. Choosing a favorite reveals both processes. Your pick stays on this page.</p>
+  <div hidden id="notes">
+    <p>Both used the same 1200 × 800 canvas, five primitives and a target of 720 shapes. Each session had its own context. The team shared a layout and selected outlines. Each artist drew one layer.</p>
+    <p>Times include model calls with up to three artists at once. Input totals include cached tokens. This is one comparison with unequal compute budgets.</p>
+    <button id="again">Compare again</button>
+  </div>
+</footer>
+<script src="credits.js"></script>
+<script>
+const main = document.querySelector('main')
+const reveal = document.querySelector('#reveal')
+const format = value => value.toLocaleString('en-US')
+const file = svg => URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}))
+function printPanel(key, letter) {
+  const panel = document.querySelector('template').content.firstElementChild.cloneNode(true)
+  main.append(panel)
+  const find = selector => panel.querySelector(selector)
+  const {stats:s, layers, svg} = credits[key]
+  const title = key === 'crew' ? '30 artists + 1 director' : 'One artist'
+  find('h2').textContent = 'Print ' + letter
+  const image = find('img')
+  image.alt = 'Print ' + letter + ', a whale carrying a village over an alpine lake'
+  const picture = src => { find('.art').href = image.src = src }
+  const full = file(svg)
+  picture(full)
+  find('.choose').onclick = () => show(key)
+  return chosen => {
+    find('h2').textContent = title + (chosen === key ? '  ★' : '')
+    find('.choose').hidden = true
+    find('section').hidden = false
+    find('.png').href = key + '.png'
+    find('.svg').href = full
+    find('.svg').download = key + '.svg'
+    const duration = Math.round(s.seconds)
+    find('.metrics').innerHTML = '<b>' + s.layers + ' layers · ' + s.shapes + ' shapes · ' +
+      format(s.polygon_vertices) + ' polygon vertices</b><br>' +
+      Math.floor(duration / 60) + 'm ' + duration % 60 + 's · ' + format(s.output_tokens) + ' output tokens<br>' +
+      format(s.input_tokens) + ' input tokens (' + format(s.cached_input_tokens) + ' cached)'
+    const range = find('[type=range]'), isolate = find('[type=checkbox]'), select = find('select')
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
+    const groups = Array.from(doc.documentElement.children)
+    range.max = layers.length
+    layers.forEach((l,i) => select.add(new Option((i+1) + '. ' + l.role, i+1)))
+    let previous
+    function update(value) {
+      const n = Number(value), l = layers[n-1]
+      select.value = range.value = n
+      find('strong').textContent = 'Layer ' + n + ' / ' + layers.length + ' · ' + l.count + ' shapes'
+      const refs = l.refs.map(j => layers[j-1].role).join(', ')
+      find('.detail').textContent = [l.idea, l.why, refs && 'Used the outline of ' + refs + '.'].filter(Boolean).join(' ')
+      groups.forEach((g,i) => g.setAttribute('display', (isolate.checked ? i+1 === n : i < n) ? 'inline' : 'none'))
+      if (previous) URL.revokeObjectURL(previous)
+      previous = file(new XMLSerializer().serializeToString(doc))
+      picture(previous)
+    }
+    range.oninput = () => update(range.value)
+    select.onchange = () => update(select.value)
+    isolate.onchange = () => update(range.value)
+    find('.reset').onclick = () => { isolate.checked = false; update(layers.length) }
+    update(layers.length)
+  }
+}
+const keys = Math.random() < .5 ? ['crew','solo'] : ['solo','crew']
+const panels = keys.map((key,i) => printPanel(key,i ? 'B' : 'A'))
+function show(chosen) {
+  panels.forEach(open => open(chosen))
+  reveal.hidden = document.querySelector('#intro').hidden = true
+  document.querySelector('#notes').hidden = false
+  document.querySelector('header p').textContent = 'Scrub each print from back to front or isolate a single layer.'
+}
+reveal.onclick = () => show()
+document.querySelector('#again').onclick = () => location.reload()
+</script>
+</html>

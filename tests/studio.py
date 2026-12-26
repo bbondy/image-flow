@@ -49,6 +49,22 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_sky_ferry(self):
+        from benchmarks.direction import OUT, project
+        from xml.etree import ElementTree
+
+        run = json.loads((OUT / "drawings.json").read_text())
+        credits = json.loads((OUT / "credits.js").read_text().split("=", 1)[1].rstrip(";\n"))
+        for name, sessions in (("crew", 31), ("solo", 1)):
+            actual = project(self.folder, run, name == "crew")
+            self.assertEqual(actual["stats"]["sessions"], sessions)
+            stored = credits[name]
+            svg = ElementTree.fromstring(stored.pop("svg"))
+            self.assertEqual(stored, actual)
+            self.assertEqual(len(svg), actual["stats"]["layers"])
+            generated = ElementTree.parse(self.folder / (name + ".svg")).getroot()
+            self.assertEqual(ElementTree.tostring(generated), ElementTree.tostring(svg))
+
     def test_connecting_geometry(self):
         from tools.director import draw_connected
 
