@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonpool · Image Flow print room</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--edge:#334147;--ink:#f4efde;--dim:#a4b6bb;--warm:#ffcd8e}
+body{margin:0;background:#0e181d;color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:1310px;margin:auto;padding:0 30px}
+header,nav,.row,footer{display:flex;gap:14px;align-items:center;justify-content:space-between}
+header{padding-top:18px;padding-bottom:16px;border-bottom:1px solid var(--edge)}
+.brand,small{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim)}
+.brand{color:var(--warm)}.brand:before{display:inline-block;width:14px;height:14px;background:#ffcd8e;content:'';border-radius:100%;vertical-align:-2px;margin-right:10px}
+h1{font:normal clamp(42px,5vw,62px)/1 Georgia,serif;margin:23px 0 12px;letter-spacing:-2px}
+h2{font:normal 30px Georgia,serif;margin:12px 0}
+p{color:var(--dim);max-width:820px;margin:0 0 19px}
+button{font:inherit;font-size:14px;border:1px solid #43565d;border-radius:25px;padding:8px 17px;background:transparent;color:var(--ink);cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--warm);color:var(--warm)}
+button:focus-visible{outline:3px solid #68d4c9}
+button.chosen,#reveal{background:var(--warm);border-color:var(--warm);color:#172028}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:22px 24px;max-width:1130px;margin:20px auto}
+article{border:1px solid var(--edge);padding:8px;background:#15232a;border-radius:6px}
+article.pick{border-color:var(--warm)}
+article img{width:100%;display:block}
+.art{display:block;width:100%;border:none;border-radius:0;padding:0;cursor:zoom-in}
+footer{padding:9px 5px 1px;gap:6px}footer b{font-weight:500}
+#results{overflow:auto;margin-top:24px}
+#results table{margin-bottom:12px}
+summary{cursor:pointer;color:var(--warm);margin-bottom:12px}
+details b{display:block;font-size:14px;margin-bottom:3px;font-weight:500}
+details p{font-size:14px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:11px 13px;border-bottom:1px solid var(--edge)}
+td:first-child,th:first-child{text-align:left}th{color:var(--dim);font-size:12px;font-weight:500}
+dialog{padding:12px;border:1px solid var(--edge);background:#101d24;max-width:97vw;max-height:98dvh}
+dialog::backdrop{background:#04090bde}dialog img{display:block;max-height:80dvh;max-width:92vw}
+dialog .row{margin-top:10px;flex-wrap:wrap}
+dialog b{max-width:42vw}
+.history{margin:12px 6px;padding-top:13px;border-top:1px solid var(--edge)}
+.history input{accent-color:var(--warm);width:100%;cursor:pointer;margin:12px 0}
+.history p{font-size:14px;margin:8px 0;overflow-wrap:anywhere}
+.history b{font-weight:500}
+.history button{padding:4px 10px;font-size:12px}
+#rounds,.row{flex-wrap:wrap}
+article{min-width:0}
+#note{font-size:13px;padding:15px 0 32px;margin:auto;max-width:1130px}
+#note a{color:var(--warm)}
+#brief{max-width:880px}#head{display:flex;gap:12px;align-items:end;justify-content:space-between}
+@media(max-width:770px){header,main{padding-left:14px;padding-right:14px}header{flex-wrap:wrap}#grid{grid-template-columns:1fr}#head{align-items:start;flex-direction:column}button{font-size:13px;padding:7px 12px}nav{gap:6px}footer{flex-wrap:wrap}#note{padding-bottom:15px}}
+</style>
+<header><span class="brand">Image Flow &nbsp; / &nbsp; Print room</span><nav id="rounds"></nav></header>
+<main>
+<div id="head"><h1>Moonpool</h1><div class="row"><small id="status"></small><button id="reveal">Reveal results</button></div></div>
+<p id="brief"></p>
+<div id="results" hidden></div><div id="grid"></div>
+<p id="note">Open a print to inspect the details. Choose a favorite before revealing the artists. The order is shuffled each time you open this file. Your choice stays in this tab.</p>
+</main>
+<dialog id="large"><img alt=""><div class="row"><button id="prev">← Previous</button><b></b><button id="next">Next →</button><button id="close">Close</button></div></dialog>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+document.querySelector('h1').textContent=data.title;
+document.title=data.title+' · Image Flow print room';
+const labels={full:'Solo · uncapped',sketch:'Five · sketches first',explore:'Five · parallel exploration',overtime:'Solo · extra time',handoff:'Five · editorial handoff'};
+const nameOf=id=>data.images.find(a=>a.id===id)?.label||labels[id]||id+(id==='1'?' artist':' artists');
+function add(parent,type,text,cls=''){const t=document.createElement(type);t.className=cls;t.textContent=text;parent.append(t);return t}
+const panels=data.panels.map(p=>{
+  const art=data.images.filter(a=>Object.hasOwn(p.results,a.id));
+  for(let n=art.length;n>1;n--){let j=Math.floor(Math.random()*n);[art[n-1],art[j]]=[art[j],art[n-1]]}
+  return {...p,art,open:false,choice:null}
+});
+let active=panels[0],current=0;
+const letter=i=>String.fromCharCode(65+i);
+function source(a){
+  if(a.src)return a.src;
+  return 'data:image/png;base64,'+a.image
+}
+function timeline(card,img,a){
+  const panel=add(card,'div','','history'),bar=add(panel,'div','','row');
+  const title=add(bar,'b',''),reset=add(bar,'button','Back to start');
+  const slider=add(panel,'input',''),notes=add(panel,'div','');
+  slider.type='range';slider.min=1;slider.max=a.history.length;slider.value=slider.max;
+  slider.setAttribute('aria-label','Replay '+nameOf(a.id));
+  function seek(){
+    const step=a.history[slider.value-1],end=slider.value===slider.max;
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">'+step.frame.map(i=>data.bank[i]).join('')+'</svg>';
+    a.src=end?null:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    img.src=source(a);
+    title.textContent='Batch '+slider.value+' / '+slider.max+' · '+step.seconds.toFixed(1)+'s';
+    reset.textContent=end?'Back to start':'Show final';
+    notes.replaceChildren();
+    for(const r of step.reports){
+      const note=add(notes,'p','');
+      add(note,'b','Artist '+r.id+' · '+(r.error||r.changed.join(', ')||'Message'));
+      if(r.say)add(note,'span',' — '+r.say);
+    }
+  }
+  reset.onclick=()=>{slider.value=slider.value===slider.max?1:slider.max;seek()};
+  slider.oninput=seek;seek();
+  if(a.history.length===1){reset.hidden=true;slider.hidden=true}
+}
+function large(i){
+  current=(i+active.art.length)%active.art.length;
+  const d=el('large'),a=active.art[current];
+  d.querySelector('img').src=source(a);
+  d.querySelector('b').textContent='Print '+letter(current)+(active.open?' · '+nameOf(a.id):'');
+  if(!d.open)d.showModal();
+}
+el('next').onclick=()=>large(current+1);el('prev').onclick=()=>large(current-1);
+el('close').onclick=()=>el('large').close();
+el('large').onkeydown=e=>{if(e.key==='ArrowRight')large(current+1);if(e.key==='ArrowLeft')large(current-1)};
+for(const p of panels){const b=add(el('rounds'),'button',p.label);b.onclick=()=>{active=p;show()}}
+el('reveal').onclick=()=>{active.open=!active.open;show()};
+function show(){
+  const {art,choice,open,results}=active;
+  Array.from(el('rounds').children).forEach((b,i)=>b.setAttribute('aria-pressed',panels[i]===active));
+  el('status').textContent=choice==null?(open?'Results':'Blind review'):'Your pick · '+letter(choice);
+  el('reveal').textContent=open?'Hide results':'Reveal results';
+  const grid=el('grid');grid.replaceChildren();
+  art.forEach((a,i)=>{
+    a.src=null;
+    const card=add(grid,'article','',choice===i?'pick':'');
+    const preview=add(card,'button','','art');preview.onclick=()=>large(i);
+    const img=add(preview,'img','');img.src=source(a);img.alt='Enlarge print '+letter(i);
+    const bar=add(card,'footer','');
+    add(bar,'b','Print '+letter(i)+(open?' · '+nameOf(a.id):''));
+    const vote=add(bar,'button',choice===i?'✓ Your favorite':'Choose '+letter(i),choice===i?'chosen':'');
+    vote.onclick=()=>{active.choice=i;show()};
+    if(open)timeline(card,img,a);
+  });
+  const box=el('results');box.replaceChildren();box.hidden=!open;
+  if(!open)return;
+  add(box,'h2','Blind model rankings');
+  const table=add(box,'table',''),line=add(table,'tr','');
+  const sketches=art.some(a=>a.id.startsWith('thumbnail'));
+  const drafts=sketches||art.some(a=>a.id.startsWith('branch'));
+  const columns=['Print','First places','Mean rank','Shapes'];
+  if(!drafts)columns.push('Artists with edits','Input tokens','Output used¹','Last in budget (s)');
+  for(const title of columns)
+    add(line,'th',title);
+  for(const a of [...art].sort((a,b)=>results[a.id].mean-results[b.id].mean)){
+    const r=results[a.id],s=a.stats,row=add(table,'tr','');
+    const cells=[letter(art.indexOf(a))+' · '+nameOf(a.id),r.wins+' / '+r.votes,r.mean.toFixed(2),s.shapes];
+    if(!drafts)cells.push(s.contributors,s.input_tokens.toLocaleString(),s.admitted.toLocaleString(),s.last_admitted.toFixed(1));
+    for(const value of cells)
+      add(row,'td',value)
+  }
+  if(art.some(a=>a.id==='full'))add(box,'p','¹ This comparison includes the full solo drawing. The last edit exceeded the output limit. The teams retain their original time and token limits. The Finals panel uses the capped continuation.');
+  else if(sketches)add(box,'p','Each artist started from blank paper. The editor chose one sketch and assigned all four artists parts of it to finish. Jurors rated the sketches for composition and potential.');
+  else if(drafts)add(box,'p','The editor chose one of three independent drafts and refined it. All three drafts count toward the final print’s budget. These ballots compare the original drafts with the finished print.');
+  else add(box,'p','¹ Output within each run’s limits, including messages and rejected edits. The solo continuation keeps both token caps and lifts the 12-minute deadline. Input includes cached tokens and late replies. Each ballot is a fresh model session seeing only the brief and unnamed prints. Lower mean rank is better. Each workflow produced one drawing. Drag the sliders to replay its batches and read the artists’ notes.');
+  const notes=add(box,'details','');
+  add(notes,'summary','Read the '+active.ballots.length+' ballots');
+  const letters=ids=>ids.map(id=>letter(art.findIndex(a=>a.id===id))).join(' · ');
+  for(const [i,ballot] of active.ballots.entries()){
+    add(notes,'b','Ballot '+(i+1)+'    /    Best to worst  '+letters(ballot.rank)+'    /    Seen in order  '+letters(ballot.order));
+    add(notes,'p',ballot.reason)
+  }
+}
+el('brief').textContent=data.brief.trim();show();
+</script></html>

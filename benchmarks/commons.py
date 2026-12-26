@@ -277,9 +277,42 @@ class Timeline:
         temp.replace(out / "timeline.js")
 
 
+def operations(canvas, row):
+    """Translate one reviewed edit into stable, ordered Image Flow operations."""
+    from tools.ensemble import tile
+
+    updated = change(canvas, row["response"])
+    stack = [l["id"] for l in ordered(canvas)]
+    ops = []
+    for key in row["changed"]:
+        if key not in updated:
+            ops.append(dict(action="delete-node", path="@" + key))
+            stack.remove(key)
+    for key in row["changed"]:
+        if key not in updated:
+            continue
+        offset, size, shapes = geometry(updated[key]["shapes"])
+        existing = key in canvas
+        drawing = tile(
+            dict(id=key, size=size, shapes=shapes), dict(offset=offset), "@" + key if existing else None
+        )
+        if existing:
+            drawing = [op for op in drawing if op.get("action") != "move-node"]
+        else:
+            stack.append(key)
+        ops.extend(drawing)
+    for index, layer in enumerate(ordered(updated)):
+        key = layer["id"]
+        if stack[index] != key:
+            ops.append(dict(action="move-node", path="@" + key, index=index))
+            stack.remove(key)
+            stack.insert(index, key)
+    return updated, ops
+
+
 def project(path, events, authors=None):
     """Apply the accepted board actions to native history, retaining stable layer IDs."""
-    from tools.ensemble import cli, edit, tile
+    from tools.ensemble import cli, edit
 
     if path.exists():
         raise FileExistsError(path)
@@ -289,32 +322,7 @@ def project(path, events, authors=None):
     for row in events:
         if not row.get("changed"):
             continue
-        updated = change(canvas, row["response"])
-        stack = [l["id"] for l in ordered(canvas)]
-        ops = []
-        for key in row["changed"]:
-            if key not in updated:
-                ops.append(dict(action="delete-node", path="@" + key))
-                stack.remove(key)
-        for key in row["changed"]:
-            if key not in updated:
-                continue
-            offset, size, shapes = geometry(updated[key]["shapes"])
-            existing = key in canvas
-            drawing = tile(
-                dict(id=key, size=size, shapes=shapes), dict(offset=offset), "@" + key if existing else None
-            )
-            if existing:
-                drawing = [op for op in drawing if op.get("action") != "move-node"]
-            else:
-                stack.append(key)
-            ops.extend(drawing)
-        for index, layer in enumerate(ordered(updated)):
-            key = layer["id"]
-            if stack[index] != key:
-                ops.append(dict(action="move-node", path="@" + key, index=index))
-                stack.remove(key)
-                stack.insert(index, key)
+        updated, ops = operations(canvas, row)
         author = "peer" + str(row["id"]) if row["id"] else "solo"
         if authors is not None:
             author = authors[row["id"]]

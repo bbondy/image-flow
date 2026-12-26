@@ -57,6 +57,7 @@ test: $(TEST_TARGET) $(TARGET)
 	python3 tests/workflows.py
 	python3 tests/studio.py
 	python3 tests/workspace.py
+	python3 -m benchmarks.test_scale
 
 $(TEST_TARGET): $(TEST_OBJS)
 	@mkdir -p $(dir $@)
