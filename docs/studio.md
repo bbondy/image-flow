@@ -70,3 +70,54 @@ These measurements describe a layout. They cannot tell you whether it
 looks good. Thumbnails are optional (maximum side 1–1024, default 256).
 CLI output includes base64 PNGs. MCP returns two images in order, with
 and without, and indexes them from the JSON.
+
+## Choosing work and reviewing alternatives
+
+The standard-library [studio policies](../tools/studio.py) run on the host.
+After posting a profile and demand, ask for an assignment.
+
+```sh
+python3 -m tools.studio --project scene.iflow propose <<'JSON'
+{"author":"ada","path":"@lamp","expect":2,"why":"Light the landing",
+ "choices":["lighting","trees"],"neighbors":["@pier"],"publish":false}
+JSON
+```
+
+The score starts with target minus delivered and planned supply. Subtract
+two per matching neighbor and add 0.25 for a specialty. Ties preserve the
+artist's order. `publish:true` claims the winning role and ID at the given
+version. The reply also recommends artists and current techniques tagged
+with that role, ranked by confidence. A new technique revision starts
+neutral. To credit a technique, pass its ID as `technique` and use
+`team recall` at that version to obtain its drawing commands.
+
+Use `audition` in place of `propose` to test choices without publishing.
+Each choice should add one complete layer with the same ID. In an
+[artist policy](workers.md), return `choices` and `brief` to have the
+worker perform the same review and publish only a passing choice.
+
+```json
+{"author":"ada","expect":2,
+ "brief":{"path":"@lamp","watch":["@pier"],"max_loss":0.01},
+ "choices":[
+   [{"action":"add-layer","id":"lamp"},{"path":"@lamp","shapes":[["circle",[255,190,60],8,8,4]]}],
+   [{"action":"add-layer","id":"lamp"},{"path":"@lamp","shapes":[["circle",[255,190,60],25,8,4]]}]
+ ]}
+```
+
+Three local critics see isolated copies of the same render comparison.
+
+* Legibility vetoes any watched or protected layer losing more than
+  `max_loss` of its ink (default zero). Its score is minus total loss.
+* Composition scores the reduction in distance to `center` (default
+  [0.5, 0.5]). Optionally cap worsening with `max_drift`.
+* Distinctness requires `min_pixels` of visible change (default one)
+  and scores the reduction in shortages.
+
+The worker preserves its repair and protection checks, then uses the
+sum of the scores to break ties. No passing choice means no edit. Inspect
+`last_review` for measurements. Python callers can pass their own
+`critics` mapping to `audition`. A callback receives the comparison and
+brief and returns `accept`, a finite `score` and optional evidence. These
+votes rank proposals. Only explicit reviews of delivered work change
+reputation.

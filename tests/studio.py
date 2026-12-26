@@ -114,10 +114,69 @@ class Studio(unittest.TestCase):
         self.assertEqual(self.project.read_bytes(), before)
         self.assertEqual(team(self.project)["version"], 6)
 
+    def test_plan_and_audition(self):
+        from tools.habitat import tick
+        from tools.studio import audition, propose
+
+        self.lamp()
+        self.event("tom", "profile", style="Silhouettes", specialties=["lighting"])
+        self.event("lee", "demand", role="grove", count=2)
+        bid = propose(
+            self.project,
+            "tom",
+            "@tree",
+            ["lighting", "grove"],
+            "Need shade",
+            neighbors=["@lamp"],
+            expect=6,
+            publish=True,
+        )
+        self.assertEqual(bid["intent"]["role"], "grove")
+        self.assertEqual(bid["ranked"][1]["repeats"], 1)
+
+        def tree(x):
+            return [
+                dict(action="add-layer", id="tree", width=4, height=4, fill=[0, 130, 0, 255]),
+                dict(action="set-layer", path="@tree", offset=[x, 0]),
+            ]
+
+        brief = dict(path="@tree", watch=["@lamp"])
+        options = [tree(0), tree(20)]
+        scores = audition(self.project, "tom", options, brief, expect=7)
+        self.assertFalse(scores[0]["accepted"])
+        self.assertTrue(scores[1]["accepted"])
+        self.assertEqual(scores[1]["votes"]["distinctness"]["shortage_reduction"], 1)
+
+        def spoil(pair, brief):
+            pair["impact"].clear()
+            return dict(accept=True, score=1)
+
+        def verify(pair, brief):
+            self.assertEqual(pair["impact"]["changed_pixels"], 16)
+            return dict(accept=False, score=0)
+
+        result = audition(self.project, "tom", options, brief, expect=7, critics=dict(a=spoil, b=verify))
+        self.assertFalse(any(r["accepted"] for r in result))
+
+        def try_options(items):
+            return tick(
+                self.project,
+                "tom",
+                lambda view: dict(choices=items, brief=brief),
+                self.folder / "tick.json",
+                {},
+            )
+
+        self.assertIsNone(try_options(options[:1])["winner"])
+        self.assertEqual(team(self.project)["version"], 7)
+        self.assertEqual(try_options(options)["winner"], 1)
+        self.assertEqual(self.board()["deliveries"]["@tree"]["visible"], 1)
+
     def test_ratings_follow_work(self):
         self.event("ada", "profile", specialties=["sun"], style="warm")
         recipe = dict(
             id="star",
+            role="sun",
             kind="technique",
             why="glow",
             limits="dark backgrounds",
@@ -146,6 +205,25 @@ class Studio(unittest.TestCase):
         self.assertEqual(self.board()["reputation"]["ada"]["confidence"], 2 / 3)
         self.assertEqual(self.board()["techniques"]["2"]["positive"], 1)
         self.assertNotIn("leo", self.board()["reputation"])
+        from tools.studio import mentors
+
+        self.event("leo", "profile", specialties=["sun"], style="gouache")
+        self.assertEqual(mentors(self.board(), "sun", {})["artists"][0]["author"], "ada")
+        self.assertEqual(
+            mentors(self.board(), "sun", team(self.project)["knowledge"])["techniques"][0]["confidence"],
+            2 / 3,
+        )
+        team(
+            self.project,
+            action="remember",
+            author="teacher",
+            expect=team(self.project)["version"],
+            memory=recipe,
+        )
+        self.assertEqual(
+            mentors(self.board(), "sun", team(self.project)["knowledge"])["techniques"][0]["confidence"],
+            0.5,
+        )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ import time
 from tools.ensemble import edit, team
 from tools.garden import garden
 from tools.council import lookout
+from tools.studio import critique
 
 
 def write_checkpoint(path, data):
@@ -35,11 +36,14 @@ def assess(view, proposal):
     return choices, memory
 
 
-def evaluate(project, view, choices, improve=None):
+def evaluate(project, view, choices, improve=None, brief=None):
     reviews, best = [], None
     for ops in choices:
         try:
-            result = team(project, action="preview", author=view["author"], expect=view["version"], ops=ops)
+            request = dict(action="preview")
+            if brief is not None:
+                request = dict(action="counterfactual", path=brief["path"], watch=brief.get("watch", []))
+            result = team(project, author=view["author"], expect=view["version"], ops=ops, **request)
         except RuntimeError as error:
             reviews.append(dict(error=str(error).strip()))
             continue
@@ -64,8 +68,13 @@ def evaluate(project, view, choices, improve=None):
                 for key, check in view["checks"].items()
                 if "visible" in check
             )
+        review = {}
+        if brief is not None:
+            review = critique(result["comparison"], brief)
+            safe &= review["accepted"]
         reviews.append(
             dict(
+                critique=review,
                 gain=gain,
                 impact=result["impact"],
                 repairs=result["repairs"],
@@ -74,7 +83,7 @@ def evaluate(project, view, choices, improve=None):
                 accepted=bool(safe and changed),
             )
         )
-        score = (len(after), -gain)
+        score = (len(after), -gain, -review.get("score", 0))
         if safe and changed and (best is None or score < best[0]):
             best = (score, len(reviews) - 1)
     return reviews, None if best is None else best[1]
@@ -94,7 +103,7 @@ def tick(project, author, policy, checkpoint, options, retries=4):
         )
         proposal = policy(view)
         choices, memory = assess(view, proposal)
-        reviews, winner = evaluate(project, view, choices, proposal.get("improve"))
+        reviews, winner = evaluate(project, view, choices, proposal.get("improve"), proposal.get("brief"))
         try:
             if winner is None:
                 # A peer may have changed the snapshot while this worker was thinking.
