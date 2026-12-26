@@ -1,3 +1,4 @@
+#include "shapes.h"
 #include "scene.h"
 #include "cli_ops_core.h"
 #include "rules.h"
@@ -684,6 +685,10 @@ static void applyRawOperation(Document& document, const Operation& op,
     throw std::runtime_error("Unknown op action: " + action);
 }
 
+void replayDrawingCommand(Document &doc, const Operation &op) {
+    applyRawOperation(doc, op, {});
+}
+
 // Keep the raster renderer authoritative for editing and spatial queries.
 // Retain commands only when they still account for the entire layer.
 void applyDocumentOperation(Document& doc, const Operation& op,
@@ -691,24 +696,38 @@ void applyDocumentOperation(Document& doc, const Operation& op,
     const auto& a = op.action;
     const auto& p = op.params;
     const bool reset = a == "gradient-layer" || a == "fill-layer" || a == "draw-fill";
-    const bool record = reset || a == "draw-path" || a == "draw-line" || a == "draw-polyline" ||
-        a == "draw-polygon" || a == "draw-fill-polygon" || a == "draw-rect" || a == "draw-fill-rect" ||
-        a == "draw-round-rect" || a == "draw-fill-round-rect" || a == "draw-circle" ||
-        a == "draw-fill-circle" || a == "draw-ellipse" || a == "draw-fill-ellipse" ||
-        a == "draw-bezier" || a == "draw-quadratic-bezier";
+    if (a == "modify-shape" || a == "delete-shape") return changeShape(doc, op);
+    const bool record = reset || retainedPrimitive(a);
+    if (p.count("sid") && ((p.count("target") && toLower(p.at("target")) == "mask") || p.count("pattern")))
+        throw std::runtime_error("Named shapes require a retained image drawing");
     if (!record || (p.count("target") && toLower(p.at("target")) == "mask") || p.count("pattern")) {
         applyRawOperation(doc, op, emitOutput);
         return;
     }
     auto& layer = resolveLayerPath(doc, p.at("path"));
+    if (p.count("sid")) {
+        if (layer.drawing.empty()) throw std::runtime_error("Layer has no retained drawing");
+        const auto &id = p.at("sid");
+        if (layer.drawing.find("\"sid\":\"" + id + "\"") != std::string::npos)
+            throw std::runtime_error("Duplicate shape ID " + id);
+    }
     std::string prior = reset ? std::string{} : std::move(layer.drawing);
     applyRawOperation(doc, op, emitOutput);
     if (reset || !prior.empty()) {
         nlohmann::json entry = p;
         entry.erase("path");
         entry["action"] = a;
+        if (!reset) {
+            if (!entry.contains("sid")) {
+                auto id = doc.shapeKey().empty() ? "s_" + std::to_string(prior.size()) : doc.shapeKey();
+                while (prior.find("\"sid\":\"" + id + "\"") != std::string::npos) id += "_";
+                entry["sid"] = id;
+            }
+            if (doc.author() != "initial") entry["creator"] = doc.author();
+        }
         prior += entry.dump() + "\n";
         // Beyond the IFLOW field limit, preserve the exact raster instead.
         if (prior.size() <= (1u << 20)) layer.drawing = std::move(prior);
+        else if (p.count("sid")) throw std::runtime_error("Drawing exceeds IFLOW field limit");
     }
 }

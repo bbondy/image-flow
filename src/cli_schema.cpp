@@ -1,5 +1,6 @@
 #include "cli_ops_core.h"
 #include "paint.h"
+#include "shapes.h"
 #include "cli_parse.h"
 #include "cli_shared.h"
 
@@ -21,6 +22,7 @@ const std::string stroke = draw + "stroke_width:positive=1 cap:butt|round|square
                                   "miter_limit:num=10 antialias:bool=false ";
 const std::string blend = "normal|multiply|screen|overlay|darken|lighten|add|subtract|difference|color-dodge|colordodge";
 const std::unordered_map<std::string, std::string> schemas = {
+    {"modify-shape", "path sid set:object"}, {"delete-shape", "path sid"},
     {"protect", "path minimum:unit mode:strict|repair|report=strict axis:x|y=x distance:positive=64"},
     {"unprotect", "path"},
     {"attach", "path source at:pair=0.5,0.5 anchor:pair=0.5,0.5 gap:xy=0,0"},
@@ -99,6 +101,7 @@ const std::string& schema(const std::string& action) {
 void validate(const std::string& key, const std::string& type, const std::string& value) {
     auto invalid = [&]() { throw std::runtime_error("Invalid " + key + "=" + value + " (expected " + type + ")"); };
     if (value.empty()) invalid();
+    if (key == "sid" && !validNodeId(value)) invalid();
     if (key == "id") {
         if (!validNodeId(value, false)) throw std::runtime_error("Invalid node ID: " + value);
     } else if (type == "int") parseIntStrict(value, key);
@@ -153,7 +156,7 @@ const std::vector<CompactShape>& compactShapes() {
 }
 
 std::string operationHelp(const std::string& action) {
-    auto help = action + " " + schema(action) + "\nUse key=value. Parameters marked with = are optional.";
+    auto help = action + " " + schema(action) + (retainedPrimitive(action) ? " sid=" : "") + "\nUse key=value. Parameters marked with = are optional.";
     for (const auto& shape : compactShapes()) {
         if (shape.action != action) continue;
         help += "\nCompact shapes entry: [\"" + shape.tag + "\"";
@@ -192,6 +195,7 @@ const std::vector<Field>& fieldsFor(const std::string& action) {
         std::unordered_map<std::string, std::vector<Field>> result;
         for (const auto& [name, spec] : schemas) {
             auto& params = result[name];
+            if (retainedPrimitive(name)) params.push_back({"sid", "", false, ""});
             std::istringstream input(spec);
             std::string field;
             while (input >> field) {
@@ -237,6 +241,8 @@ void validateOperation(const Operation& op) {
         }
         throw std::runtime_error("Unknown key " + key + " for " + op.action + "." + hint);
     }
+    if (retainedPrimitive(op.action) && kv.count("sid") && !validNodeId(kv.at("sid"),false))
+        throw std::runtime_error("Choose a non-numeric shape ID");
     if (!missing.empty()) throw std::runtime_error(op.action + " requires " + missing);
     if (kv.count("index")) parseIntInRange(kv.at("index"), "index", 0, INT_MAX);
     if (kv.count("padding")) parseIntInRange(kv.at("padding"),"padding",0,1000000);

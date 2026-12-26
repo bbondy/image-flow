@@ -75,3 +75,31 @@ image. Two empty images score 1. Invalid responses score 0. The report includes
 changed pixels, operation count, elapsed time and the mean of the three scores.
 This measures agreement with specific geometry and colors. It does not rate
 artistic quality.
+
+## Gyre
+
+[The finished print](../samples/gyre.png) · [Source](../benchmarks/gyre.py) · [Workspace controls](workspace.md)
+
+```sh
+python3 -m benchmarks.gyre --projects build/gyre-run
+build/bin/image_flow serve --project build/gyre-run/gyre.iflow --collaborate
+```
+
+Use a new output directory. A hundred deterministic local artists each paint one
+koi and change a neighbor's markings. The runner publishes ten contributions per
+batch. It checks that moving the light reopens an alignment task, requests a
+revision, verifies that a newcomer can retrieve the earlier review, and stages
+two competing edits to one marking. The second artist revises a different fish
+after the rejected publication. One proposal remains available for human review.
+
+The run verifies 100 distinct shapes with a different creator and final editor,
+700 retained shapes on the shared fish layer, and one resolved conflict. In a
+reference run, the full observation serialized to 175,248 bytes. A 36 × 20 crop
+requested with the same layer selector used 4,788 bytes without image data.
+`metrics.json` records the measurements. These are JSON sizes. No model tokens
+are consumed. The run exercises scripted policies and serialized publications,
+with no claim about independent model quality or 100 simultaneous writers.
+
+Open `compare.html` alongside its PNGs for a randomized blind choice between
+the first pass and the revised print. The page reveals the selection locally
+and sends no votes anywhere.

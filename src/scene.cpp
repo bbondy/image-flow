@@ -191,12 +191,12 @@ bool pixelChanged(PixelRGBA8 a, PixelRGBA8 b) {
     return a.a != b.a || (a.a && (a.r != b.r || a.g != b.g || a.b != b.b));
 }
 
-Json editFeedback(const Document &before, const Document &after, const std::string &prefix) {
+Json editFeedback(const Document &before, const Document &after, const std::string &prefix, bool images) {
     auto a = before.composite(), b = after.composite();
     int w = std::max(a.width(), b.width()), h = std::max(a.height(), b.height());
     int left = w, top = h, right = -1, bottom = -1;
     size_t count = 0;
-    constexpr int limit = 256;
+    const int limit = images ? 1024 : 256;
     double factor = std::min(1., double(limit) / std::max(w, h));
     ImageBuffer diff(std::max(1, int(std::round(w * factor))), std::max(1, int(std::round(h * factor))));
     // Map every change into thumbnail space so even one erased pixel stays visible.
@@ -223,6 +223,11 @@ Json editFeedback(const Document &before, const Document &after, const std::stri
     if (a.width() > b.width() || a.height() > b.height()) scan(a, true);
     Json result = {{"changed_pixels", count}, {"bounds", nullptr}};
     if (count) result["bounds"] = {left, top, right - left + 1, bottom - top + 1};
+    if (images) {
+        result["proof"] = {{"before", pngBase64(thumbnailImage(std::move(a), limit))},
+                           {"after", pngBase64(thumbnailImage(std::move(b), limit))}, {"diff", pngBase64(diff)}};
+        return result;
+    }
     if (prefix.empty()) return result;
     auto write = [&](const std::string &name, const ImageBuffer &image) {
         auto path = prefix + "-" + name + ".png";
@@ -302,7 +307,6 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
         visit(resolveNodePath(doc, id), [](auto &item) { item.setVisible(true); });
     for (auto &id : options.value("hide", std::vector<std::string>{}))
         visit(resolveNodePath(doc, id), [](auto &item) { item.setVisible(false); });
-    auto image = doc.composite();
     int w = doc.width(), h = doc.height();
     Bounds region{0, 0, w, h};
     if (options.contains("region")) {
@@ -312,6 +316,13 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
             throw std::runtime_error("Expected region x,y,width,height within canvas");
         region = {r[0], r[1], r[2], r[3]};
     }
+    if (options.value("tile",false)) {
+        if (thumbnail.empty() || !options.contains("region")) throw std::runtime_error("Tile needs region and thumbnail");
+        auto tile = doc.compositeRegion(region.x,region.y,region.w,region.h);
+        if (!saveCompositeByExtension(tile,thumbnail)) throw std::runtime_error("Cannot write tile");
+        return {{"width",region.w},{"height",region.h}};
+    }
+    auto image = doc.composite();
     auto b = bounds(image, region);
     Json result = {{"width", w},
                    {"height", h},
@@ -347,6 +358,15 @@ Json inspectScene(Document &doc, const Json &options, const std::string &thumbna
         result["changed_pixels"] = changed;
         result["similarity"] = occupied ? 1. - difference / occupied : 1.;
     }
+    if (options.value("crop", false)) {
+        auto limit = options.value("size", 512);
+        if (limit < 1 || limit > 1024) throw std::runtime_error("Expected crop size 1..1024");
+        ImageBuffer tile(region.w,region.h);
+        for (int y = 0; y < region.h; ++y)
+            for (int x = 0; x < region.w; ++x)
+                tile.setPixel(x,y,image.getPixel(region.x+x,region.y+y));
+        result["png"] = pngBase64(thumbnailImage(std::move(tile),limit));
+    }
     if (!thumbnail.empty()) {
         int limit = options.value("size", 256);
         if (limit < 1 || limit > 16384) throw std::runtime_error("Size must be 1..16384");
@@ -362,8 +382,8 @@ int runInspect(const std::vector<std::string> &args) {
     Json opts = Json::object();
     for (size_t i = 2; i < args.size(); i += 2) {
         auto flag = args[i];
-        if (flag == "--spatial") {
-            opts["spatial"] = true;
+        if (flag == "--spatial" || flag == "--tile") {
+            opts[flag.substr(2)] = true;
             --i;
             continue;
         }

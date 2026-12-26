@@ -46,6 +46,7 @@ std::string numbers(const Json& value) {
 // No quoting, tokenization or shell interpolation is involved.
 std::string parameter(const Json& value, const std::string& type) {
     if (value.is_string()) return stringValue(value);
+    if (value.is_object() && type == "object") return value.dump();
     if (value.is_boolean() && type == "bool") return value.dump();
     if (value.is_number() && (type == "int" || type == "positive" || type == "num" ||
                               type == "unit" || type == "gamma" || type == "byte" ||

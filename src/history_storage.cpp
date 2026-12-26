@@ -89,7 +89,15 @@ fs::path restoreRevision(const fs::path &dir, const Json &log, int revision) {
             : delta(path, "rb"), size(rev.at("size")), expected(rev.at("crc32")) {}
     };
     std::vector<std::unique_ptr<Step>> chain;
-    while (revs.at(revision).value("storage", "checkpoint") == "delta") {
+    while (true) {
+        auto storage = revs.at(revision).value("storage", "checkpoint");
+        if (storage == "unchanged") {
+            int parent = revs.at(revision).at("parent");
+            if (parent < 0 || parent >= revision) throw std::runtime_error("Invalid unchanged revision");
+            revision = parent;
+            continue;
+        }
+        if (storage != "delta") break;
         auto &rev = revs.at(revision);
         int parent = rev.at("parent");
         if (parent < 0 || parent >= revision || chain.size() >= checkpointInterval)

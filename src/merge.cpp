@@ -4,7 +4,7 @@
 using Json = nlohmann::json;
 
 // All trials read the same locked head. Never retry a failed publication.
-Json Session::merge(const Json &request) {
+Json Session::merge(const Json &request, const Json &work) {
     bool publish = request.value("apply", false), analyze = request.value("analyze", true);
     if (publish && !request.contains("expect")) throw std::runtime_error("Supply expect to publish a merge");
     const auto &parts = request.at("parts");
@@ -43,7 +43,7 @@ Json Session::merge(const Json &request) {
                              {"count", batches[i].size()}});
             ops.insert(ops.end(), batches[i].begin(), batches[i].end());
         }
-        return applyEdit(ops, parts.at(indices.front()).at("author"), preview, spans);
+        return applyEdit(ops, parts.at(indices.front()).at("author"), preview, spans, nullptr, indices.size() == all.size() ? work : Json(nullptr));
     };
     auto trial = [&](const std::vector<size_t> &indices) -> Json {
         try {
@@ -61,6 +61,7 @@ Json Session::merge(const Json &request) {
         for (auto i : all) {
             auto one = trial({i});
             isolated &= one.at("ok").get<bool>();
+            if (one.contains("impact")) one["impact"].erase("proof");
             one["author"] = parts.at(i).at("author");
             for (auto key : {"before", "rules", "nodes", "knowledge", "head", "version"})
                 one.erase(key);

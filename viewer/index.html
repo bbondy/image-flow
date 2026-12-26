@@ -64,20 +64,71 @@ main{grid-template-columns:100%;grid-template-rows:minmax(220px,1fr) minmax(100p
 aside{border-top:1px solid var(--line)}aside .bar,#layers label{padding:8px 12px}
 #stage{padding:12px}#name{padding:0;border:none}button,a,select{padding:6px}
 }
+[hidden]{display:none!important}
+#desk{color:var(--accent);background:#302b40;border-color:#56486c}
+main.open{grid-template-columns:230px minmax(0,1fr) 306px}
+#crew{border-right:1px solid var(--line);border-left:0}
+#studio,#crew{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.panel{border-bottom:1px solid var(--line);padding:16px}
+.panel h2{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-size:13px}
+.panel p{margin:7px 0;color:var(--muted)}
+.panel small,.dim{color:var(--muted);font-size:12px}
+.panel button{font-size:12px;padding:5px 8px;margin:4px 4px 0 0}
+.panel input[type=text],.panel textarea{width:100%;background:#18181d;color:inherit;border:1px solid #484651;font:inherit;border-radius:6px;padding:9px;cursor:text;resize:vertical}
+.panel form{margin-top:10px}
+.item{margin-top:9px;padding:9px 11px;background:#2a2a32;border-radius:7px;border-left:2px solid var(--tint,#55545f)}
+.item b,.item small{display:block}
+.item input{float:right}
+#meter meter{width:100%;display:block;margin:1px 0 8px}
+#review img{width:32%;height:68px;object-fit:contain;background:#151519;border-radius:4px}
+#stage{position:relative}
+#overlay{position:absolute;pointer-events:none;overflow:hidden}
+#overlay span{position:absolute;font-size:11px;line-height:1.2;background:var(--tint);padding:3px 6px;border-radius:0 5px 5px 5px;color:#17161d;font-weight:600}
+#overlay i{position:absolute;border:1px dashed var(--tint)}
+#overlay img{position:absolute;inset:0;width:100%;height:100%;opacity:.7}
+#notice{color:#ffc597;white-space:pre-wrap}
+#studio button:hover,.panel button:hover{border-color:var(--accent)}
+#studio .positive{color:#9bdebe}
+@media(max-width:980px){main.open{grid-template-columns:180px minmax(0,1fr) 245px}.panel{padding:10px}}
+@media(max-width:760px){
+main.open{grid-template-columns:40% 60%;grid-template-rows:minmax(190px,1fr) minmax(145px,43%)}
+main.open article{grid-column:1/3;grid-row:1}
+#name{max-width:25vw}#save{font-size:11px}#live{font-size:0}#live::before{margin:0}
+}
 </style>
 <header>
 <svg width="26" height="26" viewBox="0 0 28 28" fill="none"><path d="M2 19 14 25 26 19M2 13 14 19 26 13" stroke="#b399fa" stroke-width="2.5" stroke-linejoin="round"/><path d="M1 8 14 1 27 8 14 15Z" fill="#d3c2ff"/></svg>
 <strong>Image Flow</strong><span id="name"></span><span id="live" role="status">Connecting</span>
+<button id="desk" aria-pressed="false">Studio</button>
 <a id="save" download="canvas.png">Save PNG</a></header>
 <main>
+<aside id="crew" hidden>
+<div class="panel"><h2>Artists <span id="online" class="dim"></span></h2><div id="people"></div></div>
+<div class="panel"><h2>Tasks <span id="remaining" class="dim"></span></h2><div id="tasks"></div>
+<form id="newTask" hidden><input type="text" required placeholder="New task" aria-label="Task title"><button>Create task</button></form></div>
+<div class="panel"><h2>Shared budget</h2><div id="meter"></div></div>
+<div class="panel"><h2>Teams</h2><div id="groups"></div></div>
+</aside>
 <article>
 <div class="bar"><span id="size" class="mono"></span><div class="row">
 <button id="minus" aria-label="Zoom out">−</button><span class="mono" id="zoom"></span><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button>
 </div></div>
-<div id="stage"><canvas id="canvas" aria-label="Project preview"></canvas></div>
+<div id="stage"><canvas id="canvas" aria-label="Project preview"></canvas><div id="overlay" hidden></div></div>
 <div class="mono" id="readout"></div>
 </article>
 <aside>
+<section id="studio" hidden>
+<div class="panel">
+<h2>Review <span id="pending" class="dim"></span></h2>
+<div id="proposals"></div>
+<button id="compare" disabled>Preview together</button><button id="publish" hidden disabled>Publish</button>
+<div id="review" hidden><div id="proof"></div><small>Before · Proposed · Changes</small><br><button id="clearProof">Hide preview</button></div>
+<div id="notice" role="status"></div>
+</div>
+<div class="panel"><h2>Inspector</h2><div id="focus"><p>Click the artwork to trace a pixel.</p></div><div id="links"></div></div>
+<div class="panel"><h2>Discussion</h2><div id="discussion"></div>
+<form id="comment" hidden><textarea required rows="2" aria-label="Comment" placeholder="Leave a note · @mention"></textarea><button>Post note</button></form></div>
+</section>
 <section id="activity" hidden>
 <div class="bar"><h2>Activity</h2><select id="agent" aria-label="Filter playback by author"></select></div>
 <div id="claims"></div><div id="events"></div><div id="changes"></div>
@@ -104,12 +155,12 @@ function color(name){
 }
 function timeline(){
   if(!agent.value)return state.timeline;
-  const edits=state.timeline.filter(r=>r[0]&&r[1]===agent.value);
+  const edits=state.timeline.filter(r=>r[0]&&(r[1]===agent.value||r[7]?.includes(agent.value)));
   const start=state.timeline.indexOf(edits[0]);
   return start>0?[state.timeline[start-1],...edits]:edits;
 }
 function activity(){
-  const previous=agent.value, authors=new Set(state.timeline.slice(1).map(r=>r[1]));
+  const previous=agent.value, authors=new Set(state.timeline.slice(1).flatMap(r=>[r[1],...(r[7]||[])]));
   agent.replaceChildren(new Option('All agents',''));
   for(const name of authors)agent.add(new Option(name,name));
   if(authors.has(previous))agent.value=previous;
@@ -122,12 +173,12 @@ function activity(){
   }
   const list=el('events');
   list.replaceChildren();
-  for(const [id,name,count,pixels,time,undo] of state.timeline.slice(1).reverse()){
-    if(agent.value && name!==agent.value)continue;
+  for(const [id,name,count,pixels,time,undo,kind,authors] of state.timeline.slice(1).reverse()){
+    if(agent.value && name!==agent.value&&!authors?.includes(agent.value))continue;
     const btn=document.createElement('button'),who=document.createElement('b'),meta=document.createElement('small');
     btn.dataset.revision=id;btn.style.setProperty('--agent',color(name));
-    who.textContent=name;
-    meta.textContent=undo?'undo '+undo:count+' op'+(count===1?'':'s')+(pixels!=null?' · '+pixels.toLocaleString()+' px':'');
+    who.textContent=authors?.length?authors.join(', '):name;
+    meta.textContent=kind|| (undo?'undo '+undo:count+' op'+(count===1?'':'s')+(pixels!=null?' · '+pixels.toLocaleString()+' px':''));
     btn.title=(time?new Date(time*1000).toLocaleString()+' · ':'')+name;
     btn.append('r'+id,who,meta);
     btn.onclick=()=>{
@@ -216,11 +267,12 @@ function paint(frame,w,h){
   canvas.width=w;canvas.height=h;ctx.drawImage(frame,0,0);frame.close();
   el('size').textContent=w+' × '+h+' px';zoom(scale);
 }
-async function refresh(){
+async function refresh(live=false){
   const token=++sequence,i=+scrub.value;
   let delay=350;
   try{
     if(animated()){
+      lastPaint=null;
       const {image}=await decoder.decode({frameIndex:i});
       if(token!==sequence){image.close();return}
       delay=(image.duration||100000)/1000;
@@ -241,24 +293,31 @@ async function refresh(){
         }
       }
       overrides(info.root);
-      const frame=await createImageBitmap(await (await fetchOk('/image?'+p)).blob());
-      if(token!==sequence){frame.close();return}
-      paint(frame,frame.width,frame.height);
+      const partial=live&&!revision&&!hidden.size&&!shown.size&&lastPaint?.head===state.timeline.at(-2)?.[0]&&
+        lastPaint?.width===info.width&&lastPaint.height===info.height&&canvas.width===info.width&&canvas.height===info.height;
+      if(partial&&state.dirty)p.set('tile',state.dirty.join(','));
+      const frame=partial&&state.dirty===null?null:await createImageBitmap(await (await fetchOk('/image?'+p)).blob());
+      if(token!==sequence){frame?.close();return}
+      if(partial&&frame){
+        ctx.clearRect(...state.dirty);ctx.drawImage(frame,state.dirty[0],state.dirty[1]);frame.close();
+      }else if(frame)paint(frame,frame.width,frame.height);
+      lastPaint=revision||hidden.size||shown.size?null:{head:state.head,width:info.width,height:info.height};
       tree(info.root);changes(revision||state.timeline.at(-1));
       el('detail').textContent=revision?'r'+revision[0]+' · '+revision[1]+' · '+revision[2]+(revision[2]===1?' op':' ops'):'Current project';
     }
+    overlay();
     el('counter').textContent=(i+1)+' / '+(+scrub.max+1);
     el('warning').textContent='';
     clearTimeout(timer);
     if(playing)timer=setTimeout(()=>{scrub.value=i>=+scrub.max?0:i+1;refresh()},delay);
   }catch(e){if(token===sequence){stop();state.stamp='';el('warning').textContent=e.message}}
 }
-function select(){
+function select(live=false){
   stop();
   scrub.max=animated()?decoder.tracks.selectedTrack.frameCount-1:historyMode()?timeline().length-1:0;
   scrub.disabled=el('play').disabled=+scrub.max===0;
   scrub.value=historyMode()?scrub.max:0;
-  refresh();
+  refresh(live);
 }
 scrub.oninput=()=>{stop();refresh()};
 mode.onchange=()=>{if(!historyMode()){agent.value='';activity()}select()};
@@ -275,8 +334,10 @@ async function poll(){
   try{
     const next=await (await fetchOk('/status?known='+(state.stamp||''))).json();
     el('live').textContent='Live';
-    if(next.stamp===state.stamp && next.animation===state.animation){el('warning').textContent='';return}
-    if(next.stamp===state.stamp)next.timeline=state.timeline;
+    if(next.stamp===state.stamp && next.animation===state.animation){
+      state.peers=next.peers;await syncDesk();el('warning').textContent='';return
+    }
+    if(next.stamp===state.stamp)Object.assign(next,{timeline:state.timeline,head:state.head,version:state.version,dirty:null});
     const previous=mode.value;
     el('name').textContent=next.name;document.title=next.name+' · Image Flow';
     if(next.animation && next.animation!==state.animation){
@@ -287,15 +348,203 @@ async function poll(){
         decoder?.close();decoder=replacement;
       }else el('readout').textContent='GIF scrubbing requires WebCodecs ImageDecoder.';
     }
+    const first=!state.name;
     state=next;activity();
+    if(first&&state.collaborate)toggleDesk(true);else syncDesk();
     mode.replaceChildren(new Option('Project'));
     if(next.timeline.length)mode.add(new Option('History'));
     if(decoder)mode.add(new Option('Animation'));
     if([...mode.options].some(o=>o.value===previous))mode.value=previous;
-    select();
+    select(true);
   }catch(e){el('live').textContent='Reconnecting';el('warning').textContent=e.message}
   finally{busy=false}
 }
+let desk=false,board,ghost,anchor,selected=new Set(),lastPaint,boardStamp;
+function add(parent,tag,text,cls=''){
+  const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n;
+}
+function clear(id){const n=el(id);n.replaceChildren();return n}
+function item(parent,title,detail,tint){
+  const n=add(parent,'div','','item');if(tint)n.style.setProperty('--tint',tint);
+  add(n,'b',title);add(n,'small',detail);return n;
+}
+function control(parent,label,fn){const b=add(parent,'button',label);b.onclick=fn;return b}
+async function api(work,expect){
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Image-Flow':'viewer'},
+    body:JSON.stringify({work,expect})});
+  const data=await r.json();
+  if(!r.ok||data.ok===false)throw Error(data.error||'Cannot apply selection');
+  return data;
+}
+function notifyError(e){el('notice').textContent=e.message}
+async function write(work){
+  try{
+    el('notice').textContent='';
+    const reply=await api(work,board.version);
+    if(reply.applied===false)throw Error('Changes could not be published');
+    clearPreview();boardStamp=null;await poll();return true;
+  }catch(e){notifyError(e);return false}
+}
+function overlay(){
+  const root=clear('overlay');
+  root.hidden=!desk||historyMode()||animated()||!lastPaint;
+  if(root.hidden)return;
+  Object.assign(root.style,{left:canvas.offsetLeft+'px',top:canvas.offsetTop+'px',width:canvas.clientWidth+'px',height:canvas.clientHeight+'px'});
+  if(ghost)add(root,'img','').src=ghost;
+  const x=n=>100*n/lastPaint.width+'%',y=n=>100*n/lastPaint.height+'%';
+  for(const [who,p] of Object.entries(state.peers||{})){
+    if(p.region){
+      const [a,b,w,h]=p.region,box=add(root,'i','');
+      box.style.setProperty('--tint',color(who));Object.assign(box.style,{left:x(a),top:y(b),width:x(w),height:y(h)});
+    }
+    if(p.point||p.region){
+      const [a,b]=p.point||p.region,tag=add(root,'span','↖ '+who);
+      tag.style.setProperty('--tint',color(who));Object.assign(tag.style,{left:x(a),top:y(b)});
+    }
+  }
+}
+new ResizeObserver(overlay).observe(canvas);
+function peers(){
+  const people=clear('people'),rows=Object.entries(state.peers||{});
+  el('online').textContent=rows.length+' online';
+  for(const [name,p] of rows)item(people,name,p.intent,color(name));
+  if(!rows.length)add(people,'p','No active cursors');
+  overlay();
+}
+function clearPreview(){el('notice').textContent='';ghost=null;el('review').hidden=true;overlay()}
+el('clearProof').onclick=clearPreview;
+function selectProposals(){
+  el('compare').disabled=!selected.size;
+  el('publish').disabled=!selected.size||[...selected].some(k=>board.workspace.proposals[k]?.state!=='approved');
+}
+async function proof(ids){
+  try{
+    const version=board.version;
+    const data=await api({kind:'proof',ids},version);
+    if(board.version!==version)return;
+    const strip=clear('proof');el('review').hidden=false;
+    for(const kind of ['before','after','diff']){
+      const im=add(strip,'img','');im.alt=kind;im.src='data:image/png;base64,'+data.proof[kind];
+      if(kind==='after')ghost=im.src;
+    }
+    el('notice').textContent=data.impact.changed_pixels.toLocaleString()+' changed pixels';
+    overlay();
+  }catch(e){notifyError(e)}
+}
+el('compare').onclick=()=>proof([...selected]);
+el('publish').onclick=async()=>{if(await write({kind:'publish',ids:[...selected]}))selected.clear();selectProposals()};
+function renderDesk(){
+  const w=board.workspace,edit=state.collaborate;
+  for(const id of ['newTask','comment','publish'])el(id).hidden=!edit;
+  const tasks=clear('tasks'),jobs=Object.values(w.tasks).sort((a,b)=>(b.priority||0)-(a.priority||0));
+  el('remaining').textContent=jobs.filter(t=>t.state!=='done').length+' left';
+  for(const t of jobs){
+    const box=item(tasks,t.title,[t.state,t.owner,t.path].filter(Boolean).join(' · '),t.owner?color(t.owner):null);
+    if(t.needs?.length)add(box,'small','Needs '+t.needs.join(', '));
+    if(t.criteria)add(box,'small',t.criteria);
+    const kind=({open:'claim',active:t.owner==='human'?'submit':null,review:'complete',done:'reopen'})[t.state];
+    if(edit&&kind)control(box,kind[0].toUpperCase()+kind.slice(1),()=>write({kind,id:t.id}));
+  }
+  if(!jobs.length)add(tasks,'p','No tasks yet');
+  const meter=clear('meter');
+  for(const k of new Set([...Object.keys(w.limits),...Object.keys(w.used)])){
+    const spent=w.used[k]||0,limit=w.limits[k];
+    add(meter,'small',k+' · '+spent.toLocaleString()+(limit!=null?' / '+limit.toLocaleString():''));
+    if(limit){const m=add(meter,'meter','');m.max=limit;m.value=spent}
+  }
+  if(!meter.children.length)add(meter,'p','No usage logged');
+  for(const [name,usage] of Object.entries(w.spending))
+    add(meter,'small',name+' · '+Object.entries(usage).map(([k,v])=>v+' '+k).join(' · ')).style.display='block';
+  const groups=clear('groups');
+  for(const g of Object.values(w.groups))item(groups,g.id+' · '+g.lead,(g.members||[]).join(', '),color(g.lead));
+  if(!groups.children.length)add(groups,'p','Independent artists');
+  const cards=clear('proposals');
+  const proposals=Object.values(w.proposals).sort((a,b)=>b.revision-a.revision);
+  el('pending').textContent=proposals.filter(p=>p.state==='pending').length+' pending';
+  for(const p of proposals){
+    if(p.state==='published'){selected.delete(p.id);continue}
+    const box=item(cards,p.why,p.author+' · '+p.state+' · '+p.changed_pixels+' px',color(p.author));
+    const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(p.id);
+    check.setAttribute('aria-label','Select '+p.id);box.prepend(check);
+    check.onchange=()=>{if(check.checked)selected.add(p.id);else selected.delete(p.id);selectProposals()};
+    for(const r of p.reviews)add(box,'p',r.author+' · '+r.why);
+    control(box,'Preview',()=>proof([p.id]));
+    if(edit&&['pending','approved'].includes(p.state))
+      for(const [label,decision] of [['Approve','approved'],['Revise','changes'],['Reject','rejected']]){
+        if(p.state===decision)continue;
+        control(box,label,()=>{
+          const why=prompt(label+' · Reason',decision==='approved'?'Approved in visual review':'');
+          if(why)write({kind:'review',decision,why,id:p.id});
+        });
+      }
+  }
+  if(!cards.children.length)add(cards,'p','No proposals to review.');
+  for(const id of selected)if(!w.proposals[id])selected.delete(id);
+  selectProposals();
+  const links=clear('links');
+  for(const [path,rule] of Object.entries(board.rules))if(rule.link)add(links,'p',rule.link.source+' → '+path);
+  for(const obj of Object.values(w.objects))item(links,obj.name,[...obj.paths,...(obj.watch||[])].join(' · '));
+  const notes=clear('discussion');
+  for(const p of Object.values(w.threads).flat().sort((a,b)=>b.revision-a.revision)){
+    item(notes,p.author+' · '+p.thread,p.body,color(p.author));
+  }
+  if(!notes.children.length)add(notes,'p','Notes can follow a selected pixel.');
+}
+el('newTask').onsubmit=async e=>{
+  e.preventDefault();const field=e.target.elements[0];
+  if(await write({kind:'task',title:field.value,id:'task-'+(board.version+1),...anchor}))field.value='';
+};
+el('comment').onsubmit=async e=>{
+  e.preventDefault();const field=e.target.elements[0],body=field.value;
+  const mentions=[...new Set([...body.matchAll(/@([\w.-]+)/g)].map(m=>m[1]))];
+  if(await write({kind:'comment',thread:anchor?.path||'Canvas',body,mentions,...anchor}))field.value='';
+};
+canvas.onclick=async e=>{
+  if(!desk||animated()||historyMode()||!lastPaint)return;
+  const rect=canvas.getBoundingClientRect(),point=[Math.floor((e.clientX-rect.left)*lastPaint.width/rect.width),
+    Math.floor((e.clientY-rect.top)*lastPaint.height/rect.height)];
+  try{
+    const data=await api({kind:'trace',point}),box=clear('focus');
+    anchor={point};if(data.hits.length)anchor.path=data.hits[0].selector;
+    add(box,'p',point.join(', ')+' · rgba('+data.rgba.join(', ')+')');
+    for(const hit of data.hits)item(box,hit.selector,hit.creator+(hit.changes_without?' · visible':''),color(hit.creator));
+    for(const r of data.changes)add(box,'small','r'+r.revision+' · '+(r.parts?.map(p=>p.author).join(', ')||r.author)+' ').style.display='block';
+    if(anchor.path){
+      const local=await api({kind:'focus',path:anchor.path,region:[...point,1,1]});
+      const near=local.nodes?.[anchor.path]?.shapes||[];
+      if(near.length){
+        const list=add(box,'select','');list.setAttribute('aria-label','Anchor to a nearby shape');
+        list.style.maxWidth='100%';list.add(new Option('Anchor to layer',''));
+        for(const s of near.reverse())list.add(new Option(s.sid+' · '+(s.editor||s.creator),s.sid));
+        list.onchange=()=>{if(list.value)anchor.sid=list.value;else delete anchor.sid};
+      }
+    }
+    control(box,'Clear selection',()=>{anchor=null;clear('focus')});
+  }catch(e){notifyError(e)}
+};
+async function syncDesk(){
+  if(!desk)return;
+  peers();
+  if(state.version===undefined){
+    if(!board)el('notice').textContent='Start a shared edit to open the studio.';
+    return;
+  }
+  if(boardStamp===state.stamp&&
+       !Object.values(board?.workspace.tasks||{}).some(t=>t.expires*1000<Date.now()))return;
+  try{
+    const stamp=state.stamp;
+    const data=await api({kind:'board'});
+    if(stamp!==state.stamp)return;
+    board=data;boardStamp=stamp;clearPreview();renderDesk();
+  }catch(e){notifyError(e)}
+}
+function toggleDesk(show){
+  desk=show;document.querySelector('main').classList.toggle('open',desk);
+  el('crew').hidden=el('studio').hidden=!desk;el('desk').setAttribute('aria-pressed',desk);
+  syncDesk();overlay();
+}
+el('desk').onclick=()=>toggleDesk(!desk);
+
 poll();setInterval(poll,750);
 </script>
 </html>

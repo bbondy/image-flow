@@ -18,9 +18,12 @@ class Session {
     Json presence(const Json &request) const;
     Json observe(Document &doc, const Json &request) const;
     Json applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview,
-                   const Json &parts = nullptr, const Json &comparison = nullptr);
+                   const Json &parts = nullptr, const Json &comparison = nullptr, const Json &work = nullptr);
     Json compare(Document &doc, const Json &request, const Json &pending = nullptr) const;
-    Json merge(const Json &request);
+    Json merge(const Json &request, const Json &work = nullptr);
+    Json workspace(Document &doc, const Json &request);
+    Json focus(Document &doc, const Json &request, Json board) const;
+    Json workBoard(const Json &pending = nullptr) const;
     Json trace(Document &doc, const Json &point) const;
     Path snapshot(int revision) const;
     void publish(Json updated);

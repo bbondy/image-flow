@@ -154,6 +154,14 @@ Json Session::trace(Document &doc, const Json &point) const {
         if (parent < 0 || parent >= i) throw std::runtime_error("Invalid revision parent");
         for (int r : rev.value("removed", std::vector<int>{}))
             removed.insert(r);
+        if (rev.contains("bounds")) {
+            auto &b = rev.at("bounds");
+            if (b.is_null() || x < b.at(0) || y < b.at(1) ||
+                x - b.at(0).get<int>() >= b.at(2) || y - b.at(1).get<int>() >= b.at(3)) {
+                i = parent;
+                continue;
+            }
+        }
         auto before = sample(loadDocumentIFLOW(snapshot(parent).string()), x, y);
         if (before != after) {
             Json change = {{"revision", i},  {"author", rev.at("author")}, {"before", before},
@@ -189,8 +197,9 @@ Json Session::observe(Document &doc, const Json &request) const {
             rebuild = after != 0;
         }
         Json event = {{"revision", cursor}, {"author", rev.at("author")}};
-        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal", "memory", "parts", "studio"})
+        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal", "memory", "parts", "studio", "work"})
             if (rev.contains(key)) event[key] = rev.at(key);
+        if (event.contains("work")) event["work"].erase("ops");
         std::set<std::string> targets, actions;
         for (const auto &op : rev.at("ops")) {
             actions.insert(op.at("action").get<std::string>());
@@ -260,6 +269,7 @@ Json Session::team(const Json &request) {
     }
     auto doc = read();
     auto result = status();
+    if (action == "workspace") return workspace(doc, request);
     if (action == "counterfactual") {
         result["comparison"] = compare(doc, request);
         return result;

@@ -132,6 +132,16 @@ Json Session::presence(const Json &request) const {
             throw std::runtime_error("Invalid author, intent or TTL");
         if (intent.empty()) peers.erase(author);
         else peers[author] = {{"intent",intent},{"expires",now+ttl.get<int>()},{"head",log.at("head")}};
+        if (!intent.empty()) {
+            for (auto key : {"point","region"}) if (request.contains(key)) {
+                auto coords = request.at(key);
+                if (!coords.is_array() || coords.size() != (key == std::string("point") ? 2 : 4))
+                    throw std::runtime_error("Invalid cursor or selection");
+                for (auto &c : coords)
+                    if (!c.is_number_integer() || c < 0 || c > INT_MAX) throw std::runtime_error("Invalid coordinate");
+                peers[author][key] = coords;
+            }
+        }
         saveJson(path,peers);
     }
     return peers;
@@ -233,7 +243,7 @@ Json summaries(const Document &doc) {
 }
 
 Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview, const Json &parts,
-                              const Json &comparison) {
+                              const Json &comparison, const Json &work) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
     if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
     auto doc = read();
@@ -255,6 +265,7 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
                 if (it != op.params.end() && it->second != "/")
                     it->second = "@" + resolveNodePath(doc, it->second).id();
             }
+            doc.m_shapeKey = "r" + std::to_string(log.at("revisions").size()) + "_" + std::to_string(changes.size());
             applyDocumentOperation(doc, op, {});
             syncRules(doc);
             if (op.params.count("index")) {
@@ -274,6 +285,7 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
     Json revision = {{"author", author}, {"firstId", firstId},
                      {"anchors", std::move(anchors)}, {"ops", std::move(changes)}};
     if (!parts.is_null()) revision["parts"] = parts;
+    if (!work.is_null()) revision["work"] = work;
     if (preview) {
         auto before = read();
         auto result = status();
@@ -284,7 +296,7 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
         else if (!reservations().empty())
             for (const auto &item : parts) checkReservations(before, doc, item.at("author"));
         result["before"] = checkRules(before, false);
-        result["impact"] = editFeedback(before, doc, "");
+        result["impact"] = editFeedback(before, doc, "", !work.is_null());
         result["nodes"] = Json::diff(summaries(before), summaries(doc));
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
         if (!comparison.is_null()) result["comparison"] = compare(doc, comparison, revision);
@@ -294,7 +306,25 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
 }
 
 Json Session::commit(Document &doc, Json revision) {
+    // A board-only event changes no project bytes. The atomic index rename
+    // is its entire publication. Do not generate another delta or three PNGs.
+    if (revision.contains("work") && revision.at("ops").empty()) {
+        auto next = log;
+        auto parent = log.at("head").get<int>();
+        auto &revs = next.at("revisions");
+        revision.update({{"parent",parent},{"depth",revs.at(parent).value("depth",0)},
+                         {"storage","unchanged"},{"bounds",nullptr},{"changed_pixels",0}});
+        next["head"] = revs.size();
+        next["version"] = log.at("version").get<int>()+1;
+        revs.push_back(std::move(revision));
+        saveJson(dir / "index.json",next);
+        log = std::move(next);
+        auto result = status();
+        result["feedback"] = {{"changed_pixels",0},{"bounds",nullptr}};
+        return result;
+    }
     bool painting = !revision.contains("signal") && !revision.contains("memory") && !revision.contains("studio");
+    if (revision.contains("removed") || revision.contains("work")) workBoard(revision);
     auto checks = checkRules(doc, painting);
     auto decisions = evaluate(doc, painting || revision.contains("memory"), revision);
     auto board = studio(doc, revision);
@@ -310,6 +340,21 @@ Json Session::commit(Document &doc, Json revision) {
     if (!revision.contains("parts")) checkReservations(before, doc, revision.at("author"));
     else if (!reservations().empty())
         for (const auto &item : revision.at("parts")) checkReservations(before, doc, item.at("author"));
+    // Persist indirect pose changes (link followers and automatic repairs)
+    // alongside explicit targets for task invalidation and rebasing.
+    if (!doc.rules.empty() || !before.rules.empty()) {
+        auto prior = summaries(before);
+        auto current = summaries(doc);
+        for (auto &item : current.items()) {
+            auto &path = item.key();
+            if (!prior.contains(path)) continue;
+            for (auto field : {"offset","matrix","opacity"})
+                if (item.value().at(field) != prior.at(path).at(field)) {
+                    revision["affected"].push_back(path);
+                    break;
+                }
+        }
+    }
     auto feedback = editFeedback(before, doc, (dir / std::to_string(id)).string());
     revision["changed_pixels"] = feedback.at("changed_pixels");
     revision["bounds"] = feedback.at("bounds");
@@ -398,6 +443,7 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
                     }
                     op.params["index"] = std::to_string(index);
                 }
+                doc.m_shapeKey = "r" + std::to_string(i) + "_" + key;
                 applyDocumentOperation(doc, op, {});
                 syncRules(doc);
             }

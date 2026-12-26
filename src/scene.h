@@ -5,7 +5,7 @@
 std::vector<const LayerNode *> visibleLayers(const LayerGroup &group);
 
 bool pixelChanged(PixelRGBA8 a, PixelRGBA8 b);
-nlohmann::json editFeedback(const Document &before, const Document &after, const std::string &prefix);
+nlohmann::json editFeedback(const Document &before, const Document &after, const std::string &prefix, bool images = false);
 
 // Operates on an isolated document so preview visibility never reaches disk.
 nlohmann::json inspectScene(Document &doc, const nlohmann::json &options, const std::string &thumbnail);

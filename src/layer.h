@@ -215,8 +215,11 @@ public:
     const LayerGroup& rootGroup() const;
 
     ImageBuffer composite(const Layer* only = nullptr, std::size_t first = 0) const;
+    ImageBuffer compositeRegion(int x, int y, int w, int h, const Layer* only = nullptr) const;
     // Serialized, versioned with the layer tree so branches retain their rules.
     std::string rules;
+    const std::string& shapeKey() const { return m_shapeKey; }
+    const std::string& author() const { return m_author; }
     void resizeCanvas(int width, int height);
 
     // New subtrees get fresh identities. Moves preserve their existing identities.
@@ -228,6 +231,7 @@ private:
     int m_height;
     LayerGroup m_root;
     std::uint64_t m_nextId = 1;
+    std::string m_shapeKey;
     std::string m_author = "initial";
     friend class Session;
     friend bool saveDocumentIFLOW(const Document&, const std::string&);

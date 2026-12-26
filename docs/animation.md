@@ -20,6 +20,9 @@ step through that agent’s edits, beginning with the state just before their
 first edit. Each frame shows the whole project at that revision. The colored
 dots in Layers identify original creators. Reset view follows live changes.
 
+Use [Studio](workspace.md) for live cursors, reviews, tasks and discussions. Add
+`--collaborate` to enable local review and task controls.
+
 The viewer binds to `127.0.0.1` and checks for changes every 750 ms.
 Use `--port 0` to pick a free port. Stop it with Ctrl+C.
 

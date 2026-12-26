@@ -60,6 +60,10 @@ void vectorPaint(const Params &p, ImageBuffer &target) {
         svgPath(cr, p.at("d"));
     else
         cairo_rectangle(cr, 0, 0, target.width(), target.height());
+    // Restrict readback to the ink extent. Keep the original coordinate
+    // system for gradients, clipping and Cairo antialiasing.
+    double left, top, right, bottom;
+    cairo_path_extents(cr, &left, &top, &right, &bottom);
     if (p.count("stops")) {
         auto a = parseDoublePair(get(p, "from_point", "0,0"));
         auto b = p.count("to_point") ? parseDoublePair(p.at("to_point"))
@@ -117,11 +121,22 @@ void vectorPaint(const Params &p, ImageBuffer &target) {
             auto dash = list(p.at("dash"), 0.01, 100000);
             cairo_set_dash(cr, dash.data(), dash.size(), std::stod(get(p, "dash_offset", "0")));
         }
+        double x0, y0, x1, y1;
+        cairo_stroke_extents(cr, &x0, &y0, &x1, &y1);
+        left = std::min(left, x0);
+        top = std::min(top, y0);
+        right = std::max(right, x1);
+        bottom = std::max(bottom, y1);
         cairo_stroke(cr);
     }
-    for (int y = 0; y < target.height(); ++y) {
+    surface.check();
+    const int x0 = std::clamp(std::floor(left)-1, 0., double(target.width()));
+    const int x1 = std::clamp(std::ceil(right)+1, 0., double(target.width()));
+    const int y0 = std::clamp(std::floor(top)-1, 0., double(target.height()));
+    const int y1 = std::clamp(std::ceil(bottom)+1, 0., double(target.height()));
+    for (int y = y0; y < y1; ++y) {
         auto *row = surface.row(y);
-        for (int x = 0; x < target.width(); ++x) {
+        for (int x = x0; x < x1; ++x) {
             std::uint32_t v;
             std::memcpy(&v, row + 4 * x, 4);
             unsigned alpha = v >> 24;

@@ -188,6 +188,9 @@ void writeGroup(std::ostream &out, const LayerGroup &group, bool strict) {
                     Operation op;
                     op.action = entry.at("action");
                     entry.erase("action");
+                    entry.erase("sid");
+                    entry.erase("creator");
+                    entry.erase("editor");
                     op.params = entry.get<Params>();
                     op.params["path"] = "@" + id;
                     validateOperation(op);

@@ -146,7 +146,7 @@ Transform2D combineTransform(const Transform2D& parent, int offsetX, int offsetY
     return combined;
 }
 
-void compositeLayerOnto(ImageBuffer& out, const Layer& layer, const Transform2D& parentTransform) {
+void compositeLayerOnto(ImageBuffer& out, const Layer& layer, const Transform2D& parentTransform, int x, int y) {
     if (!layer.visible() || layer.opacity() <= 0.0f) {
         return;
     }
@@ -179,10 +179,10 @@ void compositeLayerOnto(ImageBuffer& out, const Layer& layer, const Transform2D&
     int endX = static_cast<int>(std::ceil(maxX));
     int endY = static_cast<int>(std::ceil(maxY));
 
-    startX = std::max(startX, 0);
-    startY = std::max(startY, 0);
-    endX = std::min(endX, out.width());
-    endY = std::min(endY, out.height());
+    startX = std::max(startX, x);
+    startY = std::max(startY, y);
+    endX = std::min(endX, x + out.width());
+    endY = std::min(endY, y + out.height());
 
     for (int dy = startY; dy < endY; ++dy) {
         for (int dx = startX; dx < endX; ++dx) {
@@ -194,7 +194,7 @@ void compositeLayerOnto(ImageBuffer& out, const Layer& layer, const Transform2D&
             }
 
             const PixelRGBA8& src = layer.image().getPixel(sx, sy);
-            PixelRGBA8 dst = out.getPixel(dx, dy);
+            PixelRGBA8 dst = out.getPixel(dx - x, dy - y);
 
             float opacityScale = layer.opacity();
             if (layer.hasMask()) {
@@ -202,7 +202,7 @@ void compositeLayerOnto(ImageBuffer& out, const Layer& layer, const Transform2D&
             }
 
             compositePixel(dst, src, layer.blendMode(), opacityScale);
-            out.setPixel(dx, dy, dst);
+            out.setPixel(dx - x, dy - y, dst);
         }
     }
 }
@@ -218,10 +218,10 @@ void compositeBufferOnto(ImageBuffer& out, const ImageBuffer& src, BlendMode mod
     }
 }
 
-void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2D& parentTransform, const Layer* only) {
+void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2D& parentTransform, const Layer* only, int x = 0, int y = 0) {
     if (node.isLayer()) {
         if (only && &node.asLayer() != only) return;
-        compositeLayerOnto(out, node.asLayer(), parentTransform);
+        compositeLayerOnto(out, node.asLayer(), parentTransform, x, y);
         return;
     }
 
@@ -234,7 +234,7 @@ void compositeNodeOnto(ImageBuffer& out, const LayerNode& node, const Transform2
     const Transform2D groupTransform = combineTransform(parentTransform, group.offsetX(), group.offsetY(), group.transform());
 
     for (std::size_t i = 0; i < group.nodeCount(); ++i) {
-        compositeNodeOnto(groupSurface, group.node(i), groupTransform, only);
+        compositeNodeOnto(groupSurface, group.node(i), groupTransform, only, x, y);
     }
 
     compositeBufferOnto(out, groupSurface, group.blendMode(), group.opacity());
@@ -759,6 +759,15 @@ void Document::resizeCanvas(int width, int height) {
     checkedPixelCount(width, height, "canvas");
     m_width = width;
     m_height = height;
+}
+
+ImageBuffer Document::compositeRegion(int x, int y, int w, int h, const Layer* only) const {
+    if (w <= 0 || h <= 0 || x < 0 || y < 0 || x > m_width - w || y > m_height - h)
+        throw std::runtime_error("Region outside canvas");
+    ImageBuffer out(w, h);
+    for (std::size_t i = 0; i < m_root.nodeCount(); ++i)
+        compositeNodeOnto(out, m_root.node(i), Transform2D::identity(), only, x, y);
+    return out;
 }
 
 ImageBuffer Document::composite(const Layer* only, std::size_t first) const {

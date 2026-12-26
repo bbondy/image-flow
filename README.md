@@ -4,6 +4,13 @@ Draw and edit layered images from the command line. Agents can share an
 `.iflow` project, [publish their plans](docs/studio.md) and compare a scene
 with and without a proposed layer before committing it.
 
+[Open the collaboration workspace](docs/workspace.md) to edit individual shapes,
+review visual proposals, subscribe to changes and delegate tasks.
+
+[![Gyre, a school of 100 koi](samples/gyre.png)](docs/workspace.md)
+
+[Reproduce Gyre](docs/benchmarks.md#gyre) · [Renderer and artist policies](benchmarks/gyre.py)
+
 <p align="center">
   <img src="tests/fixtures/dusk.png" width="48%" alt="Dusk over a mountain lake">
   <img src="samples/lantern-bay.gif" width="50%" alt="Lantern Bay, a lakeside village drawn in 30 steps by Codex agents">
