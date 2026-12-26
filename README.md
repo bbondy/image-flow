@@ -17,20 +17,6 @@ with and without a proposed layer before committing it.
 
 [100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial) · [What changed when artists shared plans](benchmarks/runs/studio/)
 
-<p align="center">
-  <img src="benchmarks/runs/direction/crew.png" width="49%" alt="Sky ferry by 30 artists and one director">
-  <img src="benchmarks/runs/direction/solo.png" width="49%" alt="Sky ferry by a single artist">
-</p>
-
-[The last sky ferry · 30 artists and one director vs. one artist](benchmarks/runs/direction/) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet) · [What seven specialists changed in two rounds of review](benchmarks/runs/atelier/)
-
-<p align="center">
-  <a href="benchmarks/runs/atelier/solo.png"><img src="benchmarks/runs/atelier/solo.png" width="49%" alt="The moonlit sky ferry by one artist"></a>
-  <a href="benchmarks/runs/evolution/evolved.png"><img src="benchmarks/runs/evolution/evolved.png" width="49%" alt="The sky ferry with a brighter lantern and the sailboat reflected in the water"></a>
-</p>
-
-[Moonlit ferry · 30 proposed edits, two kept](benchmarks/runs/evolution/) · [With starlit spray](benchmarks/runs/evolution/spray.png)
-
 ## Try it
 
 [Install the build dependencies](docs/build.md), then render Dusk.
@@ -50,4 +36,4 @@ Open the printed URL. In another terminal, move the moon and watch the preview u
 ```
 
 [CLI reference](docs/cli.md) · [Drawing](docs/drawing.md) · [Animation and viewer](docs/animation.md) ·
-[Shared edits and history](docs/sessions.md) · [Agent collaboration](docs/team.md) · [Independent workers](docs/workers.md) · [Compact JSON](docs/agents.md#compact-shapes) · [Inspection and MCP](docs/agents.md) · [SVG rendering](docs/cli.md#svg-rendering) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)
+[Shared edits and history](docs/sessions.md) · [Agent collaboration](docs/team.md) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet) · [Independent workers](docs/workers.md) · [Compact JSON](docs/agents.md#compact-shapes) · [Inspection and MCP](docs/agents.md) · [SVG rendering](docs/cli.md#svg-rendering) · [SVG editing](docs/cli.md#svg-import) · [Benchmarks](docs/benchmarks.md)
