@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Firefly Express · image-flow</title>
+<style>
+:root{color-scheme:dark;--gold:#ffb568;--cream:#fff2cf;--aqua:#64d4cc;--line:#343c5a;--body:#c4cee9}
+*{box-sizing:border-box}
+body{background:#0d1125;color:var(--cream);margin:0 auto;padding:24px 3vw 40px;max-width:1800px;font:16px/1.5 system-ui}
+header,nav,.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1,h2{margin:4px 0;font:normal clamp(36px,4vw,60px)/1.12 Georgia;letter-spacing:-.025em}
+h2{font-size:clamp(24px,2vw,34px)}
+small{font:600 12px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+b{color:var(--aqua)}
+button,select{background:#181e39;color:var(--cream);border:1px solid #485376;cursor:pointer;border-radius:22px;padding:9px 16px;font:500 14px system-ui}
+button:hover,button:focus-visible,select:focus-visible{border-color:var(--aqua)}
+button:disabled{opacity:.5}
+nav{padding:14px 0;margin-top:10px;border-block:1px solid var(--line)}
+input{min-width:140px;flex:1;accent-color:var(--aqua);cursor:pointer}
+time{font-variant-numeric:tabular-nums}
+main,section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4vw;margin-top:20px}
+img{display:block;width:100%;aspect-ratio:1.5;background:#191e38}
+a{display:block;cursor:zoom-in;margin:12px 0}
+p,.stats{color:var(--body);margin:6px 0;font-size:15px}
+section{border-top:1px solid var(--line);padding-top:18px}
+#graph{display:block;width:100%;max-height:390px;margin:8px auto}
+#graph g{cursor:pointer}
+#stream{max-height:420px;overflow:auto;margin-top:6px;padding-right:8px}
+#stream div{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#stream button{padding:3px 10px;margin-right:8px}
+#stream em{font:14px system-ui;color:var(--gold)}
+#stream p{margin-bottom:0}
+#stream b{font-size:14px}
+#stream span{color:#90a4cc;font-size:13px}
+#info{max-width:65ch}
+[hidden]{display:none!important}
+@media(max-width:850px){main,section{grid-template-columns:1fr}body{padding:15px 4vw}button,select{padding:8px 12px}nav{gap:6px}input{order:4;flex-basis:100%}.stats{font-size:14px}#graph{max-height:320px}}
+</style>
+<header><div><small>Image-flow &nbsp; / &nbsp; Open studio</small><h1>The Firefly Express</h1></div><b id="state"></b></header>
+<p>One brief, two blank canvases. Each side has 12 minutes and 24,000 output tokens.</p>
+<nav><button id="play">Play</button><time></time><input aria-label="Timeline" type="range" min="0" value="0"><button id="latest">Latest</button></nav>
+<main></main>
+<template><article><div class="bar"><h2></h2><b></b></div><a target="_blank" rel="noopener"><img></a><p class="stats"></p></article></template>
+<section>
+<div><div class="bar"><h2>Peer network</h2><button id="clear">All peers</button></div>
+<svg id="graph" viewBox="0 0 460 400" aria-label="Peer connections"></svg>
+<p><b>Teal</b> links show addresses and mentions. <span style="color:var(--gold)">Gold</span> links show edits to another peer’s layer. Select a peer to inspect their activity.</p>
+<p id="info"></p></div>
+<div><div class="bar"><h2>Public board</h2><select aria-label="Filter by peer"><option value="0">All peers</option></select></div><div id="stream"></div></div>
+</section>
+<script>
+const q=s=>document.querySelector(s), fmt=n=>n.toLocaleString('en-US'), groups=['team','solo']
+let data,steps=[],follow=true,timer=null,peer=0
+const cards=groups.map((name,i)=>{
+ const card=q('template').content.firstElementChild.cloneNode(true)
+ q('main').append(card)
+ card.querySelector('h2').textContent=i?'One artist':'30 peers'
+ card.querySelector('img').alt='The Firefly Express · '+name
+ return card
+})
+for(let i=1;i<=30;i++)q('select').add(new Option('Peer '+i,i))
+function filter(n){peer=n;q('select').value=n;paint()}
+q('select').onchange=()=>filter(+q('select').value)
+q('#clear').onclick=()=>filter(0)
+function clock(n){n=Math.round(n);return Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s'}
+function network(rows){
+ const pos=n=>[230+185*Math.sin((n-1)*Math.PI/15),200-179*Math.cos((n-1)*Math.PI/15)]
+ const active=new Set(rows.map(e=>e.id)), edges=[]
+ let markup=''
+ for(const row of rows){
+  for(const kind of ['refs','shared'])for(const other of row[kind]){
+   if(other===row.id)continue
+   edges.push([row.id,other])
+   const [x,y]=pos(row.id),[u,v]=pos(other)
+   const on=!peer||[row.id,other].includes(peer)
+   markup+='<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+(kind==='refs'?'#64d4cc':'#ffb568')+'" stroke-width="'+(on?1.8:1)+'" opacity="'+(on?.75:.09)+'"/>'
+  }
+ }
+ for(let n=1;n<=30;n++){
+  const [x,y]=pos(n)
+  const linked=peer===n||edges.some(pair=>pair.includes(peer)&&pair.includes(n))
+  markup+='<g data-id="'+n+'" transform="translate('+x+' '+y+')"><circle r="15" stroke="'+(linked?'#ffb568':active.has(n)?'#64d4cc':'#465274')+'" fill="'+(peer===n?'#ffb568':'#161c35')+'"/><text text-anchor="middle" y="5" font-size="14" fill="'+(peer===n?'#101327':'#fff2cf')+'">'+n+'</text></g>'
+ }
+ q('#graph').innerHTML=markup
+ q('#graph').querySelectorAll('g').forEach(g=>g.onclick=()=>filter(+g.dataset.id))
+ q('#info').textContent=active.size+' participants · '+rows.filter(e=>e.say).length+' messages · '+edges.length+' links'
+ const stream=q('#stream')
+ stream.replaceChildren()
+ for(const e of [...rows].reverse()){
+  if(peer && peer!==e.id && !e.refs.includes(peer) && !e.shared.includes(peer))continue
+  const box=document.createElement('div')
+  const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;box.append(el);return el}
+  add('button','Peer '+e.id).onclick=()=>filter(e.id)
+  add('span','Turn '+e.turn+' · '+clock(e.seconds))
+  if(e.say)add('p',e.say)
+  if(e.changed.length)add('b','Edited '+e.changed.join(', '))
+  if(e.error)add('em','  '+e.error)
+  if(!e.say&&!e.changed.length&&!e.error)add('span',' · Passed')
+  stream.append(box)
+ }
+ stream.scrollTop=0
+}
+function paint(){
+ const t=steps[+q('input').value]||0
+ q('time').textContent=clock(t)+' / '+clock(steps.at(-1)||0)
+ groups.forEach((group,i)=>{
+  const list=data[group].filter(s=>s.seconds<=t),s=list.at(-1)
+  const card=cards[i],a=card.querySelector('a'),img=a.querySelector('img')
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">'+(s?.image||[]).map(k=>data.bank[k]).join('')+'</svg>'
+  if(img.dataset.batch!==String(list.length)){
+   if(img.src)URL.revokeObjectURL(img.src)
+   img.dataset.batch=list.length
+   img.src=a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+  }
+  card.querySelector('b').textContent=s?'Turn '+s.turn+' / 3':'Awaiting first submission'
+  const rows=list.flatMap(step=>step.reports.map(e=>({...e,turn:step.turn,seconds:step.seconds})))
+  card.querySelector('.stats').textContent=(s?.image.length||0)+' layers · '+(s?.shapes||0)+' shapes · '+fmt(rows.reduce((n,e)=>n+e.tokens,0))+' output tokens'
+  if(!i)network(rows)
+ })
+}
+function stop(){clearInterval(timer);timer=null;q('#play').textContent='Play'}
+q('#play').onclick=()=>{
+ if(timer){stop();return}
+ follow=false
+ if(+q('input').value===steps.length-1)q('input').value=0
+ paint();q('#play').textContent='Pause'
+ timer=setInterval(()=>{q('input').stepUp();paint();if(+q('input').value===steps.length-1)stop()},850)
+}
+q('#latest').onclick=()=>{stop();follow=true;q('input').value=steps.length-1;paint()}
+q('input').oninput=()=>{stop();follow=false;paint()}
+function show(snapshot){
+ data=snapshot
+ steps=[0,...new Set([...data.team,...data.solo].map(s=>s.seconds))].sort((a,b)=>a-b)
+ q('input').max=steps.length-1
+ if(follow)q('input').value=steps.length-1
+ q('#state').textContent=data.done?'Replay':'Live · '+data.team.length+' / 30 batches'
+ if(follow||data.done)paint()
+}
+function load(){
+ const tag=document.createElement('script')
+ tag.src='timeline.js?'+Date.now()
+ tag.onload=tag.onerror=()=>{tag.remove();if(!data?.done)setTimeout(load,5000)}
+ document.body.append(tag)
+}
+load()
+</script>
+</html>

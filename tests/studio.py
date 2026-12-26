@@ -49,6 +49,30 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_peer_canvas(self):
+        from benchmarks.commons import accept, ordered, references, schedule
+
+        def put(name, z):
+            return dict(put=[dict(id=name, z=z, shapes=[[1, 7, 2, 3, 4]])])
+
+        canvas = {}
+        accept(canvas, {}, put("b", 4))
+        accept(canvas, {}, put("a", 4))
+        self.assertEqual([l["id"] for l in ordered(canvas)], ["a", "b"])
+        snapshot = canvas.copy()
+        accept(canvas, snapshot, dict(add=[dict(id="b", shapes=[[1, 8, 3, 4, 1]])]))
+        self.assertEqual(len(snapshot["b"]["shapes"]), 1)
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            accept(canvas, snapshot, dict(drop=["b", "a"]))
+        self.assertEqual(len(canvas), 2)
+        accept(canvas, snapshot, dict(drop=["a"]))
+        self.assertEqual(list(canvas), ["b"])
+        self.assertEqual(references(dict(say="#4, @5 and peer 26. x=410", to=[5, 11])), [4, 5, 11, 26])
+        for r in (1, 2, 3):
+            self.assertEqual(
+                sorted(i for k, ids in schedule(True) if k == r for i in ids), list(range(1, 31))
+            )
+
     def test_evolution_archive(self):
         from benchmarks.evolution import OUT, playback, LIMIT, apply, variants
         from benchmarks.atelier import count, focus
