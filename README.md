@@ -17,6 +17,13 @@ with and without a proposed layer before committing it.
 
 [100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial) · [What changed when artists shared plans](benchmarks/runs/studio/)
 
+<p align="center">
+  <img src="benchmarks/runs/direction/crew.png" width="49%" alt="Sky ferry by 30 artists and one director">
+  <img src="benchmarks/runs/direction/solo.png" width="49%" alt="Sky ferry by a single artist">
+</p>
+
+[The last sky ferry · 30 artists and one director vs. one artist](benchmarks/runs/direction/) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet)
+
 ## Try it
 
 [Install the build dependencies](docs/build.md), then render Dusk.

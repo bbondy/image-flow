@@ -17,7 +17,7 @@ article{min-width:0}
 .bar{padding:15px 0 12px}
 button,a{color:var(--ink);font:500 14px system-ui;cursor:pointer}
 button{border:1px solid #555c79;padding:10px 16px;background:transparent;border-radius:30px}
-button:hover,button:focus-visible{border-color:var(--aqua);color:var(--aqua)}
+button[aria-pressed=true],button:hover,button:focus-visible{border-color:var(--aqua);color:var(--aqua)}
 #reveal{background:var(--ink);color:#101535;border:0;padding:13px 21px}
 img{display:block;width:100%;aspect-ratio:3/2;background:#1e2341}
 .art{display:block;cursor:zoom-in}
@@ -56,6 +56,10 @@ footer p{max-width:none}
         <legend><span class="bar"><strong></strong><label><input type="checkbox"> Isolate layer</label></span></legend>
         <input type="range" min="1" step="1" aria-label="Show layers through">
         <select aria-label="Select a layer"></select>
+        <div class="bar" hidden>
+          <button class="handoff" aria-pressed="false">Layer + shared outlines</button>
+          <button class="next" hidden>Next handoff →</button>
+        </div>
         <p class="detail"></p>
         <nav><a class="svg" download>Full SVG ↓</a><a class="png" download>Full PNG ↓</a><button class="reset">Show all</button></nav>
       </fieldset>
@@ -106,22 +110,40 @@ function printPanel(key, letter) {
     const groups = Array.from(doc.documentElement.children)
     range.max = layers.length
     layers.forEach((l,i) => select.add(new Option((i+1) + '. ' + l.role, i+1)))
+    const handoff = find('.handoff'), next = find('.next')
+    const connected = layers.flatMap((l,i) => l.refs.length ? [i+1] : [])
+    handoff.parentElement.hidden = !connected.length
+    function trace(enabled) {
+      handoff.setAttribute('aria-pressed', String(enabled))
+      next.hidden = !enabled
+    }
     let previous
     function update(value) {
       const n = Number(value), l = layers[n-1]
       select.value = range.value = n
       find('strong').textContent = 'Layer ' + n + ' / ' + layers.length + ' · ' + l.count + ' shapes'
-      const refs = l.refs.map(j => layers[j-1].role).join(', ')
-      find('.detail').textContent = [l.idea, l.why, refs && 'Used the outline of ' + refs + '.'].filter(Boolean).join(' ')
-      groups.forEach((g,i) => g.setAttribute('display', (isolate.checked ? i+1 === n : i < n) ? 'inline' : 'none'))
+      if (!l.refs.length) trace(false)
+      const refs = l.refs.map(j => '#' + j + ' ' + layers[j-1].role).join(', ')
+      find('.detail').textContent = [refs && 'Shared with this artist — ' + refs + '.', l.idea, l.why].filter(Boolean).join(' ')
+      groups.forEach((g,i) => {
+        const visible = !next.hidden ? i+1 === n || l.refs.includes(i+1) : isolate.checked ? i+1 === n : i < n
+        g.setAttribute('display', visible ? 'inline' : 'none')
+      })
       if (previous) URL.revokeObjectURL(previous)
       previous = file(new XMLSerializer().serializeToString(doc))
       picture(previous)
     }
     range.oninput = () => update(range.value)
     select.onchange = () => update(select.value)
-    isolate.onchange = () => update(range.value)
-    find('.reset').onclick = () => { isolate.checked = false; update(layers.length) }
+    isolate.onchange = () => { trace(false); update(range.value) }
+    handoff.onclick = () => {
+      trace(next.hidden)
+      isolate.checked = false
+      const n = Number(range.value)
+      update(connected.includes(n) ? n : connected[0])
+    }
+    next.onclick = () => update(connected.find(i => i > Number(range.value)) || connected[0])
+    find('.reset').onclick = () => { trace(false); isolate.checked = false; update(layers.length) }
     update(layers.length)
   }
 }
