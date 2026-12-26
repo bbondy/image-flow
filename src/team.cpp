@@ -158,7 +158,7 @@ Json Session::trace(Document &doc, const Json &point) const {
         if (before != after) {
             Json change = {{"revision", i},  {"author", rev.at("author")}, {"before", before},
                            {"after", after}, {"ops", rev.at("ops")},       {"undone", removed.count(i) != 0}};
-            for (auto key : {"removed", "repairs"})
+            for (auto key : {"removed", "repairs", "parts"})
                 if (rev.contains(key)) change[key] = rev.at(key);
             events.push_back(std::move(change));
         }
@@ -189,7 +189,7 @@ Json Session::observe(Document &doc, const Json &request) const {
             rebuild = after != 0;
         }
         Json event = {{"revision", cursor}, {"author", rev.at("author")}};
-        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal", "memory"})
+        for (auto key : {"time", "bounds", "changed_pixels", "repairs", "removed", "signal", "memory", "parts"})
             if (rev.contains(key)) event[key] = rev.at(key);
         std::set<std::string> targets, actions;
         for (const auto &op : rev.at("ops")) {
@@ -233,6 +233,7 @@ Json Session::team(const Json &request) {
         result["peers"] = presence(request);
         return result;
     }
+    if (action == "merge") return merge(request);
     if (action == "preview") {
         std::istringstream input(request.at("ops").dump());
         auto ops = readJsonOps(input, "ops");

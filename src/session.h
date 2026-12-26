@@ -15,7 +15,8 @@ class Session {
     Json recall(const Json &request) const;
     Json presence(const Json &request) const;
     Json observe(Document &doc, const Json &request) const;
-    Json applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview);
+    Json applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview, const Json &parts = nullptr);
+    Json merge(const Json &request);
     Json trace(Document &doc, const Json &point) const;
     Path snapshot(int revision) const;
     void publish(Json updated);

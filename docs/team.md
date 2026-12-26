@@ -213,3 +213,32 @@ Send `{"action":"recall","id":"lamp","path":"@wall","parameters":{"x":10}}`.
 The result includes the attributed source and an `ops` block for preview
 or edit. Parameters replace whole values only. Remember an improved version
 under the same ID to change future uses. Existing drawings stay as drawn.
+
+## Test and publish a joint edit
+
+```json
+{"action":"merge","expect":7,"parts":[
+  {"author":"ada","why":"Extend the grove","ops":[
+    {"action":"set-layer","path":"@trees","offset":[20,0]}]},
+  {"author":"lee","why":"Keep the path clear","ops":[
+    {"action":"set-layer","path":"@trail","offset":[50,0]}]}
+]}
+```
+
+The default is a dry run. Inspect `individual`, then `ok` and the combined
+impact. When only the combination fails, `conflict.only_together` is true.
+`conflict.parts` gives zero-based indices after dropping edits that did not
+affect the failure in one backwards pass. This is one witness, potentially
+among several. A successful joint edit with a failing solo trial sets
+`requires_joint_edit`. Check the individual errors to distinguish missing
+dependencies from visual conflicts. The renderer checks explicit rules
+and decisions, so subjective clashes still need review.
+
+Send the same parts with `apply:true` and the preview's `expect` version
+to commit once. Check `applied` even on a successful CLI exit. A rejected
+trial leaves history untouched. Parts run in array order, use stable
+selectors and cannot access files. Each contributor must be allowed to
+change the combined footprint under active reservations. History and
+pixel traces include operation ranges and reasons. Undoing any contributor
+removes the entire joint revision. Default limit 12 parts. Set
+`analyze:false` for up to 128 parts without solo and subset trials.

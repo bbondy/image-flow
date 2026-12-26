@@ -232,7 +232,7 @@ Json summaries(const Document &doc) {
 }
 }
 
-Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview) {
+Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview, const Json &parts) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
     if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
     auto doc = read();
@@ -241,7 +241,10 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
     doc.m_nextId = std::max(doc.m_nextId, log.value("nextId", std::uint64_t{1}));
     const auto firstId = doc.m_nextId;
     Json changes = Json::array(), anchors = Json::object();
+    size_t part = 0;
     for (auto op : ops) {
+        if (!parts.is_null() && part < parts.size() && parts.at(part).at("start") == changes.size())
+            doc.m_author = parts.at(part++).at("author");
         try {
             if (op.action == "emit" || op.action == "frame" || op.action == "keyframe")
                 throw std::runtime_error("Output operations require ops");
@@ -272,17 +275,19 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
         auto result = status();
         result.update(checkRules(doc, true));
         result.update(evaluate(doc, true));
-        checkReservations(before, doc, author);
+        if (parts.is_null()) checkReservations(before, doc, author);
+        else if (!reservations().empty())
+            for (const auto &item : parts) checkReservations(before, doc, item.at("author"));
         result["before"] = checkRules(before, false);
         result["impact"] = editFeedback(before, doc, "");
         result["nodes"] = Json::diff(summaries(before), summaries(doc));
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
         return result;
     }
-    return commit(doc, {{"author", author},
-                        {"firstId", firstId},
-                        {"anchors", std::move(anchors)},
-                        {"ops", std::move(changes)}});
+    Json revision = {{"author", author}, {"firstId", firstId},
+                     {"anchors", std::move(anchors)}, {"ops", std::move(changes)}};
+    if (!parts.is_null()) revision["parts"] = parts;
+    return commit(doc, std::move(revision));
 }
 
 Json Session::commit(Document &doc, Json revision) {
@@ -297,7 +302,9 @@ Json Session::commit(Document &doc, Json revision) {
     if (!saveDocumentIFLOW(doc, (dir / "edit.tmp").string())) throw std::runtime_error("Failed saving edit");
     doc = loadDocumentIFLOW((dir / "edit.tmp").string());
     auto before = read();
-    checkReservations(before, doc, revision.at("author"));
+    if (!revision.contains("parts")) checkReservations(before, doc, revision.at("author"));
+    else if (!reservations().empty())
+        for (const auto &item : revision.at("parts")) checkReservations(before, doc, item.at("author"));
     auto feedback = editFeedback(before, doc, (dir / std::to_string(id)).string());
     revision["changed_pixels"] = feedback.at("changed_pixels");
     revision["bounds"] = feedback.at("bounds");
@@ -331,7 +338,10 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
     std::vector<int> removed;
     for (int i : branch) {
         auto &rev = revs.at(i);
-        if (!rev.contains("removed") && rev.at("author") == target && excluded.insert(i).second)
+        bool match = rev.at("author") == target;
+        if (rev.contains("parts"))
+            for (auto &part : rev.at("parts")) match |= part.at("author") == target;
+        if (!rev.contains("removed") && match && excluded.insert(i).second)
             removed.push_back(i);
     }
     if (removed.empty()) throw std::runtime_error("No active edits for " + target);
@@ -343,8 +353,11 @@ Json Session::undoAuthor(const std::string &target, const std::string &author) {
             if (!rev.contains("firstId")) throw std::runtime_error("Legacy edit lacks stable replay IDs");
             doc.m_author = rev.at("author");
             doc.m_nextId = rev.at("firstId");
-            size_t position = 0;
+            size_t position = 0, part = 0;
             for (auto item : rev.at("ops")) {
+                if (rev.contains("parts") && part < rev.at("parts").size() &&
+                    rev.at("parts").at(part).at("start") == position)
+                    doc.m_author = rev.at("parts").at(part++).at("author");
                 auto key = std::to_string(position++);
                 Operation op;
                 op.action = item.at("action");

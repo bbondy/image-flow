@@ -340,6 +340,54 @@ class Workflows(unittest.TestCase):
     def team(self, **request):
         return json.loads(run("team", "--project", self.doc, "--json", "-", data=json.dumps(request)))
 
+    def test_joint_only_and_selective_undo(self):
+        self.edit("--author", "other", "--op", "add-layer id=extra")
+        self.edit("--op", "add-layer id=trail width=20 height=4 fill=255,155,0,255")
+        self.team(action="remember", author="artist", expect=2,
+                  memory=dict(kind="decision", id="route", why="Keep it legible",
+                              check=dict(type="visibility", path="@trail", minimum=0.85)))
+        def tree(who, x):
+            return dict(author=who, why="Plant trees", ops=[
+                dict(action="add-layer", id=who, width=2, height=4, fill=[0,80,0,255]),
+                dict(action="set-layer", path="@"+who, offset=[x,0])])
+        parts = [tree("ada", 0), tree("sky", 34), tree("lee", 5)]
+        result = self.team(action="merge", parts=parts, apply=True, expect=3)
+        self.assertEqual(result["conflict"], dict(parts=[0,2], only_together=True))
+        self.assertFalse(result["applied"])
+        self.assertEqual(self.team()["version"], 3)
+        parts[2]["ops"][1]["offset"] = [21,0]
+        self.assertTrue(self.team(action="merge", parts=parts)["ok"])
+        self.assertEqual(self.team()["version"], 3)
+        self.team(action="merge", parts=parts, apply=True, expect=3)
+        move = lambda who, path, x: dict(author=who, why="clear trail",
+            ops=[dict(action="set-layer", path="@"+path, offset=[x,0])])
+        pair = [move("road", "trail", 1), move("park", "lee", 1)]
+        pair[0]["ops"][0]["offset"] = [20,0]
+        pair[1]["ops"][0]["offset"] = [5,0]
+        # Trail would hit both lee and sky. Moving lee back would block it at the old location.
+        result = self.team(action="merge", parts=pair, apply=True, expect=4)
+        self.assertTrue(result["requires_joint_edit"])
+        self.assertTrue(all(not p["ok"] for p in result["individual"]))
+        self.assertEqual(result["head"], 5)
+        self.assertEqual(self.team(action="trace", point=[5,1])["changes"][-1]["parts"][1]["author"], "park")
+        self.history("--undo-author", "other")
+        nodes = self.team(action="observe")["document"]["root"]["children"]
+        self.assertEqual([n["creator"] for n in nodes][-3:], ["ada","sky","lee"])
+        self.history("--undo-author", "park")
+        self.assertEqual(self.team()["checks"]["route"]["visible"], 0.9)
+
+    def test_merge_guardrails(self):
+        part = dict(author="kim", why="Test", ops=[dict(action="add-layer", id="test")])
+        def reject(**args):
+            return run("team", "--project", self.doc, "--json", "-", fail=True,
+                       data=json.dumps(dict(action="merge", parts=[part], apply=True, **args)))
+        self.assertIn("expect", reject())
+        self.assertIn("Stale", reject(expect=4))
+        part["ops"] = [dict(action="merge-project", file="bad.iflow", id="bad")]
+        self.assertIn("File access", reject(expect=0))
+        part["ops"] = [dict(action="set-layer", path="/0", offset=[1,0])]
+        self.assertIn("stable", reject(expect=0))
+
     def test_cocodona_decisions(self):
         run("ops", "--width", "1440", "--height", "900", "--ops-json", "samples/cocodona.json",
             "--out", self.doc)
