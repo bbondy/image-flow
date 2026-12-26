@@ -9,7 +9,8 @@ alongside both prints and hide each peer’s layers.
 
 In the [directed run](../benchmarks/runs/specialists/), one director
 assigned 59 specialists. Highlight individual edits or compare all three
-prints at the original output budget.
+prints at the original output budget. The [second pass](../benchmarks/runs/retouch/)
+shows 60 edits and the alternatives the director discarded.
 
 Run from the repository root after `make`.
 

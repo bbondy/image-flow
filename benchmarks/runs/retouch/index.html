@@ -65,7 +65,7 @@ function paint(){
  q('#labelB').textContent=mode==='reject'?'Discarded proposal '+f.id:'After '+f.number+(f.number===1?' edit':' edits')
  display(q('#left'),single?f.before:mode==='solo'?'../commons/solo.png':'../specialists/specialists.png')
  display(q('#right'),last&&!diff?'retouched.png?'+kept.length:f.after)
- q('#current').textContent=mode==='reject'?'Director declined · '+slider.value+' of '+rows.length:'Edit '+f.number+' of 60'
+ q('#current').textContent=mode==='reject'?'Not applied · '+slider.value+' of '+rows.length:'Edit '+f.number+' of 60'
  q('#say').textContent=f.say
  q('#reason').textContent=f.reason
  for(const id of ['latest','solo','one','reject'])q('#'+id).setAttribute('aria-pressed',mode===id)

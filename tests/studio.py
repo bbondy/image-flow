@@ -49,6 +49,27 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_retouched_print(self):
+        from benchmarks.retouch import OUT, TARGET, revisions
+        from benchmarks.commons import change
+
+        rounds = json.loads((OUT / "record.json").read_text())
+        rows = [row for rnd in rounds for row in rnd["rows"]]
+        replay = json.loads((OUT / "timeline.js").read_text().strip()[5:-1])
+        self.assertTrue(replay["done"])
+        self.assertEqual([r["id"] for r in rows], list(range(1, len(rows) + 1)))
+        self.assertEqual([r.get("number") for r in rows], [f["number"] for f in replay["frames"]])
+        frames = [f for f in replay["frames"] if f["number"]]
+        self.assertEqual(len(frames), TARGET)
+        canvas = {}
+        for i, rev in enumerate(revisions(rows)):
+            canvas = change(canvas, rev["response"])
+            if i:
+                self.assertEqual(frames[i - 1]["before"], frames[i - 2]["after"] if i > 1 else replay["base"])
+                self.assertNotEqual(frames[i - 1]["before"], frames[i - 1]["after"])
+                self.assertEqual(len(canvas), len(frames[i - 1]["after"]))
+        self.assertEqual(i, TARGET)
+
     def test_retouch_group(self):
         from benchmarks.retouch import edit
 
