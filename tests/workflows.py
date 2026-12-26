@@ -376,6 +376,30 @@ class Workflows(unittest.TestCase):
         self.history("--undo-author", "park")
         self.assertEqual(self.team()["checks"]["route"]["visible"], 0.9)
 
+    def test_council_and_lookout(self):
+        import sys
+        sys.path.insert(0, str(Path.cwd()))
+        from tools.council import negotiate
+        self.edit("--op", "add-layer id=trail width=20 height=4 fill=255,155,0,255",
+                  "--op", "assign path=@trail agent=keeper role=road")
+        self.team(action="remember", expect=1, author="artist", memory=dict(
+            id="route", kind="decision", why="Travel", check=dict(type="visibility", path="@trail", minimum=0.88)))
+        def alternative(x):
+            return dict(why="Cactus", ops=[dict(action="add-layer", id="plant", width=2, height=4,
+                        fill=[0,80,0,255]),dict(action="set-layer", path="@plant", offset=[x,0])])
+        offers = [dict(author="lee", choices=[alternative(3),alternative(0)])]
+        def botanist(view):
+            if view["round"] == 0:
+                return (0, "Move the cactus to the edge")
+        result = negotiate(self.doc, offers, {"ada":botanist}, expect=2, publish=True)
+        self.assertEqual(len(result["transcript"]), 2)
+        self.assertTrue(result["accepted"])
+        self.assertEqual(self.team()["checks"]["route"]["visible"], 0.9)
+        subprocess.run([sys.executable, "-m", "tools.habitat", "--project", self.doc, "--author",
+                        "keeper", "--lookout"], check=True, capture_output=True)
+        self.assertEqual(self.team()["checks"]["route"]["visible"], 1)
+        self.assertEqual(self.team(action="observe")["events"][2]["signal"]["objections"][0]["reviewer"], "ada")
+
     def test_merge_guardrails(self):
         part = dict(author="kim", why="Test", ops=[dict(action="add-layer", id="test")])
         def reject(**args):

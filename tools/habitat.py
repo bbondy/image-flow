@@ -12,6 +12,7 @@ import time
 
 from tools.ensemble import edit, team
 from tools.garden import garden
+from tools.council import lookout
 
 
 def write_checkpoint(path, data):
@@ -34,7 +35,7 @@ def assess(view, proposal):
     return choices, memory
 
 
-def evaluate(project, view, choices):
+def evaluate(project, view, choices, improve=None):
     reviews, best = [], None
     for ops in choices:
         try:
@@ -55,8 +56,17 @@ def evaluate(project, view, choices):
             path in before and task["visible"] >= before[path]["visible"] for path, task in after.items()
         )
         changed = result["impact"]["changed_pixels"] or result["nodes"] or result["rules"] != rules
+        gain = 0
+        if improve is not None:
+            gain = result["checks"][improve]["visible"] - view["checks"][improve]["visible"]
+            safe &= gain > 0 and all(
+                result["checks"][key]["visible"] >= check["visible"]
+                for key, check in view["checks"].items()
+                if "visible" in check
+            )
         reviews.append(
             dict(
+                gain=gain,
                 impact=result["impact"],
                 repairs=result["repairs"],
                 tasks=result["tasks"],
@@ -64,8 +74,9 @@ def evaluate(project, view, choices):
                 accepted=bool(safe and changed),
             )
         )
-        if safe and changed and (best is None or len(after) < best[0]):
-            best = (len(after), len(reviews) - 1)
+        score = (len(after), -gain)
+        if safe and changed and (best is None or score < best[0]):
+            best = (score, len(reviews) - 1)
     return reviews, None if best is None else best[1]
 
 
@@ -81,8 +92,9 @@ def tick(project, author, policy, checkpoint, options, retries=4):
             tick=state.get("tick", 0),
             last_review=state.get("last_review", []),
         )
-        choices, memory = assess(view, policy(view))
-        reviews, winner = evaluate(project, view, choices)
+        proposal = policy(view)
+        choices, memory = assess(view, proposal)
+        reviews, winner = evaluate(project, view, choices, proposal.get("improve"))
         try:
             if winner is None:
                 # A peer may have changed the snapshot while this worker was thinking.
@@ -130,6 +142,7 @@ def main():
     parser.add_argument(
         "--policy", type=Path, help="Trusted executable taking JSON on stdin, default garden"
     )
+    parser.add_argument("--lookout", action="store_true", help="Improve at-risk visibility decisions")
     parser.add_argument("--interval", type=positive, default=300, help="Seconds between observations")
     length = parser.add_mutually_exclusive_group()
     length.add_argument("--ticks", type=positive, help="Number of observations, default one")
@@ -152,6 +165,8 @@ def main():
     checkpoint = directory / (args.author + ".json")
 
     def policy(view):
+        if args.lookout:
+            return lookout(view)
         if not args.policy:
             return garden(view)
         run = subprocess.run(
@@ -174,7 +189,7 @@ def main():
                         project,
                         action="presence",
                         author=args.author,
-                        intent="Considering changes" if args.policy else "Tending flowers",
+                        intent="Considering changes" if args.policy or args.lookout else "Tending flowers",
                         ttl=180,
                     )
                     outcome = tick(project, args.author, policy, checkpoint, options)

@@ -1,0 +1,99 @@
+{
+  "visible": {
+    "original": 0.8313104386437683,
+    "west": 0.80630287922229,
+    "east": 0.799601773300894,
+    "both": 0.7745942138794156,
+    "threshold": 0.80630287922229,
+    "settled": 0.8313104386437683
+  },
+  "review": [
+    {
+      "kind": "review",
+      "round": 0,
+      "choices": [
+        0,
+        0
+      ],
+      "authors": [
+        "west",
+        "east"
+      ],
+      "reviewers": [
+        "keeper",
+        "ranger"
+      ],
+      "reasons": [
+        "Frame the bend",
+        "Echo the first cactus"
+      ],
+      "objections": [
+        {
+          "reviewer": "keeper",
+          "part": 1,
+          "why": "The lower bend is blocked. Move the eastern cactus to the far bank."
+        }
+      ],
+      "conflict": {
+        "only_together": true,
+        "parts": [
+          0,
+          1
+        ]
+      },
+      "error": "Decision route: Keep the switchbacks legible {\"pass\":false,\"visible\":0.7745942138794156}"
+    },
+    {
+      "kind": "review",
+      "round": 1,
+      "choices": [
+        0,
+        1
+      ],
+      "authors": [
+        "west",
+        "east"
+      ],
+      "reviewers": [
+        "keeper",
+        "ranger"
+      ],
+      "reasons": [
+        "Frame the bend",
+        "Move off the route onto the far bank"
+      ],
+      "objections": [
+        {
+          "reviewer": "ranger",
+          "part": 0,
+          "why": "The western cactus stands on the trail at the first flag. Move it left."
+        }
+      ],
+      "conflict": null,
+      "error": null
+    },
+    {
+      "kind": "review",
+      "round": 2,
+      "choices": [
+        1,
+        1
+      ],
+      "authors": [
+        "west",
+        "east"
+      ],
+      "reviewers": [
+        "keeper",
+        "ranger"
+      ],
+      "reasons": [
+        "Plant on the near rim",
+        "Move off the route onto the far bank"
+      ],
+      "objections": [],
+      "conflict": null,
+      "error": null
+    }
+  ]
+}

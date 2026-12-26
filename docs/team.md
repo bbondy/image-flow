@@ -242,3 +242,23 @@ change the combined footprint under active reservations. History and
 pixel traces include operation ranges and reasons. Undoing any contributor
 removes the entire joint revision. Default limit 12 parts. Set
 `analyze:false` for up to 128 parts without solo and subset trials.
+
+## Peer review and preventive edits
+
+[The cactus test](../benchmarks/runs/switchbacks/) uses
+[`negotiate`](../tools/council.py) to review two ranked sets of placements.
+Each policy sees the same isolated round, including the joint preview
+and previous objections. Return `None` for consent or `(part_index, reason)`
+to ask for the artist's next approved alternative. If only a renderer
+check objects, the last contributor with a fallback in the conflicting
+subset retries. An exhausted veto ends the session without painting.
+With `publish=True` each review becomes a signal, including failed rounds.
+Only a unanimous, passing combination is published as a joint edit. Supply
+`expect` and re-observe on stale versions. These are trusted local callbacks,
+not authenticated votes.
+
+Run `python3 -m tools.habitat --project scene.iflow --author keeper --lookout`
+to test four nearby positions for a layer assigned to keeper within five
+percentage points of a visibility decision. The worker commits only a
+measured improvement that preserves peer visibility decisions and passes
+its usual task checks. Add `--watch` for continued monitoring.

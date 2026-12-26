@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cocodona · The cactus test</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:3vw 4vw;max-width:1400px;background:#15162a;color:#fff0dc;font:16px/1.45 system-ui}
+small,button,a{color:#ffba7d}h1{font:clamp(34px,4vw,65px)/1 Georgia;margin:.25em 0}
+p{max-width:67ch;color:#e0d4da}nav{display:flex;gap:6px;flex-wrap:wrap}
+button{background:#25263f;border:0;padding:.65em .9em;border-radius:6px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#251830;background:#ffbe84}
+figure{position:relative;margin:15px 0;overflow:hidden;border-radius:8px;background:#26263b}
+img{display:block;width:100%;height:auto}#top{position:absolute;inset:0}
+input{width:100%;accent-color:#ffc987;cursor:ew-resize;margin:0}
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#rule{position:absolute;top:0;bottom:0;width:2px;background:#fff8d6}
+</style>
+<small>IMAGE-FLOW &nbsp; / &nbsp; FIELD STUDY 01</small>
+<h1>The cactus test</h1>
+<p>Each artist added one saguaro. Both passed a 79% trail visibility check. Drag the slider to compare their combined drawing on the left with the selected edit on the right.</p>
+<nav></nav>
+<p id="note" aria-live="polite"></p>
+<figure><img src="both.png" alt="Both cacti in the trail" width="1440" height="900"><img id="top" alt=""><div id="rule"></div></figure>
+<input type="range" aria-label="Compare both with selected edit" value="40">
+<footer><span>Both · 77.46%</span><a href="review.json">Review log</a><span id="label"></span></footer>
+<script>
+const options=[
+ ['west','West only','80.63','A passing score, even though the cactus stands on the path.'],
+ ['east','East only','79.96','The second artist independently chose the next bend.'],
+ ['threshold','First fix','80.63','The eastern cactus moved uphill. The check passes. The first flag is still obscured.'],
+ ['settled','Peer edit','83.13','A second, scripted review caught the western placement. Both cacti now stand off the trail.'],
+ ['../../..'+'/samples/cocodona','Original','83.13','The original poster. Some of the trail already lies behind rocks and plants.']
+]
+const slider=document.querySelector('input'),photo=document.querySelector('#top')
+slider.oninput=()=>{photo.style.clipPath='inset(0 0 0 '+slider.value+'%)';document.querySelector('#rule').style.left=slider.value+'%'}
+for(const [file,name,pct,note] of options){
+ const b=document.createElement('button');b.textContent=name
+ b.onclick=()=>{
+  document.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
+  photo.src=file+'.png';photo.alt=name;document.querySelector('#note').textContent=note
+  document.querySelector('#label').textContent=name+' · '+pct+'%'
+ }
+ document.querySelector('nav').append(b)
+}
+document.querySelectorAll('button')[3].click();slider.oninput()
+</script>
+</html>
