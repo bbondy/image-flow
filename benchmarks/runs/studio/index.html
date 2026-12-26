@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The copper strait · image-flow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#fff0d7;--muted:#b8bfd3;--gold:#ffbe78;--bg:#13172b;--panel:#212944}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui}
+main{width:min(1340px,92vw);margin:22px auto 80px}
+header,nav,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:15px;border-bottom:1px solid #41435b}
+h1,h2{font:normal clamp(36px,4.6vw,68px)/1.04 Georgia;margin:.22em 0}
+h2{font-size:clamp(30px,3.5vw,48px)}
+p{color:var(--muted);margin:10px 0 18px;max-width:77ch}
+small,.tag{font-size:12px;font-weight:650;color:var(--gold);letter-spacing:.12em;text-transform:uppercase}
+a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
+button,select{background:var(--panel);border:1px solid #383d59;border-radius:7px;padding:8px 13px;cursor:pointer;font:inherit;color:inherit}
+button[aria-pressed=true]{color:#161b30;background:var(--gold);border-color:transparent}
+button:hover,select:hover{border-color:var(--gold)}
+section{margin-top:30px}nav{justify-content:start;gap:6px;margin-bottom:15px}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:26px}
+figure{margin:0;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#20233e}
+img{display:block;width:100%;height:auto}
+#right,#overlay{position:absolute;inset:0}
+#divider{height:100%;position:absolute;top:0;border-left:2px solid #fff4df;filter:drop-shadow(0 0 3px #121530);pointer-events:none}
+#divider:after{content:"↔";position:absolute;top:48%;left:-18px;line-height:34px;text-align:center;background:var(--ink);color:#13172b;width:34px;border-radius:50%}
+#split{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid var(--gold)}
+.bar{margin-top:9px;font-size:14px;font-weight:600}
+aside{background:#1b2139;border-radius:12px;padding:18px}
+aside p{font-size:14px;margin:10px 0}
+aside strong{font:normal 31px/1.1 Georgia;color:#ffce94;display:block}
+.metric{border-bottom:1px solid #383d59;padding:15px 0 12px}
+.metric span{font-size:13px;color:var(--muted)}
+#rows{margin:20px 0}.row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin-top:6px}
+.row div{display:grid;grid-template-columns:repeat(30,1fr);gap:2px}.row i{height:18px;border-radius:2px}
+#key{display:flex;flex-wrap:wrap;gap:5px 16px;margin:12px 0;color:var(--muted);font-size:13px}
+#key b:before{content:'';background:var(--c);display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#desert{padding-top:30px;border-top:1px solid #41435b}
+#hide{margin-top:16px;width:100%}#overlay{opacity:0;transition:opacity .14s}
+#runner{font-size:14px}footer{margin-top:34px;padding-top:22px;border-top:1px solid #41435b}
+@media(max-width:880px){.columns{grid-template-columns:1fr;gap:12px}body{font-size:14px}.row{grid-template-columns:100px 1fr}.row i{height:14px}button,select{font-size:13px;padding:7px 9px}aside{padding:13px}.metric{display:inline-block;vertical-align:top;width:33%;border:0;padding-right:5px}aside strong{font-size:22px}small{font-size:10px}.metric span{font-size:12px}.row div{gap:1px}.bar{gap:5px;font-size:12px}}
+</style>
+<main>
+<header><small>Image-flow &nbsp; / &nbsp; Studio experiments</small><a href="#desert">Jump to Cocodona ↓</a></header>
+<section>
+<small>01 &nbsp; / &nbsp; Public plans</small>
+<h1>The copper strait</h1>
+<p>Thirty artists, three offers each. Drag across the town to compare each artist’s first choice on the left with another way of assigning work on the right.</p>
+<nav id="options">
+<select id="arm" aria-label="Which offers to use"><option value="blind">Original offers</option><option value="review">After peer advice</option></select>
+<button data-key="_studio">Public plans</button><button data-key="_negotiated">Negotiation</button><button data-key="solo">Single planner</button>
+</nav>
+<div class="columns">
+<div>
+<figure>
+<img id="left" width="1080" height="520" alt="First choices">
+<img id="right" width="1080" height="520" alt="">
+<div id="divider"></div>
+<input id="split" type="range" min="0" max="100" value="42" aria-label="Reveal first choices">
+</figure>
+<div class="bar"><span>First choices</span><span id="method"></span></div>
+<div id="rows"></div><div id="key"></div>
+</div>
+<aside><small>First → selected</small><div id="numbers"></div><p id="note"></p><p id="runner"></p></aside>
+</div>
+<p>Each square is one plot. The route runs across the upper street, back along the lower one and closes into a loop. Repeats count neighboring pairs with the same use. The single planner could choose freely from all eight uses.</p>
+</section>
+<section id="desert">
+<small>02 &nbsp; / &nbsp; Counterfactual review</small>
+<h2>Where should the cactus go?</h2>
+<p>One worker tried four positions. Three critics checked visibility, contrast balance and whether the new layer changed the picture. Compare each placement with the untouched poster.</p>
+<nav id="places"></nav>
+<div class="columns">
+<figure><img id="proposal" width="1440" height="900" alt="Proposed placement"><img id="overlay" src="../../../samples/cocodona.png" alt="Original trail without the cactus"></figure>
+<aside><small id="verdict"></small><div id="votes"></div><p id="reason"></p>
+<button id="hide" aria-pressed="false">Hide cactus</button></aside>
+</div>
+<footer><a href="../harbor/index.html">Seven days in the harbor ↗</a><a href="../switchbacks/index.html">The original cactus conflict ↗</a><a href="https://github.com/bbondy/image-flow/blob/main/docs/studio.md">Studio guide ↗</a></footer>
+</section>
+</main>
+<script src="streets.js"></script>
+<script src="cactus.js"></script>
+<script>
+const $=sel=>document.querySelector(sel)
+const colors={beacon:'#ffd467',market:'#fa765f',cistern:'#60ccda',mill:'#ffeacb',home:'#baa1e2',orchard:'#83bc7c',workshop:'#688ed1',shrine:'#db79aa'}
+function add(parent,tag,label=''){
+ const el=document.createElement(tag);el.textContent=label;parent.append(el);return el
+}
+for(const [role,color] of Object.entries(colors))add($('#key'),'b',role).style.setProperty('--c',color)
+function metric(el,num,title){
+ const d=add(el,'div');d.className='metric';add(d,'strong',num);add(d,'span',title)
+}
+let current=$('button[data-key]')
+function redraw(){
+ const a=$('#arm').value, key=current.dataset.key, b=key==='solo'?key:a+key
+ document.querySelectorAll('[data-key]').forEach(el=>el.setAttribute('aria-pressed',el===current))
+ $('#left').src=a+'.png';$('#right').src=b+'.png';$('#right').alt=current.innerText;$('#method').textContent=current.innerText
+ $('#numbers').replaceChildren();$('#rows').replaceChildren()
+ for(const [field,label] of Object.entries({services:'Distinct uses',adjacent:'Adjacent repeats',largest:'Largest group'})){
+   metric($('#numbers'),streets.scores[a][field]+' → '+streets.scores[b][field],label)
+ }
+ for(const [id,name] of [[a,'First choices'],[b,current.innerText]]){
+   const row=add($('#rows'),'div');row.className='row';add(row,'span',name)
+   const strip=add(row,'div')
+   streets.streets[id].forEach((role,i)=>{const square=add(strip,'i');square.title='Plot '+i+' · '+role;square.style.background=colors[role]})
+ }
+ const runs=streets.orders[a]
+ $('#note').textContent=key==='solo'?'One session planned the whole town. Each of the other methods used 30 individual proposals.':
+ key==='_studio'?'Artists took turns claiming work, favoring unmet needs and avoiding repeats. Across 100 shuffled orders they averaged '+runs.adjacent.mean+' adjacent repeats.':
+ 'The earlier negotiation rule allowed three rounds of switches among the same offers. It penalized crowding and repeated neighbors.'
+ $('#runner').textContent=a==='blind'?'No original offer included a home or a mill. Six uses was the most the group could reach.':'After peer advice, all eight uses appeared among the offers. Only one artist offered a shrine.'
+}
+$('#arm').onchange=redraw
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{current=b;redraw()})
+$('#split').oninput=()=>{
+ const x=$('#split').value+'%';$('#divider').style.left=x;$('#right').style.clipPath='inset(0 0 0 '+x+')'
+}
+redraw();$('#split').oninput()
+function hide(on){
+ $('#overlay').style.opacity=on?1:0;$('#hide').textContent=on?'Show cactus':'Hide cactus'
+ $('#hide').setAttribute('aria-pressed',on)
+}
+$('#hide').onclick=()=>hide($('#hide').getAttribute('aria-pressed')==='false')
+const pct=n=>(100*n).toFixed(1)+'%'
+const places=['First flag','Lower bend','Left rim','Right bank'].map((name,i)=>{
+ const button=add($('#places'),'button',name)
+ button.onclick=()=>{
+   hide(false)
+   const review=cactus.reviews[i],pair=review.comparison,visible=pair.with.visibility
+   places.forEach(b=>b.setAttribute('aria-pressed',b===button))
+   $('#proposal').src=i?'choice'+i+'.png':'../switchbacks/west.png'
+   $('#verdict').textContent=i===cactus.winner?'Selected':review.accepted?'Passed':'Rejected'
+   $('#votes').replaceChildren()
+   metric($('#votes'),pct(visible['@flag']),'Flag ink visible')
+   metric($('#votes'),pct(visible['@trail']),'Trail ink visible')
+   metric($('#votes'),pair.impact.changed_pixels.toLocaleString(),'Changed pixels')
+   const losses=Object.keys(review.votes.legibility.losses).map(p=>p.slice(1))
+   $('#reason').textContent=losses.length?'This placement obscures the '+losses.join(' and ')+'. The worker required zero additional coverage.':
+   'Both subjects stay clear. The contrast center moves '+(review.votes.composition.drift<0?'closer to':'away from')+' the target at the center of the poster.'
+ }
+ return button
+})
+places[0].click()
+</script>
+</html>
