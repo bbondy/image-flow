@@ -14,6 +14,79 @@ shows 60 edits and the alternatives the director discarded.
 
 Run from the repository root after `make`.
 
+## Moonpool
+
+[Compare the drawings and read the results](../benchmarks/runs/moonpool/).
+The self-contained [gallery](../benchmarks/runs/moonpool/index.html)
+runs offline. Download it and open it locally, or rebuild it with the commands
+below. Pick a favorite, reveal the methods, then use each slider to inspect
+the work and messages one batch at a time.
+
+### Replay recorded work
+
+Run from the repository root. Choose an empty destination that does not exist yet.
+The renderer and Python standard library are sufficient. Leave off `--projects`
+if you only need the prints, verification and gallery.
+
+```sh
+make
+python3 -m benchmarks.scale_review benchmarks/runs/moonpool/record.json build/prints --projects
+build/bin/image_flow serve --project build/prints/compare.iflow --collaborate
+```
+
+`compare.iflow` opens just after the shared draft, with three alternatives waiting
+for a human review. Open `sketches.iflow` instead to review the four independent
+roughs on blank paper. Use **Compare pending drafts**, choose one, then publish.
+[How to explore your own alternatives](workspace.md#explore-alternatives-in-parallel).
+
+Each `edition-*.iflow` contains the accepted edits of one run or draft.
+Keep the matching `.iflow.history` directory with the project. Replay checks
+scores, budgets, branch choices and accepted layer changes. With `--projects`
+it also verifies that every final project renders byte for byte like its direct
+replay. Session identity checks run during capture when the private logs are
+available. The public record omits session identifiers.
+
+### Record another experiment
+
+These commands use signed-in Codex CLI sessions and **consume model usage**.
+The full experiment involves over a hundred artist sessions and dozens of
+review sessions. The live run stores local session data under the chosen
+directory. Use a new folder per run. To change the subject, add
+`--brief my-brief.txt` to the first command. The harness appends the fixed
+canvas and palette and passes the resulting brief to every stage.
+
+```sh
+trial=build/new-trial
+python3 -m benchmarks.scale --live --projects "$trial"
+python3 -m benchmarks.handoff --projects "$trial"
+python3 -m benchmarks.scale_review "$trial" build/timed --judge --handoff
+```
+
+The optional continuations below reuse the original timed record. Run
+`overtime` only when the solo artist ran out of time. It resumes the same
+session with both token caps intact. The exploration run needs a valid opening
+edit. The sketch trial starts from blank paper.
+
+```sh
+python3 -m benchmarks.overtime --projects "$trial"
+python3 -m benchmarks.explore --projects "$trial"
+python3 -m benchmarks.sketch --projects "$trial"
+python3 -m benchmarks.scale_review "$trial" build/extended --judge --extend build/timed/record.json
+```
+
+If the solo continuation also exceeded its output budget on its last turn,
+a separate panel can compare the complete over-budget response against the
+unchanged team drawings. It leaves all earlier scores intact.
+
+```sh
+python3 -m benchmarks.full_solo "$trial" build/extended/record.json build/all-prints --judge
+```
+
+The wall clock limits which edits enter each print. An in-flight call can return
+after the deadline or overspend the remaining tokens. Usage still counts.
+A run missing an entire artist session fails validation. A fresh live run will
+vary in speed, art and model choices.
+
 ## Compare image-flow, SVG and Python
 
 The [recorded run](../benchmarks/runs/muse-glimmer/) used the local
