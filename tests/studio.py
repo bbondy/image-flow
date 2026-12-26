@@ -49,6 +49,19 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_review_choices(self):
+        from benchmarks.atelier import choose, focus
+
+        base = [dict(shapes=[[0, 0, 0, 0, 1200, 800]])]
+        edits = dict(light=dict(why="Star", edits=[dict(layer=1, add=[[1, 8, 1, 1, 1]])]))
+        for invalid in [["missing"], ["light", "light"]]:
+            with self.assertRaises(ValueError):
+                choose(base, edits, dict(accept=invalid))
+        self.assertEqual(choose(base, edits, dict(accept=[])), base)
+        self.assertIsNone(focus(base, base))
+        changed = choose(base, edits, dict(accept=["light"]))
+        self.assertEqual(focus(base, changed), [0, 0, 150, 100])
+
     def test_review_patches(self):
         from benchmarks.patches import apply
 

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last sky ferry · Two rounds of review</title>
+<style>
+:root{color-scheme:dark;--paper:#fff2cf;--amber:#ffb568;--blue:#64d4cc;--line:#353953;--text:#c6cee4}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:3vh 3vw 5vh;max-width:1850px;font:16px/1.5 system-ui,sans-serif;background:#101327;color:var(--paper)}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:2vh;border-bottom:1px solid var(--line)}
+small{font:600 12px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+h1,h2{font:normal clamp(34px,4vw,62px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:6px 0}
+h2{font-size:clamp(23px,2.1vw,34px)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw}
+.bar{padding:14px 0 10px}
+button,a,select{color:var(--paper);font:500 14px system-ui;cursor:pointer}
+button,select{border:1px solid #555c79;padding:10px 16px;background:#181d38;border-radius:30px}
+button:hover,button:focus-visible,select:focus-visible{border-color:var(--blue);color:var(--blue)}
+button[aria-pressed=true],#reveal{background:var(--paper);color:#101535;border-color:var(--paper)}
+img{display:block;width:100%;aspect-ratio:3/2;background:#202251}
+.zoom{display:block;cursor:zoom-in}
+p{color:var(--text);margin:9px 0 12px;max-width:85ch}
+nav{justify-content:flex-start;margin-top:12px;gap:6px}
+a{color:var(--amber)}
+b{font-weight:600;color:var(--blue)}
+.metrics{font-variant-numeric:tabular-nums;color:var(--text);font-size:14px}
+section,footer{border-top:1px solid var(--line);margin-top:3vh;padding:2vh 0}
+section{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:2vw}
+aside,article{min-width:0}
+select{width:100%;margin:10px 0;border-radius:6px}
+figure{position:relative;margin:0;align-self:start;--split:50%;overflow:hidden}
+figure img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:2px;background:#fff2cf;pointer-events:none}
+figure span{position:absolute;bottom:7px;padding:4px 10px;border-radius:6px;background:#101327e0;pointer-events:none;font-size:14px}
+figure span:first-of-type{left:7px}figure span:last-of-type{right:7px}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;background:transparent;cursor:ew-resize}
+input::-webkit-slider-thumb{appearance:none;width:21px;height:40px;border-radius:16px;border:3px solid #101327;background:var(--paper)}
+footer{font-size:14px}footer p{max-width:none}
+[hidden]{display:none}
+@media(max-width:850px){main,section{grid-template-columns:1fr}header{gap:2px}body{padding:18px 4vw}.bar{padding:8px 0}button{padding:8px 12px}}
+</style>
+<header>
+  <div><small>Image-flow &nbsp; / &nbsp; Studio study 02</small>
+    <h1>The last sky ferry</h1>
+    <p>Two rounds of visual feedback. Which print would you keep?</p>
+  </div>
+  <button id="reveal">Reveal artists &nbsp; ↓</button>
+</header>
+<main></main>
+<template>
+  <article>
+    <div class="bar"><h2></h2><button>My pick</button></div>
+    <a class="zoom" target="_blank" rel="noopener"><img></a>
+    <div hidden>
+      <nav></nav>
+      <p class="why"></p>
+      <div class="metrics"></div>
+    </div>
+  </article>
+</template>
+<section hidden>
+  <aside>
+    <small>Review desk</small>
+    <h2>What changed?</h2>
+    <p>Drag across the print to compare an edit with the version its author saw.</p>
+    <select aria-label="Review an edit"></select>
+    <b></b>
+    <p id="reason"></p>
+    <small id="by"></small>
+    <p id="decision"></p>
+    <button id="before">Before</button>
+    <button id="after">After</button>
+    <button id="zoom">Full print</button>
+  </aside>
+  <figure>
+    <img alt="Print before the selected edit">
+    <img alt="Print after the selected edit">
+    <span>Before</span><span>After</span>
+    <input type="range" min="0" max="100" value="50" aria-label="Before and after split">
+  </figure>
+</section>
+<footer>
+  <p>Click a print to see it at full size. Your pick stays on this page.</p>
+  <div hidden>
+    <p>Each side started from the same brief, palette and 1200 × 800 canvas. The team had a director, 30 artists, a layout architect, five reviewers and a curator. The solo artist reviewed its own work. Each side chose its best of three versions.</p>
+    <p>Both aimed to stay within 36,000 output tokens and 720 final shapes. Token counts include reviews and rejected proposals. Times run from the first request to the final choice, with both sides running concurrently.</p>
+    <button id="again">Compare again</button>
+  </div>
+</footer>
+<script src="study.js"></script>
+<script>
+const get = selector => document.querySelector(selector)
+const number = n => n.toLocaleString('en-US')
+const roles = {continuity:'Continuity editor',critic:'Art critic',lighting:'Lighting artist',detail:'Detail scout',composition:'Composition editor'}
+const prints = new Map()
+function url(frame,box) {
+  const key = JSON.stringify([frame,box])
+  if (!prints.has(key)) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="'+(box||[0,0,1200,800]).join(' ')+'">'+
+      frame.map(id=>study.bank[id]).join('')+'</svg>'
+    prints.set(key,URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})))
+  }
+  return prints.get(key)
+}
+function panel(key,letter) {
+  const item=get('template').content.firstElementChild.cloneNode(true)
+  get('main').append(item)
+  const find = selector => item.querySelector(selector)
+  const {stages,stats:s,reviews,picked}=study[key]
+  function display(index) {
+    find('a').href=find('img').src=url(stages[index])
+    find('.why').textContent=index===picked.pick ? picked.why : index ? reviews[index-1].decision.why : 'First complete print before review.'
+    item.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+  }
+  find('img').alt='Print '+letter+', a flying whale above an alpine lake'
+  find('h2').textContent='Print '+letter
+  find('button').onclick=()=>reveal(key)
+  display(picked.pick)
+  return vote=>{
+    find('h2').textContent=(key==='crew'?'30 artists + director + 7 specialists':'One artist')+(vote===key?' ★':'')
+    find('button').hidden=true
+    find('div[hidden]').hidden=false
+    for (const [i,label] of ['Draft','Review 1','Review 2'].entries()) {
+      const b=document.createElement('button')
+      b.textContent=label+(i===picked.pick?' · selected':'')
+      b.onclick=()=>display(i)
+      find('nav').append(b)
+    }
+    const seconds=Math.round(s.seconds)
+    find('.metrics').textContent=s.shapes[picked.pick]+' shapes · '+Math.floor(seconds/60)+'m '+seconds%60+'s · '+
+      number(s.output_tokens)+' output tokens · '+number(s.input_tokens)+' input ('+number(s.cached_input_tokens)+' cached)'
+    display(picked.pick)
+  }
+}
+const panels=(Math.random()<.5?['crew','solo']:['solo','crew']).map((k,i)=>panel(k,i?'B':'A'))
+function reveal(vote) {
+  panels.forEach(open=>open(vote))
+  get('#reveal').hidden=get('footer>p').hidden=true
+  get('footer div').hidden=get('section').hidden=false
+  get('header p').textContent='Switch versions below each print. Inspect individual edits at the review desk.'
+}
+get('#reveal').onclick=()=>reveal()
+get('#again').onclick=()=>location.reload()
+const select=get('select'), slider=get('input'), changes=[]
+function split(value) {
+  slider.value=value
+  get('figure').style.setProperty('--split',value+'%')
+}
+function change(closeup=true) {
+  const c=changes[select.selectedIndex]
+  const box = closeup ? c.focus : null
+  const zoom=get('#zoom')
+  zoom.hidden=!c.focus || c.focus[2]===1200
+  zoom.textContent=box?'Full print':'Zoom into edit'
+  zoom.onclick=()=>change(!closeup)
+  get('figure img').src=url(c.left,box)
+  get('figure img+img').src=url(c.right,box)
+  get('section b').textContent=c.status
+  get('#reason').textContent=c.why
+  get('#by').textContent=c.by
+  get('#decision').textContent=c.reason
+  split(50)
+}
+function add(label,c) {
+  select.add(new Option(label))
+  changes.push(c)
+}
+for(const key of ['crew','solo']) {
+  const {stages,reviews,picked}=study[key], crew=key==='crew'
+  const label=crew?'Team':'Solo artist'
+  const by=crew?'Curator’s overall decision':'Solo artist'
+  add(label+' · Draft to selection',{left:stages[0],right:stages[picked.pick],status:'Selected version '+picked.pick,why:picked.why,by:'',reason:''})
+  reviews.forEach(({options,decision},i)=>{
+    const left=stages[i],prefix='Round '+(i+1)+' · '
+    add(prefix+label,{left,right:stages[i+1],status:label,why:decision.why,by:'',reason:''})
+    for (const [role,option] of Object.entries(options)){
+      const status=decision.accept.includes(role)?'Accepted in this round':'Declined in this round'
+      add(prefix+roles[role],{left,right:option.frame,focus:option.focus,status,why:option.why,by,reason:decision.why})
+    }
+  })
+}
+select.onchange=()=>change()
+slider.oninput=()=>split(slider.value)
+get('#before').onclick=()=>split(100)
+get('#after').onclick=()=>split(0)
+change()
+</script>
+</html>

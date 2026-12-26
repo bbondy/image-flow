@@ -81,7 +81,7 @@ For each idea include an extra "needs" array of idea numbers (1-based) whose fin
     parallel([("director", message), ("solo", SOLO)], collect, 2)
 
 
-def artist_message(direction, i, anchors, hint=""):
+def artist_message(direction, i, anchors, hint="", *, budget="Use up to 24 shapes, target 12 to 24."):
     idea = direction["ideas"][i - 1]
     x, y, w, h = idea["box"]
     synopsis = "\n".join(
@@ -93,7 +93,7 @@ Shared layer order back to front with suggested [x,y,width,height] for context:
 {synopsis}
 Your pitch: {idea["role"]}. {idea["pitch"]}
 Work within x={x}..{x+w}, y={y}..{y+h} in global coords. Treat this as a guide. Keep adjacent parts connected. You are free to reinterpret the pitch for a better composition or invent a replacement. {hint}Already drawn connecting layers keyed by number: {json.dumps(anchors,separators=(",",":"))}
-Use up to 24 shapes, target 12 to 24. Use interesting silhouettes, integrated shading and purposeful highlights, no outline boxes. Return only a JSON object {{"role":"short actual subject","decision":"claim or reinterpret or replace","why":"one short reason","shapes":[...]}}.
+{budget} Use interesting silhouettes, integrated shading and purposeful highlights, no outline boxes. Return only a JSON object {{"role":"short actual subject","decision":"claim or reinterpret or replace","why":"one short reason","shapes":[...]}}.
 {FORMAT}"""
 
 
