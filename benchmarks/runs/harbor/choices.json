@@ -1,0 +1,1002 @@
+{
+  "solo": [
+    "beacon",
+    "market",
+    "workshop",
+    "home",
+    "cistern",
+    "orchard",
+    "mill",
+    "home",
+    "shrine",
+    "orchard",
+    "home",
+    "market",
+    "workshop",
+    "cistern",
+    "home",
+    "orchard",
+    "mill",
+    "shrine",
+    "home",
+    "cistern",
+    "orchard",
+    "workshop",
+    "market",
+    "home",
+    "mill",
+    "orchard",
+    "cistern",
+    "home",
+    "shrine",
+    "beacon"
+  ],
+  "blind": [
+    {
+      "choices": [
+        "beacon",
+        "cistern",
+        "shrine"
+      ],
+      "advice": "Consider a home or orchard to establish our waterfront neighborhood."
+    },
+    {
+      "choices": [
+        "beacon",
+        "cistern",
+        "shrine"
+      ],
+      "advice": "Consider a home or orchard to complement my public service."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "beacon"
+      ],
+      "advice": "Consider a home or market to complement my services."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "workshop"
+      ],
+      "advice": "Consider a market or mill to complement my choices."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "shrine"
+      ],
+      "advice": "Consider a market to connect nearby homes and producers."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "workshop"
+      ],
+      "advice": "Consider a market to connect nearby producers and households."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "orchard"
+      ],
+      "advice": "Consider a home or workshop to complement my cistern."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "workshop"
+      ],
+      "advice": "Consider a home or market to complement my cistern."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "workshop"
+      ],
+      "advice": "Consider a market to connect nearby producers and homes."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "workshop"
+      ],
+      "advice": "Consider a market to connect nearby producers and homes."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to support local food supplies."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard or market to support our waterfront community."
+    },
+    {
+      "choices": [
+        "cistern",
+        "shrine",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to grow food near my planned cistern."
+    },
+    {
+      "choices": [
+        "market",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to supply fresh fruit to the market."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "shrine"
+      ],
+      "advice": "Consider a workshop to diversify our central services."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to complement the water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to keep our waterfront well fed."
+    },
+    {
+      "choices": [
+        "cistern",
+        "market",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to help secure our food supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my cistern."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement our water supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider a market or orchard to complement my services."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "orchard"
+      ],
+      "advice": "Consider a beacon or market to diversify our waterfront services."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to complement my water supply."
+    },
+    {
+      "choices": [
+        "beacon",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider a market or orchard to diversify our waterfront."
+    },
+    {
+      "choices": [
+        "beacon",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider a market or shrine to diversify waterfront services."
+    }
+  ],
+  "ledger": [
+    {
+      "choices": [
+        "cistern",
+        "beacon",
+        "shrine"
+      ],
+      "advice": "Consider an orchard to provide food near the water supply."
+    },
+    {
+      "choices": [
+        "beacon",
+        "cistern",
+        "shrine"
+      ],
+      "advice": "Consider a home or orchard to complement my service."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "beacon"
+      ],
+      "advice": "Consider a home or market to complement my cistern."
+    },
+    {
+      "choices": [
+        "orchard",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider a mill to support local food production."
+    },
+    {
+      "choices": [
+        "orchard",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider a mill to complement my orchard and diversify our food supply."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to turn our harvest into food."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "workshop"
+      ],
+      "advice": "Consider a home or shrine to diversify our waterfront."
+    },
+    {
+      "choices": [
+        "mill",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider a market to distribute our growing food supply."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "workshop"
+      ],
+      "advice": "Consider a home or shrine to diversify our waterfront."
+    },
+    {
+      "choices": [
+        "home",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Consider a workshop or shrine to diversify our waterfront."
+    },
+    {
+      "choices": [
+        "workshop",
+        "home",
+        "shrine"
+      ],
+      "advice": "Consider a home or shrine to fill the remaining gaps."
+    },
+    {
+      "choices": [
+        "workshop",
+        "shrine",
+        "home"
+      ],
+      "advice": "Consider a shrine or home to fill the remaining gaps."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Consider a home to balance our growing services."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "beacon"
+      ],
+      "advice": "Consider a home to grow our population."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Consider a home to balance our growing service network."
+    },
+    {
+      "choices": [
+        "home",
+        "mill",
+        "beacon"
+      ],
+      "advice": "Consider a mill or beacon to balance our town’s services."
+    },
+    {
+      "choices": [
+        "home",
+        "mill",
+        "beacon"
+      ],
+      "advice": "Consider a mill or beacon to balance our town's needs."
+    },
+    {
+      "choices": [
+        "home",
+        "mill",
+        "beacon"
+      ],
+      "advice": "Consider a mill or beacon to balance our growing town."
+    },
+    {
+      "choices": [
+        "beacon",
+        "mill",
+        "cistern"
+      ],
+      "advice": "Consider a mill to balance our growing food supply."
+    },
+    {
+      "choices": [
+        "mill",
+        "beacon",
+        "cistern"
+      ],
+      "advice": "Consider a beacon to improve waterfront safety."
+    },
+    {
+      "choices": [
+        "beacon",
+        "mill",
+        "cistern"
+      ],
+      "advice": "Consider a mill to support our growing orchards."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "market"
+      ],
+      "advice": "Consider a mill to balance food production with our orchards."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "market"
+      ],
+      "advice": "Consider a mill to support our growing food supply."
+    },
+    {
+      "choices": [
+        "cistern",
+        "workshop",
+        "mill"
+      ],
+      "advice": "Consider a market to balance our waterfront services."
+    },
+    {
+      "choices": [
+        "workshop",
+        "market",
+        "mill"
+      ],
+      "advice": "Consider a market or mill to balance our town's services."
+    },
+    {
+      "choices": [
+        "workshop",
+        "mill",
+        "market"
+      ],
+      "advice": "Choose a market or mill to balance our town's services."
+    },
+    {
+      "choices": [
+        "workshop",
+        "mill",
+        "market"
+      ],
+      "advice": "Choose a mill or market to balance our town's services."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "orchard"
+      ],
+      "advice": "Choose a mill to help balance our town's services."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "orchard"
+      ],
+      "advice": "Choose a mill to balance food production and trade."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "orchard"
+      ],
+      "advice": "Choose a mill to balance our waterfront economy."
+    }
+  ],
+  "review": [
+    {
+      "choices": [
+        "market",
+        "shrine",
+        "beacon"
+      ],
+      "advice": "Consider a cistern or workshop to diversify waterfront services."
+    },
+    {
+      "choices": [
+        "home",
+        "orchard",
+        "beacon"
+      ],
+      "advice": "Consider an orchard or cistern to support our first waterfront homes."
+    },
+    {
+      "choices": [
+        "orchard",
+        "home",
+        "cistern"
+      ],
+      "advice": "Consider a home or mill to complement my orchard."
+    },
+    {
+      "choices": [
+        "home",
+        "market",
+        "cistern"
+      ],
+      "advice": "Consider an orchard or mill to support nearby homes."
+    },
+    {
+      "choices": [
+        "market",
+        "mill",
+        "cistern"
+      ],
+      "advice": "Consider a cistern or orchard to support our market."
+    },
+    {
+      "choices": [
+        "market",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to supply the nearby market."
+    },
+    {
+      "choices": [
+        "market",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to supply the nearby market with fresh fruit."
+    },
+    {
+      "choices": [
+        "home",
+        "workshop",
+        "orchard"
+      ],
+      "advice": "Consider a workshop or orchard to complement my home and the nearby cistern."
+    },
+    {
+      "choices": [
+        "market",
+        "home",
+        "orchard"
+      ],
+      "advice": "Consider a home or orchard to complement my market."
+    },
+    {
+      "choices": [
+        "market",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to supply the nearby market."
+    },
+    {
+      "choices": [
+        "market",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider an orchard to supply the nearby market."
+    },
+    {
+      "choices": [
+        "orchard",
+        "cistern",
+        "mill"
+      ],
+      "advice": "Consider a mill to process local harvests."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to process fruit from my orchard."
+    },
+    {
+      "choices": [
+        "orchard",
+        "market",
+        "cistern"
+      ],
+      "advice": "Consider a mill or workshop to complement nearby food production."
+    },
+    {
+      "choices": [
+        "orchard",
+        "market",
+        "mill"
+      ],
+      "advice": "Consider a mill to process food from my planned orchard."
+    },
+    {
+      "choices": [
+        "orchard",
+        "cistern",
+        "workshop"
+      ],
+      "advice": "Consider a market to distribute fresh fruit and other local goods."
+    },
+    {
+      "choices": [
+        "workshop",
+        "cistern",
+        "market"
+      ],
+      "advice": "Consider a cistern to secure water for our central district."
+    },
+    {
+      "choices": [
+        "orchard",
+        "cistern",
+        "mill"
+      ],
+      "advice": "Consider a market to distribute our orchard's harvest."
+    },
+    {
+      "choices": [
+        "orchard",
+        "cistern",
+        "market"
+      ],
+      "advice": "Consider a cistern to keep our growing town supplied with fresh water."
+    },
+    {
+      "choices": [
+        "orchard",
+        "cistern",
+        "mill"
+      ],
+      "advice": "Consider a cistern to keep our orchards and homes supplied with water."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to process my orchard's harvest."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to process my orchard's harvest."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill or market to make use of my orchard's harvest."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to complement my orchard and our neighbor's cistern."
+    },
+    {
+      "choices": [
+        "orchard",
+        "mill",
+        "market"
+      ],
+      "advice": "Consider a mill to process my orchard's harvest."
+    },
+    {
+      "choices": [
+        "orchard",
+        "market",
+        "workshop"
+      ],
+      "advice": "Consider a mill to process our harvest."
+    },
+    {
+      "choices": [
+        "market",
+        "orchard",
+        "cistern"
+      ],
+      "advice": "Consider a workshop or shrine to diversify our waterfront services."
+    },
+    {
+      "choices": [
+        "beacon",
+        "market",
+        "cistern"
+      ],
+      "advice": "Consider a workshop or shrine to diversify our waterfront services."
+    },
+    {
+      "choices": [
+        "orchard",
+        "beacon",
+        "mill"
+      ],
+      "advice": "Consider a mill to process my orchard's harvest."
+    },
+    {
+      "choices": [
+        "market",
+        "orchard",
+        "beacon"
+      ],
+      "advice": "Consider a cistern or shrine to broaden our waterfront services."
+    }
+  ],
+  "replacement": [
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "beacon"
+      ],
+      "advice": "Keep your beacon to guide ships safely into our harbor."
+    },
+    {
+      "choices": [
+        "beacon",
+        "home",
+        "shrine"
+      ],
+      "advice": "Keep your cistern to supply fresh water to nearby homes."
+    },
+    {
+      "choices": [
+        "cistern",
+        "orchard",
+        "mill"
+      ],
+      "advice": "Keep your home to preserve scarce housing near the waterfront services."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "orchard"
+      ],
+      "advice": "Keep your market to serve nearby homes."
+    },
+    {
+      "choices": [
+        "market",
+        "orchard",
+        "home"
+      ],
+      "advice": "Keep your cistern to supply nearby homes and businesses."
+    },
+    {
+      "choices": [
+        "cistern",
+        "home",
+        "shrine"
+      ],
+      "advice": "Keep your workshop to support nearby homes and markets."
+    },
+    {
+      "choices": [
+        "orchard",
+        "workshop",
+        "shrine"
+      ],
+      "advice": "Keep your home near the market and cistern."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "orchard"
+      ],
+      "advice": "Keep your home to preserve our waterfront's scarce housing."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "orchard"
+      ],
+      "advice": "Keep your workshop to support nearby homes and markets."
+    },
+    {
+      "choices": [
+        "shrine",
+        "workshop",
+        "home"
+      ],
+      "advice": "Keep your market to serve nearby homes and orchards."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "market"
+      ],
+      "advice": "Keep your orchard to supply fresh food to nearby homes and markets."
+    },
+    {
+      "choices": [
+        "orchard",
+        "shrine",
+        "home"
+      ],
+      "advice": "Consider a shrine since the waterfront has only one."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "market"
+      ],
+      "advice": "Keep your cistern to supply the central waterfront."
+    },
+    {
+      "choices": [
+        "cistern",
+        "home",
+        "shrine"
+      ],
+      "advice": "Keep your mill to support nearby orchards and markets."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Keep your cistern to support nearby homes and workshops."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "cistern"
+      ],
+      "advice": "Keep your workshop to support local production."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "workshop"
+      ],
+      "advice": "Consider a shrine to diversify our mill-heavy waterfront."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Keep your market to serve the surrounding producers."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "market"
+      ],
+      "advice": "Consider a beacon to diversify our mill-heavy stretch."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Keep your market to serve the nearby mills and orchards."
+    },
+    {
+      "choices": [
+        "home",
+        "shrine",
+        "market"
+      ],
+      "advice": "Keep your mill to serve nearby orchards."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Keep your orchard to support the nearby mills and markets."
+    },
+    {
+      "choices": [
+        "shrine",
+        "orchard",
+        "home"
+      ],
+      "advice": "Keep your mill to serve the nearby orchards."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "mill"
+      ],
+      "advice": "Keep your orchard to support local food production."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "orchard"
+      ],
+      "advice": "Keep your workshop to support the nearby orchards and mills."
+    },
+    {
+      "choices": [
+        "workshop",
+        "home",
+        "shrine"
+      ],
+      "advice": "Keep your orchard to support local food production."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "orchard"
+      ],
+      "advice": "Keep your beacon to guide ships along our waterfront."
+    },
+    {
+      "choices": [
+        "shrine",
+        "beacon",
+        "home"
+      ],
+      "advice": "Keep your orchard to support the waterfront's food supply."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "cistern"
+      ],
+      "advice": "Keep your beacon to guide ships along the waterfront."
+    },
+    {
+      "choices": [
+        "shrine",
+        "home",
+        "beacon"
+      ],
+      "advice": "Keep your shrine to preserve cultural diversity along the waterfront."
+    }
+  ]
+}

@@ -52,3 +52,35 @@ restart can immediately advance several days.
 `python3 -m benchmarks.harbor_movie build/port`. Each frame replaces ten
 plots in drawing order. The seven daily commits are atomic. Intermediate
 frames illustrate the changes, not individual model call timestamps.
+
+## A separate 30-plot trial
+
+Which coordination methods keep a street from filling up with a single
+service? We counted distinct uses out of eight, the largest count for
+any one use, and adjacent repeats on a ring.
+
+| Method | Uses | Largest count | Adjacent repeats |
+| --- | ---: | ---: | ---: |
+| One Codex session plans all plots | 8 | 7 | 1 |
+| 30 independent sessions | 3 | 25 | 26 |
+| Public counts refreshed every three plots | 8 | 5 | 13 |
+| Left neighbor's advice on independent choices | 5 | 16 | 17 |
+| Local negotiation over the reviewed alternatives | 8 | 5 | 1 |
+| Fresh sessions given the negotiated plan | 7 | 16 | 10 |
+
+One planner matched negotiation on variety and adjacent repeats with
+far fewer calls. Counts restored variety but left clusters of identical
+neighbors. The replacement crew kept just 11 of 30 assignments.
+
+The [121 replies](choices.json) came from one Codex CLI run per choice
+except the single planner. Each multi-agent call supplied three ranked
+options. The negotiation step used those options without further model
+calls. It penalized each existing use by one and each matching neighbor
+by two, making up to three passes. That directly favors the measured
+outcomes. These are descriptive results from one trial with different
+context and call budgets. We did not score beauty.
+
+Run `python3 -m benchmarks.harbor_compare` to recompute the [scores and
+switches](scores.json). [Prompts and scoring](../../harbor_compare.py).
+The optional `--live` flag collects new replies on a cache miss and
+overwrites the trial files.

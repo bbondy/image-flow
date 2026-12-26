@@ -1,0 +1,481 @@
+{
+  "arms": {
+    "solo": [
+      "beacon",
+      "market",
+      "workshop",
+      "home",
+      "cistern",
+      "orchard",
+      "mill",
+      "home",
+      "shrine",
+      "orchard",
+      "home",
+      "market",
+      "workshop",
+      "cistern",
+      "home",
+      "orchard",
+      "mill",
+      "shrine",
+      "home",
+      "cistern",
+      "orchard",
+      "workshop",
+      "market",
+      "home",
+      "mill",
+      "orchard",
+      "cistern",
+      "home",
+      "shrine",
+      "beacon"
+    ],
+    "blind": [
+      "beacon",
+      "beacon",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "market",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "cistern",
+      "beacon",
+      "beacon"
+    ],
+    "ledger": [
+      "cistern",
+      "beacon",
+      "cistern",
+      "orchard",
+      "orchard",
+      "orchard",
+      "market",
+      "mill",
+      "market",
+      "home",
+      "workshop",
+      "workshop",
+      "shrine",
+      "shrine",
+      "shrine",
+      "home",
+      "home",
+      "home",
+      "beacon",
+      "mill",
+      "beacon",
+      "cistern",
+      "cistern",
+      "cistern",
+      "workshop",
+      "workshop",
+      "workshop",
+      "market",
+      "market",
+      "market"
+    ],
+    "review": [
+      "market",
+      "home",
+      "orchard",
+      "home",
+      "market",
+      "market",
+      "market",
+      "home",
+      "market",
+      "market",
+      "market",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "workshop",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "orchard",
+      "market",
+      "beacon",
+      "orchard",
+      "market"
+    ],
+    "replacement": [
+      "shrine",
+      "beacon",
+      "cistern",
+      "home",
+      "market",
+      "cistern",
+      "orchard",
+      "home",
+      "home",
+      "shrine",
+      "shrine",
+      "orchard",
+      "shrine",
+      "cistern",
+      "shrine",
+      "shrine",
+      "home",
+      "shrine",
+      "home",
+      "shrine",
+      "home",
+      "shrine",
+      "shrine",
+      "shrine",
+      "shrine",
+      "workshop",
+      "shrine",
+      "shrine",
+      "shrine",
+      "shrine"
+    ],
+    "negotiated": [
+      "shrine",
+      "beacon",
+      "cistern",
+      "home",
+      "market",
+      "cistern",
+      "workshop",
+      "home",
+      "home",
+      "workshop",
+      "market",
+      "orchard",
+      "market",
+      "cistern",
+      "mill",
+      "cistern",
+      "workshop",
+      "mill",
+      "market",
+      "mill",
+      "market",
+      "mill",
+      "orchard",
+      "mill",
+      "orchard",
+      "workshop",
+      "orchard",
+      "beacon",
+      "orchard",
+      "beacon"
+    ]
+  },
+  "scores": {
+    "solo": {
+      "services": 8,
+      "largest": 7,
+      "adjacent": 1
+    },
+    "blind": {
+      "services": 3,
+      "largest": 25,
+      "adjacent": 26
+    },
+    "ledger": {
+      "services": 8,
+      "largest": 5,
+      "adjacent": 13
+    },
+    "review": {
+      "services": 5,
+      "largest": 16,
+      "adjacent": 17
+    },
+    "replacement": {
+      "services": 7,
+      "largest": 16,
+      "adjacent": 10
+    },
+    "negotiated": {
+      "services": 8,
+      "largest": 5,
+      "adjacent": 1
+    }
+  },
+  "changes": [
+    {
+      "turn": 0,
+      "plot": 0,
+      "before": "market",
+      "after": "shrine",
+      "peers": [
+        "market",
+        "home"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 1,
+      "before": "home",
+      "after": "beacon",
+      "peers": [
+        "shrine",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 2,
+      "before": "orchard",
+      "after": "cistern",
+      "peers": [
+        "beacon",
+        "home"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 4,
+      "before": "market",
+      "after": "mill",
+      "peers": [
+        "home",
+        "market"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 5,
+      "before": "market",
+      "after": "cistern",
+      "peers": [
+        "mill",
+        "market"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 6,
+      "before": "market",
+      "after": "workshop",
+      "peers": [
+        "cistern",
+        "home"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 8,
+      "before": "market",
+      "after": "home",
+      "peers": [
+        "home",
+        "market"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 9,
+      "before": "market",
+      "after": "cistern",
+      "peers": [
+        "home",
+        "market"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 11,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "market",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 12,
+      "before": "orchard",
+      "after": "market",
+      "peers": [
+        "mill",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 13,
+      "before": "orchard",
+      "after": "cistern",
+      "peers": [
+        "market",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 14,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "cistern",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 15,
+      "before": "orchard",
+      "after": "cistern",
+      "peers": [
+        "mill",
+        "workshop"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 17,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "workshop",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 18,
+      "before": "orchard",
+      "after": "market",
+      "peers": [
+        "mill",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 19,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "market",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 20,
+      "before": "orchard",
+      "after": "market",
+      "peers": [
+        "mill",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 21,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "market",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 23,
+      "before": "orchard",
+      "after": "mill",
+      "peers": [
+        "orchard",
+        "orchard"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 25,
+      "before": "orchard",
+      "after": "workshop",
+      "peers": [
+        "orchard",
+        "market"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 26,
+      "before": "market",
+      "after": "orchard",
+      "peers": [
+        "workshop",
+        "beacon"
+      ]
+    },
+    {
+      "turn": 0,
+      "plot": 29,
+      "before": "market",
+      "after": "beacon",
+      "peers": [
+        "orchard",
+        "shrine"
+      ]
+    },
+    {
+      "turn": 1,
+      "plot": 4,
+      "before": "mill",
+      "after": "market",
+      "peers": [
+        "home",
+        "cistern"
+      ]
+    },
+    {
+      "turn": 1,
+      "plot": 9,
+      "before": "cistern",
+      "after": "workshop",
+      "peers": [
+        "home",
+        "market"
+      ]
+    },
+    {
+      "turn": 1,
+      "plot": 11,
+      "before": "mill",
+      "after": "orchard",
+      "peers": [
+        "market",
+        "market"
+      ]
+    }
+  ],
+  "retained": 11
+}
