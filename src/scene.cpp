@@ -4,6 +4,7 @@
 #include "cli_parse.h"
 #include "cli_shared.h"
 #include "session.h"
+#include "rules.h"
 #include <iostream>
 #include <nlohmann/json.hpp>
 
@@ -232,6 +233,66 @@ Json editFeedback(const Document &before, const Document &after, const std::stri
     write("after", thumbnailImage(std::move(b), limit));
     write("diff", diff);
     return result;
+}
+
+namespace {
+// Measure composition on the flattened frame. Include alpha edges and
+// premultiply colors so transparent RGB data cannot skew contrast.
+Json composition(const ImageBuffer &image) {
+    auto edge = [](PixelRGBA8 a, PixelRGBA8 b) {
+        return std::max({std::abs(a.r * a.a - b.r * b.a), std::abs(a.g * a.a - b.g * b.a),
+                         std::abs(a.b * a.a - b.b * b.a), 255 * std::abs(a.a - b.a)}) /
+               65025.;
+    };
+    double total = 0, mx = 0, my = 0;
+    int w = image.width(), h = image.height();
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            auto p = image.getPixel(x, y);
+            double dx = x ? edge(p, image.getPixel(x - 1, y)) : 0;
+            double dy = y ? edge(p, image.getPixel(x, y - 1)) : 0;
+            total += dx + dy;
+            mx += dx * x + dy * (x + .5);
+            my += dy * y + dx * (y + .5);
+        }
+    return {{"edge_density", total / (2. * w * h)},
+            {"edge_center", total ? Json{mx / total / w, my / total / h} : Json(nullptr)}};
+}
+} // namespace
+
+Json Session::compare(Document &doc, const Json &request, const Json &pending) const {
+    auto path = request.at("path").get<std::string>();
+    auto watch = request.value("watch", std::vector<std::string>{});
+    auto size = request.value("size", Json(256));
+    if (path.empty() || path.front() != '@' || watch.size() > 32 || !size.is_number_integer() || size < 1 ||
+        size > 1024)
+        throw std::runtime_error("Expected @path, up to 32 watched layers and size 1..1024");
+    auto measure = [&](Document &scene) {
+        auto image = scene.composite();
+        auto result = composition(image);
+        if (request.value("thumbnail", false))
+            result["png"] = pngBase64(thumbnailImage(std::move(image), size.get<int>()));
+        auto rules = checkRules(scene, false);
+        auto &visible = result["visibility"] = rules.at("visibility");
+        for (auto &id : watch) {
+            if (id.empty() || id.front() != '@') throw std::runtime_error("Watch stable layer IDs");
+            visible[id] = visibilityOf(scene, id);
+        }
+        result["tasks"] = rules.at("tasks");
+        result["checks"] = evaluate(scene, false, pending).at("checks");
+        auto board = studio(scene, pending, false);
+        result["contracts"] = board.at("contracts");
+        result["supply"] = board.at("supply");
+        return result;
+    };
+    // This document is private to the request. Omit only the named subtree,
+    // leaving linked objects in place and never running automatic repairs.
+    Document omitted = doc;
+    visit(resolveNodePath(omitted, path), [](auto &node) { node.setVisible(false); });
+    return {{"path", path},
+            {"with", measure(doc)},
+            {"without", measure(omitted)},
+            {"impact", editFeedback(doc, omitted, "")}};
 }
 
 Json inspectScene(Document &doc, const Json &options, const std::string &thumbnail) {

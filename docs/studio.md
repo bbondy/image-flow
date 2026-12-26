@@ -47,3 +47,26 @@ delivery. Cancel abandoned plans explicitly.
 * Undoing a dependent event can invalidate later events. Such a selective
   undo fails without publishing. A checkout restores the selected branch's
   plans, agreements and reviews.
+
+## What does a layer contribute?
+
+```json
+{"action":"counterfactual","path":"@west","watch":["@trail","@flag"],
+ "thumbnail":true,"size":512}
+```
+
+The renderer compares the actual composite with a second render that
+hides the named layer or group. Add `ops`, `author` and `expect` to test a
+proposed edit first. Normal preview checks still apply. Neither render
+writes a revision. The omitted view leaves followers in place and runs
+no repairs, so it can show a broken agreement or a failed decision.
+
+`comparison.impact` counts changed pixels and their bounds. Each view
+includes visibility, tasks, decision checks, contracts and supply. Watch
+up to 32 top-level translated layers. `edge_density` measures average
+neighbor contrast in premultiplied RGBA. `edge_center` is its weighted
+center in normalized canvas coordinates, or null for a flat frame.
+These measurements describe a layout. They cannot tell you whether it
+looks good. Thumbnails are optional (maximum side 1–1024, default 256).
+CLI output includes base64 PNGs. MCP returns two images in order, with
+and without, and indexes them from the JSON.

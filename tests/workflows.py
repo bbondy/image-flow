@@ -722,13 +722,15 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
             call("edit", ops={"path": "@ink", "shapes": [["rect", [1,2,3], 0,0,2,2]]}),
             call("edit", ops={"path": "@ink", "shapes": [["emit", "bad.png"]]}),
             call("svg", strict=True),
-            call("team",action="preview",ops=[dict(action="set-layer",path="@ink",offset=[1,2])])]
+            call("team",action="preview",ops=[dict(action="set-layer",path="@ink",offset=[1,2])]),
+            call("team",action="counterfactual",path="@ink",thumbnail=True),
+            call("team",action="studio")]
         data = "".join(json.dumps(dict(jsonrpc="2.0", method=m, params=p,
                                        **({} if i == 1 else {"id": i})))+"\n"
                        for i, (m, p) in enumerate(messages))
         lines = run("mcp", "--project", self.doc, data=data).splitlines()
         replies = {r["id"]: r["result"] for r in map(json.loads, lines)}
-        self.assertEqual(len(lines), 18)
+        self.assertEqual(len(lines), 20)
         self.assertEqual(len(replies[2]["tools"]), 9)
         self.assertEqual(replies[3]["structuredContent"]["version"], 1)
         self.assertEqual([c["type"] for c in replies[3]["content"]], ["image"]*3 + ["text"])
@@ -748,6 +750,9 @@ print(json.dumps({"choices":[[dict(action='set-layer',path='@tree',offset=[n,0])
         self.assertTrue(replies[16]["isError"])
         ET.fromstring(replies[17]["structuredContent"]["svg"])
         self.assertIn("impact",replies[18]["structuredContent"])
+        self.assertEqual([c["type"] for c in replies[19]["content"]], ["image","image","text"])
+        self.assertEqual(replies[19]["structuredContent"]["comparison"]["without"]["png"],1)
+        self.assertIn("supply",replies[20]["structuredContent"]["studio"])
 
     def test_viewer(self):
         with subprocess.Popen([BIN, "serve", "--project", self.doc, "--port", "0"],

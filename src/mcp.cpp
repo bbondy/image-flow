@@ -73,13 +73,13 @@ Json tools() {
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
          tool("team",
-              "Use studio to read the board or submit an event with author and expect. Observe, signal, remember, recall, preview, trace or plan "
+              "Use counterfactual with a path and optional ops, watch and thumbnail to compare renders. Use studio to read the board or submit an event with author and expect. Observe, signal, remember, recall, preview, trace or plan "
               "offers. Each offer needs id, author, "
               "size and positions. Optional slot groups alternatives, plane separates depths, score is "
               "0..100.",
               {{"action",
                 {{"type", "string"},
-                 {"enum", {"status", "plan", "trace", "observe", "preview", "signal", "presence", "remember", "recall", "merge", "studio"}}}},
+                 {"enum", {"status", "plan", "trace", "observe", "preview", "signal", "presence", "remember", "recall", "merge", "studio", "counterfactual"}}}},
                {"point", tuple(2)},
                {"author", text},
                {"after", integer},
@@ -91,6 +91,9 @@ Json tools() {
                {"parts", {{"type", "array"}, {"items", {{"type", "object"}, {"required", {"author", "why", "ops"}}}}}},
                {"apply", {{"type", "boolean"}}},
                {"analyze", {{"type", "boolean"}}},
+               {"watch", {{"type", "array"}, {"items", text}, {"maxItems", 32}}},
+               {"thumbnail", {{"type", "boolean"}}},
+               {"size", integer},
                {"event", {{"type", "object"}, {"required", {"kind"}},
                           {"properties", {{"kind", {{"enum", {"profile", "demand", "intend", "cancel", "offer", "accept", "release", "review"}}}}}}}},
                {"memory", {{"type", "object"}, {"required", {"id", "kind", "why"}}}},
@@ -190,6 +193,14 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
                                      args.value("author", "mcp"));
         } else
             throw std::runtime_error("Unknown tool");
+        if (result.contains("comparison")) {
+            for (auto key : {"with", "without"}) {
+                auto &view = result.at("comparison").at(key);
+                if (!view.contains("png")) continue;
+                content.push_back({{"type", "image"}, {"mimeType", "image/png"}, {"data", view.at("png")}});
+                view["png"] = content.size() - 1;
+            }
+        }
         if (result.contains("feedback")) {
             for (auto key : {"before", "after", "diff"}) {
                 auto &path = result["feedback"][key];

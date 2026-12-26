@@ -1,3 +1,5 @@
+#include "cairo_surface.h"
+#include <sstream>
 #include "cli_shared.h"
 
 #include "svg.h"
@@ -178,4 +180,35 @@ void printGroupInfo(const LayerGroup& group, const std::string& indent, const st
                   << " offset=(" << layer.offsetX() << "," << layer.offsetY() << ")"
                   << " mask=" << (layer.hasMask() ? "true" : "false") << "\n";
     }
+}
+
+std::string pngBase64(const ImageBuffer &image, const Layer *mask) {
+    int w = image.width(), h = image.height();
+    CairoSurface surface(CAIRO_FORMAT_ARGB32, w, h);
+    auto *raw = cairo_get_target(surface.get());
+    cairo_surface_flush(raw);
+    auto *data = cairo_image_surface_get_data(raw);
+    for (int y = 0; y < h; ++y) {
+        auto row = reinterpret_cast<uint32_t *>(data + y * cairo_image_surface_get_stride(raw));
+        for (int x = 0; x < w; ++x) {
+            auto c = image.getPixel(x, y);
+            unsigned a = c.a;
+            if (mask) {
+                auto m = mask->mask().getPixel(x, y);
+                a = std::lround(a * (m.a / 255.) * (m.r + m.g + m.b) / 765.);
+            }
+            auto pm = [&](unsigned v) { return (a * v + 127) / 255; };
+            row[x] = (a << 24) | (pm(c.r) << 16) | (pm(c.g) << 8) | pm(c.b);
+        }
+    }
+    cairo_surface_mark_dirty(raw);
+    std::stringstream bytes;
+    auto write = [](void *ctx, const unsigned char *block, unsigned len) {
+        auto &stream = *static_cast<std::stringstream *>(ctx);
+        stream.write(reinterpret_cast<const char *>(block), len);
+        return stream ? CAIRO_STATUS_SUCCESS : CAIRO_STATUS_WRITE_ERROR;
+    };
+    if (cairo_surface_write_to_png_stream(raw, write, &bytes) != CAIRO_STATUS_SUCCESS)
+        throw std::runtime_error("Cannot embed PNG in SVG");
+    return base64(bytes);
 }

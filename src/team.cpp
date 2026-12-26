@@ -235,16 +235,21 @@ Json Session::team(const Json &request) {
         return result;
     }
     if (action == "merge") return merge(request);
-    if (action == "preview") {
+    if (action == "preview" || (action == "counterfactual" && request.contains("ops"))) {
         std::istringstream input(request.at("ops").dump());
         auto ops = readJsonOps(input, "ops");
         for (const auto &op : ops)
             if (op.params.count("file") || op.params.count("font") || op.params.count("out"))
                 throw std::runtime_error("File access is disabled in previews");
-        return applyEdit(ops, request.value("author", "cli"), true);
+        return applyEdit(ops, request.value("author", "cli"), true, nullptr,
+                         action == "counterfactual" ? request : Json(nullptr));
     }
     auto doc = read();
     auto result = status();
+    if (action == "counterfactual") {
+        result["comparison"] = compare(doc, request);
+        return result;
+    }
     if (action == "studio") {
         if (request.contains("event")) return studioEvent(doc, request);
         result["studio"] = studio(doc);

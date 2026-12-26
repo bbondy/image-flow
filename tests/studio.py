@@ -80,6 +80,40 @@ class Studio(unittest.TestCase):
         edit(self.project, "tom", 8, hide)
         self.assertEqual(self.board()["supply"]["lighting"]["visible"], 0)
 
+    def test_compare_rendered_pixel_effect(self):
+        import base64
+
+        self.lamp()
+        self.event("ada", "offer", path="@lamp", partner="lee", minimum=0.7)
+        self.event("lee", "accept", path="@lamp")
+        before = self.project.read_bytes()
+        query = dict(action="counterfactual", expect=6, path="@lamp", watch=["@lamp"], thumbnail=True)
+        result = team(self.project, **query)["comparison"]
+        self.assertEqual(result["impact"], dict(bounds=[0, 0, 10, 10], changed_pixels=100))
+        self.assertEqual(result["with"]["visibility"]["@lamp"], 1)
+        self.assertEqual(result["without"]["visibility"]["@lamp"], 0)
+        self.assertFalse(result["without"]["contracts"]["@lamp"]["satisfied"])
+        self.assertIsNone(result["without"]["edge_center"])
+        self.assertGreater(result["with"]["edge_density"], 0)
+        for k in ("with", "without"):
+            self.assertTrue(base64.b64decode(result[k]["png"]).startswith(b"\x89PNG"))
+        self.assertNotEqual(result["with"]["png"], result["without"]["png"])
+        query.update(
+            path="@awning",
+            ops=[dict(action="add-layer", id="awning", width=2, height=10, fill=[0, 0, 0, 255])],
+        )
+        trial = team(self.project, **query)["comparison"]
+        self.assertEqual(trial["with"]["visibility"]["@lamp"], 0.8)
+        self.assertEqual(trial["without"]["visibility"]["@lamp"], 1)
+        query["ops"][0]["width"] = 4
+        with self.assertRaisesRegex(RuntimeError, "visibility agreement"):
+            team(self.project, **query)
+        query["ops"] = [dict(action="merge-project", file="other.iflow", id="awning")]
+        with self.assertRaisesRegex(RuntimeError, "File access"):
+            team(self.project, **query)
+        self.assertEqual(self.project.read_bytes(), before)
+        self.assertEqual(team(self.project)["version"], 6)
+
     def test_ratings_follow_work(self):
         self.event("ada", "profile", specialties=["sun"], style="warm")
         recipe = dict(

@@ -232,7 +232,8 @@ Json summaries(const Document &doc) {
 }
 }
 
-Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview, const Json &parts) {
+Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &author, bool preview, const Json &parts,
+                              const Json &comparison) {
     if (ops.empty()) throw std::runtime_error("Empty edit");
     if (author.empty() || author.size() > 256) throw std::runtime_error("Expected author of 1..256 bytes");
     auto doc = read();
@@ -286,6 +287,7 @@ Json Session::applyEdit(const std::vector<Operation> &ops, const std::string &au
         result["impact"] = editFeedback(before, doc, "");
         result["nodes"] = Json::diff(summaries(before), summaries(doc));
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);
+        if (!comparison.is_null()) result["comparison"] = compare(doc, comparison, revision);
         return result;
     }
     return commit(doc, std::move(revision));

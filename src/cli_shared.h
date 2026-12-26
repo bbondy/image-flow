@@ -12,6 +12,7 @@
 #include <istream>
 
 std::string base64(std::istream& input);
+std::string pngBase64(const ImageBuffer &image, const Layer *mask = nullptr);
 
 const char* blendModeName(BlendMode mode);
 std::string toLower(std::string value);
