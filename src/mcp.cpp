@@ -73,7 +73,7 @@ Json tools() {
                {"ttl", {{"type", "integer"}, {"minimum", 1}, {"maximum", 86400}}},
                {"release", integer}}),
          tool("team",
-              "Use counterfactual with a path and optional ops, watch and thumbnail to compare renders. Use studio to read the board or submit an event with author and expect. Observe, signal, remember, recall, preview, trace or plan "
+              "Use counterfactual with a path and optional ops, watch and thumbnail to compare renders. Use studio to read ideas or submit an event with author and expect. Publish direction with vision, why and ideas (role, pitch and optional box). Claim idea IDs via intend. Observe, signal, remember, recall, preview, trace or plan "
               "offers. Each offer needs id, author, "
               "size and positions. Optional slot groups alternatives, plane separates depths, score is "
               "0..100.",
@@ -95,7 +95,7 @@ Json tools() {
                {"thumbnail", {{"type", "boolean"}}},
                {"size", integer},
                {"event", {{"type", "object"}, {"required", {"kind"}},
-                          {"properties", {{"kind", {{"enum", {"profile", "demand", "intend", "cancel", "offer", "accept", "release", "review"}}}}}}}},
+                          {"properties", {{"kind", {{"enum", {"direction", "decline", "retire-idea", "profile", "demand", "intend", "cancel", "offer", "accept", "release", "review"}}}}}}}},
                {"memory", {{"type", "object"}, {"required", {"id", "kind", "why"}}}},
                {"id", text},
                {"path", text},

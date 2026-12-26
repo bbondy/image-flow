@@ -67,7 +67,9 @@ def mentors(board, role, knowledge):
     )
 
 
-def propose(project, author, path, choices, why, *, neighbors=(), expect, publish=False, technique=None):
+def propose(
+    project, author, path, choices, why, *, neighbors=(), expect, publish=False, technique=None, ideas=()
+):
     snapshot = team(project, action="studio", expect=expect)
     board = snapshot["studio"]
     ranked = opportunities(board, author, choices, neighbors)
@@ -76,6 +78,8 @@ def propose(project, author, path, choices, why, *, neighbors=(), expect, publis
     role = ranked[0]["role"]
     suggestions = mentors(board, role, team(project, expect=expect)["knowledge"])
     intent = dict(kind="intend", path=path, role=role, why=why)
+    if ideas:
+        intent["ideas"] = list(ideas)
     if technique is not None:
         intent["technique"] = technique
     if publish:

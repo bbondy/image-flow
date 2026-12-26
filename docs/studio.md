@@ -123,3 +123,47 @@ sum of the scores to break ties. No passing choice means no edit. Inspect
 brief and returns `accept`, a finite `score` and optional evidence. These
 votes rank proposals. Only explicit reviews of delivered work change
 reputation.
+
+## Creative director
+
+One director can post a vision and up to 32 ideas at once. Artists can
+claim a pitch, adapt it, combine up to eight or propose their own work.
+Open ideas show up under `observe.opportunities` and `studio.ideas`.
+
+```sh
+python3 -m tools.director --project scene.iflow --count 5 --codex \
+  --brief "A village welcomes the last sky ferry" --publish
+```
+
+Omit `--publish` to preview the proposals. `--codex` sends the brief and a
+scene summary to the signed-in Codex CLI in an empty working directory.
+That summary includes layers and creators, plans and pitches, shortages,
+the largest free rectangle, tasks and decision reasons. It does not
+include pixels. For another policy use `--policy /path/to/executable`
+instead. It reads a prompt from stdin and writes a JSON object with
+`vision` and `ideas` to stdout. Add `--cycles 5 --interval 60` for up to
+five checks, skipping unchanged versions. A stale publication fails
+without changing the board.
+
+To supply ideas directly, send this through the CLI or MCP `team` tool.
+
+```json
+{"action":"studio","author":"director","expect":0,"event":{
+  "kind":"direction","why":"A village welcomes the last sky ferry",
+  "vision":"Use a single warm light to connect the sky and shore.",
+  "ideas":[{"role":"landing","pitch":"A brass signal lamp above a silent pier.",
+            "box":[0,0,64,48]}]}}
+```
+
+Each pitch gets a stable ID based on revision and position, such as
+`r1-1`. The optional box gives canvas x, y, width and height. It guides
+placement without reserving pixels. Publishing another round changes
+the vision and leaves earlier pitches on the board.
+
+A registered artist can claim the example with an event like
+`{"kind":"intend","ideas":["r1-1"],"path":"@pier","role":"watchtower","why":"Lift the light above the crowd"}`.
+Only one artist can claim each idea. The director cannot take their own.
+Adding the layer marks every attached idea delivered. Cancelling the
+intent or deleting the layer reopens them. Send `kind:"decline"` with
+`idea` and `why` to leave feedback without claiming the idea. The
+proposer can withdraw an open pitch with `kind:"retire-idea"`.

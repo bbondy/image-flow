@@ -30,7 +30,18 @@ struct Board {
          delivered = Json::object();
     Json agreements = Json::object(), ratings = Json::object(), techniques = Json::object();
     Json demandBy = Json::object();
+    Json direction = nullptr, ideas = Json::object();
     std::set<std::string> roles;
+
+    void reopen(const Json &work) {
+        if (!work.contains("ideas")) return;
+        for (const auto &id : work.at("ideas")) {
+            auto &idea = ideas.at(id.get<std::string>());
+            idea.erase("path");
+            idea.erase("artist");
+            idea["state"] = "open";
+        }
+    }
 
     void event(const Json &e, const std::string &author, int revision) {
         auto kind = text(e, "kind");
@@ -47,6 +58,38 @@ struct Board {
             return;
         }
         auto why = text(e, "why");
+        if (kind == "direction") {
+            const auto &batch = e.at("ideas");
+            require(batch.is_array() && batch.size() <= 32, "expected at most 32 ideas");
+            direction = {
+                {"author", author}, {"revision", revision}, {"vision", text(e, "vision")}, {"why", why}};
+            size_t i = 0;
+            for (const auto &proposal : batch) {
+                auto id = "r" + std::to_string(revision) + "-" + std::to_string(++i);
+                ideas[id] = {{"director", author},
+                             {"revision", revision},
+                             {"role", text(proposal, "role")},
+                             {"pitch", text(proposal, "pitch")},
+                             {"state", "open"},
+                             {"declines", Json::object()}};
+                if (proposal.contains("box")) ideas[id]["box"] = proposal.at("box");
+            }
+            return;
+        }
+        if (kind == "decline" || kind == "retire-idea") {
+            auto id = text(e, "idea");
+            require(ideas.contains(id) && ideas.at(id).at("state") == "open", "idea unavailable " + id);
+            auto &idea = ideas.at(id);
+            if (kind == "retire-idea") {
+                require(idea.at("director") == author, "only the proposer may retire an idea");
+                idea["state"] = "retired";
+                idea["reason"] = why;
+            } else {
+                require(idea.at("director") != author, "use retire-idea for your own pitch");
+                idea["declines"][author] = why;
+            }
+            return;
+        }
         if (kind == "demand") {
             auto role = text(e, "role");
             auto &count = e.at("count");
@@ -65,12 +108,26 @@ struct Board {
             roles.insert(role);
             auto &p = plans[path];
             p = {{"role", role}, {"author", author}, {"why", why}, {"revision", revision}};
+            if (e.contains("ideas")) {
+                const auto &claims = e.at("ideas");
+                require(claims.is_array() && !claims.empty() && claims.size() <= 8, "claim 1..8 ideas");
+                for (const auto &claim : claims) {
+                    auto id = claim.get<std::string>();
+                    require(ideas.contains(id) && ideas.at(id).at("state") == "open",
+                            "idea unavailable " + id);
+                    auto &idea = ideas.at(id);
+                    require(idea.at("director") != author, "director cannot claim own pitch");
+                    idea.update({{"state", "claimed"}, {"path", path}, {"artist", author}});
+                }
+                p["ideas"] = claims;
+            }
             if (e.contains("recipe")) p["recipe"] = e.at("recipe");
             return;
         }
         if (kind == "cancel") {
             require(plans.contains(path) && plans.at(path).at("author") == author,
                     "only the planner can cancel");
+            reopen(plans.at(path));
             plans.erase(path);
             return;
         }
@@ -137,6 +194,7 @@ struct Board {
                 auto path = op.at("path").get<std::string>();
                 require(!agreements.contains(path) || !agreements.at(path).at("active").get<bool>(),
                         "release agreement before deleting " + path);
+                if (delivered.contains(path)) reopen(delivered.at(path));
                 delivered.erase(path);
                 agreements.erase(path);
             }
@@ -146,6 +204,9 @@ struct Board {
             auto &p = plans.at(path);
             require(op.at("action") == "add-layer" && p.at("author") == author,
                     "claimed by " + p.at("author").dump() + " for add-layer " + path);
+            if (p.contains("ideas"))
+                for (const auto &claim : p.at("ideas"))
+                    ideas.at(claim.get<std::string>())["state"] = "delivered";
             delivered[path] = p;
             delivered[path].update({{"delivered", id}, {"reviews", Json::object()}});
             plans.erase(path);
@@ -182,9 +243,10 @@ struct Board {
             c["shortage"] = std::max(0, gap);
             c["surplus"] = std::max(0, -gap);
         }
-        return {{"profiles", profiles},     {"demand", demandBy},      {"intentions", plans},
-                {"deliveries", delivered},  {"contracts", agreements}, {"reputation", ratings},
-                {"techniques", techniques}, {"supply", counts}};
+        return {{"direction", direction},  {"ideas", ideas},        {"profiles", profiles},
+                {"demand", demandBy},      {"intentions", plans},   {"deliveries", delivered},
+                {"contracts", agreements}, {"reputation", ratings}, {"techniques", techniques},
+                {"supply", counts}};
     }
 };
 } // namespace
@@ -217,10 +279,27 @@ Json Session::studioEvent(Document &doc, const Json &request) {
     require(request.contains("expect"), "supply expect");
     auto author = text(request, "author");
     auto event = request.at("event");
-    require(author.size() <= 256 && event.is_object() && event.dump().size() <= 8192,
+    auto kind = text(event, "kind");
+    require(author.size() <= 256 && event.is_object() &&
+                event.dump().size() <= (kind == "direction" ? 32768 : 8192),
             "invalid author or event");
     require(!event.contains("recipe"), "use technique to name a shared recipe");
-    if (text(event, "kind") == "intend") {
+    if (kind == "direction") {
+        require(event.size() == 4, "direction takes only kind, vision, ideas and why");
+        for (const auto &proposal : event.at("ideas")) {
+            require(proposal.is_object() && proposal.size() == (proposal.contains("box") ? 3 : 2),
+                    "ideas contain only role, pitch and optional box");
+            if (!proposal.contains("box")) continue;
+            const auto &box = proposal.at("box");
+            require(box.is_array() && box.size() == 4, "expected box [x,y,width,height]");
+            for (const auto &n : box)
+                require(n.is_number_integer() && n >= 0 && n <= std::max(doc.width(), doc.height()),
+                        "invalid idea bounds");
+            auto [x, y, w, h] = box.get<std::array<int, 4>>();
+            require(w && h && x <= doc.width() - w && y <= doc.height() - h, "idea outside canvas");
+        }
+    }
+    if (kind == "intend") {
         auto path = text(event, "path");
         auto exists = [&]() {
             try {

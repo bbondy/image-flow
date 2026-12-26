@@ -220,6 +220,12 @@ Json Session::observe(Document &doc, const Json &request) const {
         task["kind"] = "repair";
         opportunities.push_back(task);
     }
+    for (const auto &entry : result["studio"]["ideas"].items()) {
+        if (entry.value().at("state") != "open") continue;
+        auto offer = entry.value();
+        offer.update({{"kind","idea"},{"id",entry.key()}});
+        opportunities.push_back(std::move(offer));
+    }
     for (const auto &entry : result["studio"]["supply"].items()) {
         const auto &supply = entry.value();
         if (supply.at("shortage") == 0) continue;

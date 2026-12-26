@@ -49,6 +49,59 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_director_and_independent_artists(self):
+        from tools.director import direct
+
+        def policy(message):
+            self.assertIn("Autumn", message)
+            return dict(
+                vision="A floating port",
+                ideas=[
+                    dict(role="dock", pitch="Anchor the scene", box=[0, 20, 64, 28]),
+                    dict(role="light", pitch="Mark a homecoming", box=[2, 3, 8, 8]),
+                ],
+            )
+
+        direct(self.project, "guide", "Autumn", 2, policy)
+        self.assertEqual(team(self.project)["version"], 0)
+        board = direct(self.project, "guide", "Autumn", 2, policy, publish=True)
+        self.assertEqual(set(board["ideas"]), {"r1-1", "r1-2"})
+        self.event("ada", "profile", style="foil", specialties=["boat"])
+        self.event("lee", "decline", idea="r1-2")
+        self.event("ada", "intend", path="@pier", role="lighthouse", ideas=["r1-1", "r1-2"])
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            self.event("ada", "intend", path="@other", role="dock", ideas=["r1-1"])
+        self.event("ada", "cancel", path="@pier")
+        self.assertEqual(self.board()["ideas"]["r1-2"]["declines"], {"lee": "Test"})
+        self.event("guide", "retire-idea", idea="r1-2")
+        opportunities = team(self.project, action="observe")["opportunities"]
+        self.assertEqual([o["id"] for o in opportunities if o["kind"] == "idea"], ["r1-1"])
+        self.event("ada", "intend", path="@pier", role="flying dock", ideas=["r1-1"])
+        edit(self.project, "ada", 7, [dict(action="add-layer", id="pier", fill=[22, 23, 24, 255])])
+        self.assertEqual(self.board()["ideas"]["r1-1"]["state"], "delivered")
+        self.assertEqual(self.board()["deliveries"]["@pier"]["ideas"], ["r1-1"])
+        edit(self.project, "ada", 8, [dict(action="delete-node", path="@pier")])
+        self.assertEqual(self.board()["ideas"]["r1-1"]["state"], "open")
+        cli("history", "--project", self.project, "--undo")
+        self.assertEqual(self.board()["ideas"]["r1-1"]["state"], "delivered")
+
+    def test_direction_is_data_only(self):
+        for bad in (dict(ops=[]), dict(box=[-4, 0, 1, 1]), dict(box=[0, 0, 64, 50])):
+            with self.assertRaisesRegex(RuntimeError, "Studio"):
+                self.event(
+                    "guide",
+                    "direction",
+                    vision="sunset",
+                    ideas=[dict(role="light", pitch="Glimmer", **bad)],
+                )
+        self.event("guide", "direction", vision="sunset", ideas=[dict(role="light", pitch="Glimmer")])
+        self.event("guide", "profile", style="gold", specialties=["light"])
+        with self.assertRaisesRegex(RuntimeError, "own pitch"):
+            self.event("guide", "intend", role="light", path="@sun", ideas=["r1-1"])
+        with self.assertRaisesRegex(RuntimeError, "proposer"):
+            self.event("else", "retire-idea", idea="r1-1")
+        self.assertEqual(self.board()["ideas"]["r1-1"]["state"], "open")
+
     def test_supply(self):
         board = self.plan()
         self.assertEqual(
