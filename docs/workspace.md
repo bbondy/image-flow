@@ -94,6 +94,8 @@ The CLI returns base64 PNGs. MCP replaces each PNG with its image block index.
 | --- | --- |
 | `propose` | Use a new `id`, `why`, `ops`, and optional `watch` input paths. Use stable selectors and name new layers. |
 | `proof` | Pass ordered `ids` for 1–12 proposals. This dry run renders against the current drawing, including unapproved drafts. |
+| `alternatives` | Supply 2–12 proposal `ids`. Returns one preview per ID in order, all against the same canvas. Works even when the drafts compete for the same shape. |
+| `choose` | Supply the compared `ids`, winning `id` and `why`. Approves the winner and rejects the other selected drafts in one undoable review. |
 | `review` | A different author supplies `id`, `why` and `decision` of `approved`, `changes` or `rejected`. |
 | `revise` | The original author resubmits the full proposal with its ID. Every new draft needs fresh approval. |
 | `publish` | Supply ordered `ids`. The renderer checks the approved drafts together and publishes one joint revision. Check `applied`. |
@@ -106,6 +108,54 @@ target, watched input, ancestor pose, linked driver or overlapping change bounds
 require revision. Different named primitives on one layer can proceed independently.
 Bounds are conservative. A proposal with no visible impact can still change metadata.
 The reviewer judges artistic compatibility. A joint publication is one undo unit.
+
+### Explore alternatives in parallel
+
+Give artists the same starting point and a different question to answer. For
+example, ask one to simplify the silhouette and another to exaggerate the pose.
+Have both submit proposals. In the live viewer, select the cards and press
+**Compare alternatives**. Use **Compare pending drafts** to include all pending
+proposals at once. The viewer shuffles the drafts and hides their authors
+until you reveal them. Choose a draft, explain the decision, then **Publish** when
+ready. Only the winner stays selected. Rejected drafts remain available for
+inspection or revision. If you want to combine compatible edits, use **Preview
+together**.
+
+The equivalent CLI and MCP work objects are below. Use the version returned by
+the comparison for the choice. A reviewer must be independent of every selected
+draft. All must still be pending or approved. Publication runs its usual checks.
+
+```json
+{"kind":"alternatives","ids":["quiet","sweep"]}
+```
+```json
+{"kind":"choose","ids":["quiet","sweep"],"id":"sweep","why":"The silhouette reads clearly at small sizes."}
+```
+```json
+{"kind":"publish","ids":["sweep"]}
+```
+
+To launch parallel local workers, put a list like this in `directions.json`.
+
+```json
+[
+  {"id":"quiet","author":"ada","direction":"Simplify the silhouette."},
+  {"id":"sweep","author":"lee","direction":"Exaggerate the curve of the tail."}
+]
+```
+
+```sh
+python3 -m tools.workspace --project build/koi/gyre.iflow --author coordinator \
+  --path @shoal --thumbnail --policy /absolute/path/to/artist --explore directions.json
+```
+
+The trusted executable receives the same focus snapshot plus its own
+`alternative` object. Each invocation has 120 seconds to return
+`{"kind":"propose","why":"…","ops":[…]}` with an optional `watch` list.
+The host uses the manifest's IDs and authors. All workers finish before submission
+starts. Drafts enter the board one at a time using version checks. A stale or
+invalid submission stops the run and leaves any earlier proposals available.
+The command prints a comparison. Review and publication are separate steps.
 
 ### Delegate, subscribe and discover work
 

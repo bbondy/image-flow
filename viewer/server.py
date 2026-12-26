@@ -129,13 +129,13 @@ def main():
                 work = body["work"]
                 kind = work["kind"]
                 role = user["role"]
-                allowed = {"help","board","focus","discover","proof","inbox","trace"}
+                allowed = {"help","board","focus","discover","proof","alternatives","inbox","trace"}
                 if role != "observer":
                     allowed.update({"comment","subscribe","presence","task","claim","submit","reopen","escalate","spend"})
                 if role in ("director","artist"):
                     allowed.update({"propose","revise","object","delegate"})
                 if role in ("director","critic"):
-                    allowed.update({"review","complete"})
+                    allowed.update({"review","choose","complete"})
                 if role == "director":
                     allowed.update({"group","budget","publish"})
                 if not isinstance(work,dict) or not isinstance(kind,str) or kind not in allowed:

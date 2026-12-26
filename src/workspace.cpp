@@ -169,6 +169,19 @@ void updateProposal(Json &b, const Json &e) {
     }
     auto id = text(e, "id");
     text(e, "why", 2048);
+    if (kind == "choose") {
+        auto ids = names(e, "ids");
+        require(ids.size() >= 2 && ids.size() <= 12 && ids.count(id), "Choose one of 2..12 proposals");
+        // One reversible event. Apply the same review and authorship checks to every draft.
+        for (const auto &candidate : ids) {
+            Json review = {{"kind", "review"}, {"author", author}, {"id", candidate},
+                           {"why", e.at("why")}, {"decision", candidate == id ? "approved" : "rejected"},
+                           {"winner", id}};
+            if (e.contains("revision")) review["revision"] = e.at("revision");
+            updateProposal(b, review);
+        }
+        return;
+    }
     if (kind == "review") {
         auto &p = proposals.at(id);
         require(p.at("state") == "pending" || p.at("state") == "approved", "Proposal closed");
@@ -218,7 +231,7 @@ void applyEvent(Json &b, const Json &e, long long now) {
         names(e, "members");
         b["groups"][id] = e;
     } else if (kind == "budget" || kind == "spend") account(b, author, e.at("amounts"), kind == "budget");
-    else if (Names{"propose", "revise", "review", "publish"}.count(kind)) updateProposal(b, e);
+    else if (Names{"propose", "revise", "review", "choose", "publish"}.count(kind)) updateProposal(b, e);
     else updateTask(b, e, now);
 }
 
@@ -321,6 +334,8 @@ Json Session::workspace(Document &doc, const Json &request) {
                              {"propose", "id why ops [watch]"},
                              {"revise", "id why ops [watch]"},
                              {"review", "id decision (approved, changes, rejected) why"},
+                             {"alternatives", "2..12 ids, render each separately against the current canvas"},
+                             {"choose", "ids, winner id and why, reviews all choices in one revision"},
                              {"proof", "ids in paint order"},
                              {"publish", "ids in paint order"}};
         return result;
@@ -339,6 +354,21 @@ Json Session::workspace(Document &doc, const Json &request) {
     }
     if (kind == "focus" || kind == "discover" || kind == "inbox") return focus(doc, request, std::move(board));
     auto author = request.value("author", "");
+    if (kind == "alternatives") {
+        auto ids = names(e, "ids");
+        require(ids.size() >= 2 && ids.size() <= 12, "Compare 2..12 proposals");
+        result["alternatives"] = Json::array();
+        for (const auto &id : e.at("ids")) {
+            const auto &p = board.at("proposals").at(id.get<std::string>());
+            Json trial = {{"parts", Json::array({p})}, {"analyze", false}, {"apply", false}};
+            auto view = merge(trial, e);
+            if (!view.at("ok").get<bool>()) throw std::runtime_error(view.at("error").get<std::string>());
+            auto &impact = view.at("impact");
+            result["alternatives"].push_back({{"id", id}, {"changed_pixels", impact.at("changed_pixels")},
+                                              {"png", std::move(impact.at("proof").at("after"))}});
+        }
+        return result;
+    }
     if (kind != "proof") {
         require(request.contains("expect"), "Supply current expect version");
         author = text(request, "author");

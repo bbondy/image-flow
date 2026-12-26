@@ -74,7 +74,7 @@ Json tools() {
                {"release", integer}}),
          tool("team",
               "Use workspace with work.kind board, focus, object, task, claim, delegate, submit, complete, reopen, "
-              "comment, subscribe, inbox, propose, revise, review, proof, publish, discover, group, escalate, budget or spend. "
+              "comment, subscribe, inbox, propose, revise, review, alternatives, choose, proof, publish, discover, group, escalate, budget or spend. "
               "Pass author and expect for writes. Use workspace with work.kind help for fields. "
               "Use counterfactual with a path and optional ops, watch and thumbnail to compare renders. Use studio to read ideas or submit an event with author and expect. Publish direction with vision, why and ideas (role, pitch and optional box). Claim idea IDs via intend. Observe, signal, remember, recall, preview, trace or plan "
               "offers. Each offer needs id, author, "
@@ -202,6 +202,8 @@ Json callTool(const std::string &project, const std::string &name, const Json &a
             png = content.size()-1;
         };
         if (result.contains("crop")) attach(result.at("crop").at("png"));
+        if (result.contains("alternatives"))
+            for (auto &option : result.at("alternatives")) attach(option.at("png"));
         if (result.contains("proof"))
             for (auto key : {"before","after","diff"}) attach(result.at("proof").at(key));
         if (result.contains("comparison")) {

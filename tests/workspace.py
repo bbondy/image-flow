@@ -117,6 +117,60 @@ class Workspace(unittest.TestCase):
         self.version += 1
         self.assertEqual(self.work()["workspace"]["proposals"]["color"]["state"], "approved")
 
+    def test_alternatives(self):
+        proofs = {}
+        ids = ["large", "small"]
+        for who, key, radius in [("lee", "large", 6), ("sam", "small", 2)]:
+            post = self.work("propose", who, id=key, why=key, ops=[self.patch(radius=radius)])
+            proofs[key] = post["proof"]["after"]
+        version = self.version
+        options = self.work("alternatives", ids=ids)["alternatives"]
+        self.assertEqual([(o["id"], o["png"]) for o in options], list(proofs.items()))
+        self.assertNotEqual(options[0]["png"], options[1]["png"])
+        self.assertEqual(self.version, version)
+        for who, key, choices in [
+            ("ada", "other", ids),
+            ("sam", "large", ids),
+            ("ada", "large", ids * 2),
+        ]:
+            with self.assertRaises(RuntimeError):
+                self.work("choose", who, id=key, ids=choices, why="Clarity")
+        self.assertEqual(self.work()["version"], version)
+        self.work("choose", id="small", ids=ids, why="Clarity")
+        self.assertEqual(self.version, version + 1)
+        board = self.work()["workspace"]["proposals"]
+        self.assertEqual(board["large"]["state"], "rejected")
+        self.assertEqual(board["small"]["state"], "approved")
+        self.assertEqual(board["large"]["reviews"][0]["winner"], "small")
+        with self.assertRaises(RuntimeError):
+            self.work("publish", ids=["large"])
+        self.assertTrue(self.work("publish", ids=["small"])["applied"])
+
+    def test_parallel_policies(self):
+        from tools.workspace import Client, explore
+        from unittest.mock import patch
+        from threading import Barrier
+
+        client = Client(self.p, "ada")
+        start = client.call("focus", path="@bird")
+        choices = [dict(id=i, author=i, direction=i) for i in ("left", "right")]
+        barrier = Barrier(2)
+
+        def draw(policy, view):
+            choice = view.pop("alternative")
+            self.assertEqual(view, start)
+            barrier.wait(timeout=5)
+            x = 8 if choice["id"] == "left" else 13
+            return dict(kind="propose", why=choice["direction"], ops=[self.patch(cx=x)], author="ignored")
+
+        with patch("tools.workspace.run_policy", draw):
+            out = explore(client, start, choices, None)
+        self.assertEqual([p["id"] for p in out["alternatives"]], ["left", "right"])
+        self.assertNotEqual(*[p["png"] for p in out["alternatives"]])
+        self.assertEqual(client.call("board")["workspace"]["proposals"]["left"]["author"], "left")
+        with self.assertRaises(RuntimeError):
+            explore(client, start, choices, None)
+
     def test_conflict(self):
         for i in ["a", "b"]:
             self.work("propose", "lee", id=i, why=i, ops=[self.patch(radius=6)])
@@ -287,19 +341,30 @@ class Workspace(unittest.TestCase):
                     self.version = reply["version"]
                     return reply
 
-                for user, kind in [("x", "board"), ("d", "task"), ("a", "publish"), ("b", "propose")]:
+                for user, kind in [
+                    ("x", "board"),
+                    ("d", "task"),
+                    ("a", "choose"),
+                    ("a", "publish"),
+                    ("b", "propose"),
+                ]:
                     with self.assertRaises(urllib.error.HTTPError) as err:
                         post(user, kind)
                     self.assertEqual(err.exception.code, 403)
                     err.exception.close()
                 post("a", "propose", id="eye", why="Sharpen", ops=[self.patch(radius=4)])
-                post("b", "review", id="eye", decision="approved", why="Good")
+                post("a", "propose", id="second", why="Bigger", ops=[self.patch(radius=5)])
+                ids = ["second", "eye"]
+                self.assertEqual(len(post("d", "alternatives", ids=ids)["alternatives"]), 2)
+                post("b", "choose", ids=ids, id="eye", why="Good")
                 self.assertTrue(post("c", "publish", ids=["eye"])["applied"])
                 self.assertEqual(post("d", "board")["workspace"]["proposals"]["eye"]["author"], "ada")
             finally:
                 server.terminate()
 
     def test_mcp(self):
+        for radius in [2, 4]:
+            self.work("propose", "lee", id=str(radius), why="Size", ops=[self.patch(radius=radius)])
         requests = [
             (
                 "initialize",
@@ -321,12 +386,24 @@ class Workspace(unittest.TestCase):
                 ),
             ),
         ]
+        requests.append(
+            (
+                "tools/call",
+                dict(
+                    name="team",
+                    arguments=dict(action="workspace", work=dict(kind="alternatives", ids=["2", "4"])),
+                ),
+            )
+        )
         data = "".join(
             json.dumps(dict(jsonrpc="2.0", method=m, params=p, **({} if i == 1 else {"id": i}))) + "\n"
             for i, (m, p) in enumerate(requests)
         )
         out = subprocess.check_output([BIN, "mcp", "--project", self.p], input=data, text=True)
-        result = json.loads(out.splitlines()[-1])["result"]
+        choices = json.loads(out.splitlines()[-1])["result"]
+        self.assertEqual([a["png"] for a in choices["structuredContent"]["alternatives"]], [0, 1])
+        self.assertTrue(all(c["type"] == "image" for c in choices["content"][:2]))
+        result = json.loads(out.splitlines()[-2])["result"]
         self.assertEqual(result["structuredContent"]["crop"]["png"], 0)
         self.assertEqual(result["content"][0]["type"], "image")
 

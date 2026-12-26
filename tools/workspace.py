@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-from tools.ensemble import team
+from tools.ensemble import team, parallel
 
 
 class Client:
@@ -81,6 +81,56 @@ def triage(client, path=None):
     return {"created": created, "version": version, "head": result["head"]}
 
 
+def run_policy(policy, view):
+    env = os.environ.copy()
+    env.pop("IFLOW_TOKEN", None)
+    run = subprocess.run(
+        [policy.resolve(strict=True)],
+        input=json.dumps(view),
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    return json.loads(run.stdout)
+
+
+def explore(client, view, choices, policy):
+    """Finish all private searches before submitting any of the competing drafts."""
+    if not client.project or not isinstance(choices, list) or not 2 <= len(choices) <= 12:
+        raise ValueError("Supply 2..12 directions for a local project")
+    for choice in choices:
+        for key in ("id", "author", "direction"):
+            if not isinstance(choice.get(key), str) or not choice[key].strip():
+                raise ValueError("Give each alternative an id, author and direction")
+    ids = [c["id"] for c in choices]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate proposal id")
+    board = client.call("board", expect=view["version"])["workspace"]
+    if any(i in board["proposals"] for i in ids):
+        raise ValueError("Proposal id already in use")
+
+    def attempt(choice):
+        response = run_policy(policy, dict(view, alternative=choice))
+        if (
+            not isinstance(response, dict)
+            or response.get("kind") != "propose"
+            or not response.get("ops")
+            or not response.get("why")
+        ):
+            raise ValueError("Each alternative must propose operations with a reason")
+        return {k: response[k] for k in ("ops", "why", "watch") if k in response}
+
+    drafts = parallel(choices, attempt, len(choices))
+    version = view["version"]
+    for choice, draft in zip(choices, drafts):
+        artist = Client(client.project, choice["author"])
+        result = artist.call("propose", expect=version, id=choice["id"], **draft)
+        version = result["version"]
+    return client.call("alternatives", expect=version, ids=ids)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -94,9 +144,14 @@ def main():
     parser.add_argument(
         "--policy", type=Path, help="Trusted JSON executable. Omit to print observations."
     )
+    parser.add_argument(
+        "--explore", type=Path, help="Local JSON list of alternative directions for parallel policy calls"
+    )
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--triage", action="store_true")
     args = parser.parse_args()
+    if args.explore and (not args.project or not args.policy or args.watch or args.triage):
+        parser.error("--explore needs --project and --policy in one-shot mode")
     if args.project and not args.author:
         parser.error("Supply --author for local work")
     if not args.triage and not args.path and not args.region:
@@ -127,19 +182,10 @@ def main():
                 view = client.call("focus", **scope)
                 cursor = view["head"]
                 view["messages"] = messages
-                if args.policy:
-                    env = os.environ.copy()
-                    env.pop("IFLOW_TOKEN", None)
-                    run = subprocess.run(
-                        [args.policy.resolve(strict=True)],
-                        input=json.dumps(view),
-                        env=env,
-                        stdout=subprocess.PIPE,
-                        text=True,
-                        timeout=120,
-                        check=True,
-                    )
-                    action = json.loads(run.stdout)
+                if args.explore:
+                    view = explore(client, view, json.loads(args.explore.read_text()), args.policy)
+                elif args.policy:
+                    action = run_policy(args.policy, view)
                     if action is None:
                         view = dict(waiting=True, head=cursor)
                     else:

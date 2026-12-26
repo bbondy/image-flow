@@ -95,6 +95,14 @@ main.open{grid-template-columns:40% 60%;grid-template-rows:minmax(190px,1fr) min
 main.open article{grid-column:1/3;grid-row:1}
 #name{max-width:25vw}#save{font-size:11px}#live{font-size:0}#live::before{margin:0}
 }
+#options{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:12px;width:min(1170px,96vw);max-height:94dvh}
+#options::backdrop{background:#090910db}
+#variants{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+#variants img{display:block;width:100%;max-height:60vh;object-fit:contain;background:#151519;margin-bottom:8px}
+#variants b{margin-right:10px}
+#options p{color:var(--muted)}
+#options .row{flex-wrap:wrap;justify-content:space-between}
+@media(max-width:720px){#variants{grid-template-columns:1fr}}
 </style>
 <header>
 <svg width="26" height="26" viewBox="0 0 28 28" fill="none"><path d="M2 19 14 25 26 19M2 13 14 19 26 13" stroke="#b399fa" stroke-width="2.5" stroke-linejoin="round"/><path d="M1 8 14 1 27 8 14 15Z" fill="#d3c2ff"/></svg>
@@ -120,8 +128,9 @@ main.open article{grid-column:1/3;grid-row:1}
 <section id="studio" hidden>
 <div class="panel">
 <h2>Review <span id="pending" class="dim"></span></h2>
+<button id="allDrafts" hidden>Compare pending drafts</button>
 <div id="proposals"></div>
-<button id="compare" disabled>Preview together</button><button id="publish" hidden disabled>Publish</button>
+<button id="separate" disabled>Compare alternatives</button><button id="compare" disabled>Preview together</button><button id="publish" hidden disabled>Publish</button>
 <div id="review" hidden><div id="proof"></div><small>Before · Proposed · Changes</small><br><button id="clearProof">Hide preview</button></div>
 <div id="notice" role="status"></div>
 </div>
@@ -142,6 +151,11 @@ main.open article{grid-column:1/3;grid-row:1}
 <span id="counter" class="mono"></span><span id="detail" class="mono"></span>
 </footer>
 <div id="warning" role="alert"></div>
+<dialog id="options" aria-labelledby="option-title">
+<div class="row"><strong id="option-title">Compare alternatives</strong>
+<button id="revealArtists">Reveal artists</button><button id="exitOptions">Close</button></div>
+<p id="instructions"></p><div id="variants"></div>
+</dialog>
 <script>
 const el=id=>document.getElementById(id);
 const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -414,6 +428,7 @@ function peers(){
 function clearPreview(){el('notice').textContent='';ghost=null;el('review').hidden=true;overlay()}
 el('clearProof').onclick=clearPreview;
 function selectProposals(){
+  el('separate').disabled=selected.size<2||selected.size>12;
   el('compare').disabled=!selected.size;
   el('publish').disabled=!selected.size||[...selected].some(k=>board.workspace.proposals[k]?.state!=='approved');
 }
@@ -431,6 +446,44 @@ async function proof(ids){
     overlay();
   }catch(e){notifyError(e)}
 }
+el('exitOptions').onclick=()=>el('options').close();
+el('separate').onclick=()=>alternatives([...selected]);
+async function alternatives(ids){
+  const version=board.version,dialog=el('options');
+  for(let i=ids.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];
+  }
+  try{
+    const data=await api({kind:'alternatives',ids},version);
+    if(board.version!==version)return;
+    const cards=clear('variants'),proposals=board.workspace.proposals;
+    const canChoose=state.collaborate&&ids.every(id=>['pending','approved'].includes(proposals[id].state)&&proposals[id].author!=='human');
+    el('instructions').textContent='Each preview starts from the same canvas. '+(canChoose?
+      'Choosing approves one draft and rejects the others in this comparison. Publish separately.':'Review only.');
+    data.alternatives.forEach(({id,png},i)=>{
+      const title='Draft '+String.fromCharCode(65+i),box=add(cards,'div','');
+      const img=add(box,'img','');img.src='data:image/png;base64,'+png;img.alt=title;
+      add(box,'b',title);
+      if(canChoose)control(box,'Choose '+title,async()=>{
+        const why=prompt('Approve '+title+' and reject the other '+(ids.length-1)+' selected drafts. Why?');
+        if(!why)return;
+        dialog.close();
+        if(board.version!==version){notifyError(Error('Drawing changed. Compare the drafts again.'));return}
+        if(await write({kind:'choose',ids,id,why})){
+          selected=new Set([id]);renderDesk();
+        }
+      });
+      const p=proposals[id];
+      add(box,'p',p.author+' · '+p.why).hidden=true;
+    });
+    const reveal=el('revealArtists');reveal.textContent='Reveal artists';
+    reveal.onclick=()=>{
+      for(const note of cards.querySelectorAll('p'))note.hidden=!note.hidden;
+      reveal.textContent=cards.querySelector('p').hidden?'Reveal artists':'Hide artists';
+    };
+    dialog.showModal();
+  }catch(e){notifyError(e)}
+};
 el('compare').onclick=()=>proof([...selected]);
 el('publish').onclick=async()=>{if(await write({kind:'publish',ids:[...selected]}))selected.clear();selectProposals()};
 function renderDesk(){
@@ -460,7 +513,10 @@ function renderDesk(){
   if(!groups.children.length)add(groups,'p','Independent artists');
   const cards=clear('proposals');
   const proposals=Object.values(w.proposals).sort((a,b)=>b.revision-a.revision);
-  el('pending').textContent=proposals.filter(p=>p.state==='pending').length+' pending';
+  const pending=proposals.filter(p=>p.state==='pending').map(p=>p.id);
+  el('pending').textContent=pending.length+' pending';
+  el('allDrafts').hidden=pending.length<2||pending.length>12;
+  el('allDrafts').onclick=()=>alternatives([...pending]);
   for(const p of proposals){
     if(p.state==='published'){selected.delete(p.id);continue}
     const box=item(cards,p.why,p.author+' · '+p.state+' · '+p.changed_pixels+' px',color(p.author));
@@ -535,6 +591,7 @@ async function syncDesk(){
     const stamp=state.stamp;
     const data=await api({kind:'board'});
     if(stamp!==state.stamp)return;
+    if(board?.version!==data.version)el('options').close();
     board=data;boardStamp=stamp;clearPreview();renderDesk();
   }catch(e){notifyError(e)}
 }
