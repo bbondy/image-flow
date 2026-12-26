@@ -49,6 +49,25 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_review_archive(self):
+        from benchmarks.atelier import OUT, playback, summarize, count, SPECIALISTS
+
+        archive = json.loads((OUT / "drawings.json").read_text())
+        study = json.loads((OUT / "study.js").read_text().split("=", 1)[1].rstrip(";\n"))
+        for group, turns in (("solo", 4), ("crew", 45)):
+            data = archive[group]
+            stages, rounds, pick = playback(data, group)
+            published = study[group]
+            self.assertEqual(published["picked"], pick)
+            self.assertEqual(published["stats"], dict(summarize(data), shapes=[count(l) for l in stages]))
+            self.assertEqual(published["stats"]["turns"], turns)
+            for stage, frame in zip(stages, published["stages"]):
+                self.assertEqual(len(stage), len(frame))
+                self.assertTrue(all(0 <= idx < len(study["bank"]) for idx in frame))
+            for r, review in zip(rounds, published["reviews"]):
+                self.assertEqual(r["decision"], review["decision"])
+                self.assertEqual(set(review["options"]), set(SPECIALISTS) if group == "crew" else set())
+
     def test_review_choices(self):
         from benchmarks.atelier import choose, focus
 

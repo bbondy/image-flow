@@ -22,7 +22,7 @@ with and without a proposed layer before committing it.
   <img src="benchmarks/runs/direction/solo.png" width="49%" alt="Sky ferry by a single artist">
 </p>
 
-[The last sky ferry · 30 artists and one director vs. one artist](benchmarks/runs/direction/) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet)
+[The last sky ferry · 30 artists and one director vs. one artist](benchmarks/runs/direction/) · [How artists share outlines](docs/studio.md#share-the-geometry-where-layers-meet) · [What seven specialists changed in two rounds of review](benchmarks/runs/atelier/)
 
 ## Try it
 
