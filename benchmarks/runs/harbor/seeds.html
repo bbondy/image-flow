@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:3vw 4vw;max-width:1400px;background:#15162a;color:#fff0dc;font:16px/1.45 system-ui}
+small,button,a{color:#ffba7d}h1{font:clamp(34px,4vw,65px)/1 Georgia;margin:.25em 0}
+p{max-width:67ch;color:#e0d4da}nav{display:flex;gap:6px;flex-wrap:wrap}
+button{background:#25263f;border:0;padding:.65em .9em;border-radius:6px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#251830;background:#ffbe84}
+figure{position:relative;margin:15px 0;overflow:hidden;border-radius:8px;background:#26263b}
+img{display:block;width:100%;height:auto}#top{position:absolute;inset:0}
+input{width:100%;accent-color:#ffc987;cursor:ew-resize;margin:0}
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#rule{position:absolute;top:0;bottom:0;width:2px;background:#fff8d6}
+</style>
+<small>IMAGE-FLOW &nbsp; / &nbsp; TWO RUNS · DAY SEVEN</small>
+<h1>Same artists, different seeds</h1>
+<p>Drag the slider to compare two update orders. Both runs started with the same 200 blueprints. Changing the seed changed the final use of 58 plots. Both towns still supplied all eight services.</p>
+<figure><img src="night.png" alt="Seed 37"><img id="top" src="seed38.png" alt="Seed 38"><div id="rule"></div></figure>
+<input type="range" aria-label="Compare two runs" value="50">
+<footer><span>Seed 37 · 20 beacons</span><a href="week.gif">Watch the first run ↗</a><span>Seed 38 · 22 beacons</span></footer>
+<script>
+const slider=document.querySelector('input'),photo=document.querySelector('#top')
+slider.oninput=()=>{photo.style.clipPath='inset(0 0 0 '+slider.value+'%)';document.querySelector('#rule').style.left=slider.value+'%'}
+slider.oninput()
+</script></html>

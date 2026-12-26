@@ -12,7 +12,9 @@ the same `.iflow` project, reserve space and replay each author’s changes.
 
 [![Cocodona 250 at sunrise, with a winding sandstone trail through red rock country](samples/cocodona.png)](samples/cocodona.svg)
 
-[Cocodona source](samples/cocodona.json) · [Scalable SVG](samples/cocodona.svg)
+[Cocodona source](samples/cocodona.json) · [Scalable SVG](samples/cocodona.svg) · [Two edits that conflict only together](benchmarks/runs/switchbacks/)
+
+[100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial)
 
 ## Try it
 

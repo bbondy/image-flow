@@ -92,3 +92,12 @@ Open [index.html](index.html) locally in Brave. Select day four and plot
 Click another building to follow its history. The strips below the town
 compare the six coordination methods. Rebuild the bundled inspector
 with `python3 -m benchmarks.harbor_exhibit build/port`.
+
+## Same blueprints, different towns
+
+[Drag between the two final renders](seeds.html) locally. We repeated
+the simulation using `--seed 38 --day-seconds 60`. The seed affects turn
+order and tie breaks. It changed the final use of **58 of 100 plots**.
+Both runs supplied all eight services. Total exchanges were 10,904 and
+10,914. These runs reuse the same Codex replies. The variation comes
+from the local policies.
