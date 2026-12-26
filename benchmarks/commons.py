@@ -277,7 +277,7 @@ class Timeline:
         temp.replace(out / "timeline.js")
 
 
-def project(path, events):
+def project(path, events, authors=None):
     """Apply the accepted board actions to native history, retaining stable layer IDs."""
     from tools.ensemble import cli, edit, tile
 
@@ -316,6 +316,8 @@ def project(path, events):
                 stack.remove(key)
                 stack.insert(index, key)
         author = "peer" + str(row["id"]) if row["id"] else "solo"
+        if authors is not None:
+            author = authors[row["id"]]
         result = edit(path, author, version, ops)
         version = result["version"]
         canvas = updated

@@ -49,6 +49,53 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_directed_waves(self):
+        from benchmarks.specialists import ROSTER, SKILLS, check, verify
+
+        self.assertEqual(len(set(SKILLS)), 59)
+        ids = list(reversed(ROSTER))
+        plans, events = [], []
+        n = 0
+        for wave in range(1, 5):
+            batches = []
+            for _ in range(5):
+                n += 1
+                group, ids = ids[:3], ids[3:]
+                batches.append([[i, "test", 300] for i in group])
+                for i in reversed(group):  # finish order differs from director's order
+                    events.append(dict(batch=n, turn=wave, id=i, response={}, error="",
+                                       seconds=n, usage={"output_tokens": 1}))
+            plans.append({"plan": {"batches": batches}})
+        events.append(dict(events[-1], batch=n + 1, turn=5, id=0))
+        record = dict(plans=plans, skills=SKILLS, events=events)
+        self.assertEqual(len(verify(record)), 21)
+        events[0], events[3] = events[3], events[0]
+        with self.assertRaises(ValueError):
+            verify(record)
+        with self.assertRaises(ValueError):
+            check({"batches": [[[1, "draw", 100], [1, "review", 100]]]}, {1, 2})
+        with self.assertRaises(ValueError):
+            check({"batches": [[[1, "draw", 100]]]}, {1, 2})
+
+    def test_specialist_patch(self):
+        from benchmarks.specialists import expand
+        from benchmarks.commons import accept
+
+        old = [[1, 0, 9, 9, 4], [1, 1, 9, 9, 3], [1, 6, 9, 9, 2]]
+        new = [1, 8, 9, 9, 2]
+        base = {"lamp": dict(id="lamp", z=10, shapes=old)}
+        live = base.copy()
+        patch = dict(id="lamp", remove=[2], replace={"3": new})
+        reply = expand(base, dict(patch=[patch]))
+        self.assertEqual(accept(live, base, reply), ["lamp"])
+        self.assertEqual(live["lamp"]["shapes"], [old[0], new])
+        self.assertEqual(base["lamp"]["shapes"], old)
+        with self.assertRaisesRegex(ValueError, "Stale layer"):
+            accept(live, base, reply)
+        for indexes in ([0], [3], [4]):
+            with self.assertRaises(ValueError):
+                expand(base, dict(patch=[dict(patch, remove=indexes)]))
+
     def test_peer_archive(self):
         from benchmarks.commons import OUT, ordered, replay, totals
 

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Firefly Express · Director’s cut</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111322;color:#f8edd9;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1490px;margin:auto;padding:3vw}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header{margin-bottom:24px}h1,h2,h3,p{margin:0}h1{font:500 clamp(34px,5vw,64px)/1.2 Georgia,serif;letter-spacing:-.035em}
+h2{font:normal 30px Georgia,serif;margin:36px 0 16px}h3{line-height:1.25;font-size:24px;margin:14px 0}
+small,label,summary,#state{font-weight:600;color:#ffcc84;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+#state{color:#7dd5c8}p{color:#c9cddd}#say{margin:14px 0;color:#f9edd6}#layers,#stats{font-size:14px;color:#a6b4d2;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(310px,1fr);gap:22px}
+img{display:block;width:100%;aspect-ratio:3/2;background:#0a0c17;border-radius:6px}
+aside{min-width:0;background:#1c2034;padding:22px;border-radius:8px}
+input{width:100%;margin:18px 0;accent-color:#ffc575;cursor:pointer}
+select,button{font:inherit;color:inherit;border:1px solid #414767;background:#24283e;border-radius:6px;cursor:pointer;padding:7px 12px}
+select{width:100%;margin:6px 0 18px}button:hover,button[aria-pressed=true]{border-color:#ffcc84}#play{background:#ffcc84;color:#171829;min-width:80px}
+nav{justify-content:flex-start}details{border-top:1px solid #404561;margin-top:18px;padding-top:15px}summary{cursor:pointer}details p{font-size:14px;margin-top:10px}
+.comparison{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}a{color:#f6e9d5;text-decoration:none}a img{margin-bottom:8px}
+@media(max-width:950px){.grid,.comparison{grid-template-columns:1fr}main{padding:18px}aside{padding:16px}button{font-size:14px;padding:7px 10px}}
+</style>
+<main>
+<header><div><small>59 specialists &nbsp; / &nbsp; One creative director</small><h1>The Firefly Express</h1></div><span id="state"></span></header>
+<div class="grid">
+<section>
+<a id="zoom" target="_blank" rel="noopener"><img id="print" alt="The evolving specialist print"></a>
+<input type="range" aria-label="Edit history" min="1" max="1" value="1">
+<div class="bar">
+<nav><button id="play">Play</button><button id="prev" aria-label="Previous turn">←</button><button id="next" aria-label="Next turn">→</button><button id="before" aria-pressed="false">Before edit</button><button id="delta" aria-pressed="false">Highlight changes</button><button id="latest">Latest</button></nav>
+<span id="stats"></span>
+</div>
+</section>
+<aside>
+<label for="turn">Jump to a turn</label>
+<select id="turn"></select>
+<small id="when"></small>
+<h3 id="role"></h3>
+<p id="job"></p>
+<p id="say"></p>
+<p id="layers"></p>
+<details><summary>Director’s brief for this wave</summary><p id="guide"></p></details>
+</aside>
+</div>
+<h2>Same brief, three prints</h2>
+<div class="comparison">
+<a id="currentLink" target="_blank" rel="noopener"><img id="current" alt="Directed team">59 specialists + director <span id="progress"></span></a>
+<a href="../commons/team.png" target="_blank" rel="noopener"><img src="../commons/team.png" alt="Self-organizing team">30 self-organizing peers</a>
+<a href="../commons/solo.png" target="_blank" rel="noopener"><img src="../commons/solo.png" alt="Solo print">One artist</a>
+</div>
+<p style="margin-top:16px">The peers and solo artist are from the earlier run. Each had a 24,000 output token limit. Here, everyone gets a turn. Artists in a batch see the same starting image. Playback shows their edits in submission order.</p>
+</main>
+<script>
+const q=s=>document.querySelector(s), slider=q('input'), turn=q('#turn')
+let data,follow=true,timer,before=false
+function role(f){return f.id?data.skills[f.id-1]:'Creative director'}
+function url(frame){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">'+(frame?.image||[]).map(k=>data.bank[k]).join('')+'</svg>'
+ return URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+}
+function display(img,frame){
+ if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src)
+ img.src=img.parentElement.href=url(frame)
+}
+let highlighting=false,revision=0
+async function changes(i,request){
+ const canvas=document.createElement('canvas')
+ canvas.width=1200;canvas.height=800
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ async function pixels(f){
+  const img=new Image()
+  img.src=url(f)
+  try{
+   await img.decode()
+   ctx.clearRect(0,0,1200,800)
+   ctx.drawImage(img,0,0)
+   return ctx.getImageData(0,0,1200,800)
+  }finally{URL.revokeObjectURL(img.src)}
+ }
+ const prev=await pixels(data.frames[i-1]),now=await pixels(data.frames[i])
+ if(request!==revision)return
+ const a=new Uint32Array(prev.data.buffer),b=new Uint32Array(now.data.buffer)
+ let changed=0
+ for(let n=0;n<a.length;n++){
+  if(a[n]===b[n])now.data[4*n+3]=Math.round(now.data[4*n+3]*.22)
+  else{now.data.set([255,196,87,255],4*n);changed++}
+ }
+ ctx.putImageData(now,0,0)
+ q('#print').src=canvas.toDataURL()
+ q('#stats').textContent=changed.toLocaleString()+' changed pixels in browser'
+
+}
+function paint(){
+ const i=+slider.value-1,f=data.frames[i],seen=data.frames[i-Number(before)]
+ if(!f)return
+ turn.value=i
+ display(q('#print'),seen)
+ revision++
+ q('#delta').setAttribute('aria-pressed',highlighting)
+ if(highlighting)changes(i,revision)
+ q('#before').setAttribute('aria-pressed',before)
+ q('#before').textContent=before?'After edit':'Before edit'
+ q('#stats').textContent=(seen?.image.length||0)+' layers · '+(seen?.shapes||0).toLocaleString()+' shapes'
+ q('#when').textContent=(f.id?'Wave '+f.wave:'Final review')+' · Batch '+f.batch+' · Turn '+(i+1)
+ q('#role').textContent=role(f)
+ q('#job').textContent=f.job
+ q('#say').textContent=f.say?'“'+f.say+'”':''
+ q('#layers').textContent=f.error||[f.revised.length?'Revised '+f.revised.join(', '):'',f.changed.length>f.revised.length?'Created '+f.changed.filter(k=>!f.revised.includes(k)).join(', '):''].filter(Boolean).join(' · ')||'Review only'
+ q('#guide').textContent=data.plans[Math.min(data.plans.length,f.wave)-1].guide
+}
+function stop(){clearInterval(timer);timer=null;q('#play').textContent='Play'}
+function jump(n,live=false){stop();follow=live;before=false;highlighting=false;slider.value=n;paint()}
+slider.oninput=()=>jump(slider.value)
+turn.onchange=()=>jump(+turn.value+1)
+q('#latest').onclick=()=>jump(slider.max,true)
+q('#prev').onclick=()=>jump(+slider.value-1)
+q('#next').onclick=()=>jump(+slider.value+1)
+q('#before').onclick=()=>{stop();follow=false;highlighting=false;before=!before;paint()}
+q('#delta').onclick=()=>{stop();follow=false;before=false;highlighting=!highlighting;paint()}
+q('#play').onclick=()=>{
+ if(timer){stop();return}
+ jump(slider.value===slider.max?1:slider.value)
+ q('#play').textContent='Pause'
+ timer=setInterval(()=>{slider.stepUp();paint();if(slider.value===slider.max)stop()},1000)
+}
+function show(s){
+ if(data?.frames.length===s.frames.length&&data.done===s.done)return
+ data=s
+ q('#progress').textContent=s.done?'':'· Draft '+s.frames.length+' / 60'
+ q('#state').textContent=(data.done?'Replay':'Live')+' · '+s.frames.length+' / 60 turns'
+ if(!s.frames.length)return
+ slider.max=s.frames.length
+ if(follow)slider.value=slider.max
+ for(let i=turn.length;i<s.frames.length;i++)turn.add(new Option((i+1)+'  ·  '+role(s.frames[i]),i))
+ display(q('#current'),s.frames.at(-1))
+ paint()
+}
+function load(){
+ const tag=document.createElement('script')
+ tag.src='timeline.js?'+Date.now()
+ tag.onload=tag.onerror=()=>{tag.remove();if(!data?.done)setTimeout(load,4000)}
+ document.body.append(tag)
+}
+load()
+</script>
+</html>
