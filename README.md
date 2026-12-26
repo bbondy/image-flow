@@ -15,6 +15,10 @@ with and without a proposed layer before committing it.
 
 [Cocodona source](samples/cocodona.json) · [Scalable SVG](samples/cocodona.svg) · [Two edits that conflict only together](benchmarks/runs/switchbacks/)
 
+![The Firefly Express crossing a stone viaduct at dusk](benchmarks/runs/retouch/retouched.png)
+
+30+ agents coordinated on *The Firefly Express*.
+
 [100 artists, seven simulated days](benchmarks/runs/harbor/) · [Two-minute replay](benchmarks/runs/harbor/week.gif) · [Compare six ways to coordinate](benchmarks/runs/harbor/#a-separate-30-plot-trial) · [What changed when artists shared plans](benchmarks/runs/studio/)
 
 ## Try it
