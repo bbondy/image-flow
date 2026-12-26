@@ -3,6 +3,10 @@
 See [Lantern Bay](../benchmarks/runs/lantern-bay/) for the 90-session Codex comparison,
 animated drawings, concurrent edits and token counts.
 
+[The Firefly Express](../benchmarks/runs/commons/) compares 30 peers
+who chose their own workflow with one artist. Replay the public messages
+alongside both prints and hide each peer’s layers.
+
 Run from the repository root after `make`.
 
 ## Compare image-flow, SVG and Python

@@ -260,7 +260,8 @@ class Timeline:
             if step["batch"] <= len(target):
                 continue
             canvas = step.pop("canvas")
-            step.pop("authors")
+            authors = step.pop("authors")
+            step["owners"] = [authors[layer["id"]] for layer in ordered(canvas)]
             drawing = layers(canvas)
             if target and not any(e["changed"] for e in step["reports"]):
                 step["image"] = target[-1]["image"]
@@ -367,6 +368,19 @@ def capture():
     return archive
 
 
+def impact(path, events):
+    """Hide one layer at a time in the native composite, without modifying the project."""
+    from tools.ensemble import team
+
+    last = list(replay(events))[-1]
+
+    def check(key):
+        diff = team(path, action="counterfactual", path="@" + key)["comparison"]["impact"]
+        return dict(layer=key, peer=last["authors"][key], pixels=diff["changed_pixels"])
+
+    return parallel(sorted(last["canvas"]), check, 2)
+
+
 def publish(root, archive, out):
     root.mkdir(exist_ok=True, parents=True)
     out.mkdir(exist_ok=True, parents=True)
@@ -377,6 +391,8 @@ def publish(root, archive, out):
         versions = project(root / (group + ".iflow"), events)
         print(group, versions, "revisions", totals(events), flush=True)
         shutil.copyfile(root / (group + ".png"), out / (group + ".png"))
+    timeline.data["moments"] = archive.get("moments", [])
+    timeline.data["impact"] = impact(root / "team.iflow", archive["team"])
     timeline.publish(out, True)
     (root / "frame.svg").unlink(missing_ok=True)
     if out.resolve() != OUT.resolve():

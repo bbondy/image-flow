@@ -31,14 +31,20 @@ section{border-top:1px solid var(--line);padding-top:18px}
 #stream em{font:14px system-ui;color:var(--gold)}
 #stream p{margin-bottom:0}
 #stream b{font-size:14px}
+#stream span+b{margin-left:10px}
 #stream span{color:#90a4cc;font-size:13px}
 #info{max-width:65ch}
+#toggle{margin:8px 0}
+#toggle[aria-pressed=true]{background:var(--cream);color:#101327}
+#inspect{font-size:14px;color:var(--gold);margin:0}
+a{position:relative}a:after{content:attr(data-label);position:absolute;left:12px;bottom:12px;color:var(--cream);background:#101327da;padding:5px 10px;border-radius:6px;font-size:13px}
+a:not([data-label]):after{display:none}
 [hidden]{display:none!important}
 @media(max-width:850px){main,section{grid-template-columns:1fr}body{padding:15px 4vw}button,select{padding:8px 12px}nav{gap:6px}input{order:4;flex-basis:100%}.stats{font-size:14px}#graph{max-height:320px}}
 </style>
 <header><div><small>Image-flow &nbsp; / &nbsp; Open studio</small><h1>The Firefly Express</h1></div><b id="state"></b></header>
 <p>One brief, two blank canvases. Each side has 12 minutes and 24,000 output tokens.</p>
-<nav><button id="play">Play</button><time></time><input aria-label="Timeline" type="range" min="0" value="0"><button id="latest">Latest</button></nav>
+<nav><button id="play">Play</button><select id="moments" aria-label="Jump to a moment" hidden><option value="">Key moments</option></select><time></time><input aria-label="Timeline" type="range" min="0" value="0"><button id="latest">Latest</button></nav>
 <main></main>
 <template><article><div class="bar"><h2></h2><b></b></div><a target="_blank" rel="noopener"><img></a><p class="stats"></p></article></template>
 <section>
@@ -46,7 +52,7 @@ section{border-top:1px solid var(--line);padding-top:18px}
 <svg id="graph" viewBox="0 0 460 400" aria-label="Peer connections"></svg>
 <p><b>Teal</b> links show addresses and mentions. <span style="color:var(--gold)">Gold</span> links show edits to another peer’s layer. Select a peer to inspect their activity.</p>
 <p id="info"></p></div>
-<div><div class="bar"><h2>Public board</h2><select aria-label="Filter by peer"><option value="0">All peers</option></select></div><div id="stream"></div></div>
+<div><div class="bar"><h2>Public board</h2><select id="peers" aria-label="Filter by peer"><option value="0">All peers</option></select></div><div id="stream"></div></div>
 </section>
 <script>
 const q=s=>document.querySelector(s), fmt=n=>n.toLocaleString('en-US'), groups=['team','solo']
@@ -58,9 +64,15 @@ const cards=groups.map((name,i)=>{
  card.querySelector('img').alt='The Firefly Express · '+name
  return card
 })
-for(let i=1;i<=30;i++)q('select').add(new Option('Peer '+i,i))
-function filter(n){peer=n;q('select').value=n;paint()}
-q('select').onchange=()=>filter(+q('select').value)
+for(let i=1;i<=30;i++)q('#peers').add(new Option('Peer '+i,i))
+let hide=false
+const toggle=document.createElement('button'),inspect=document.createElement('p')
+toggle.id='toggle'
+inspect.id='inspect'
+cards[0].append(toggle,inspect)
+toggle.onclick=()=>{hide=!hide;paint()}
+function filter(n){hide=false;peer=n;q('#peers').value=n;paint()}
+q('#peers').onchange=()=>filter(+q('#peers').value)
 q('#clear').onclick=()=>filter(0)
 function clock(n){n=Math.round(n);return Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s'}
 function network(rows){
@@ -83,7 +95,9 @@ function network(rows){
  }
  q('#graph').innerHTML=markup
  q('#graph').querySelectorAll('g').forEach(g=>g.onclick=()=>filter(+g.dataset.id))
- q('#info').textContent=active.size+' participants · '+rows.filter(e=>e.say).length+' messages · '+edges.length+' links'
+ q('#info').textContent=peer?
+  'Peer '+peer+' · '+rows.filter(e=>e.id===peer&&e.say).length+' messages · mentioned by '+new Set(rows.filter(e=>e.refs.includes(peer)).map(e=>e.id)).size+' peers':
+  active.size+' participants · '+rows.filter(e=>e.say).length+' messages · '+edges.length+' links'
  const stream=q('#stream')
  stream.replaceChildren()
  for(const e of [...rows].reverse()){
@@ -106,15 +120,28 @@ function paint(){
  groups.forEach((group,i)=>{
   const list=data[group].filter(s=>s.seconds<=t),s=list.at(-1)
   const card=cards[i],a=card.querySelector('a'),img=a.querySelector('img')
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">'+(s?.image||[]).map(k=>data.bank[k]).join('')+'</svg>'
-  if(img.dataset.batch!==String(list.length)){
+  const key=[list.length,i===0&&hide?peer:0].join('-')
+  if(!i){
+   const affected=(s?.owners||[]).filter(n=>n===peer).length
+   toggle.hidden=!peer || !affected
+   toggle.textContent=(hide?'Restore':'Hide')+' layers last edited by peer '+peer
+   toggle.setAttribute('aria-pressed',String(hide))
+   const values=data.impact?.filter(obj=>obj.peer===peer)
+   const note=peer && list.length===data.team.length && values?.length ?
+    'Final pixel changes when hidden individually — '+values.map(v=>v.layer+' '+fmt(v.pixels)).join(' · '):''
+   inspect.textContent=note
+   if(hide && affected)a.dataset.label='Without peer '+peer
+   else a.removeAttribute('data-label')
+  }
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">'+(s?.image||[]).map((k,j)=>!i&&hide&&s.owners?.[j]===peer?'':data.bank[k]).join('')+'</svg>'
+  if(img.dataset.batch!==key){
    if(img.src)URL.revokeObjectURL(img.src)
-   img.dataset.batch=list.length
+   img.dataset.batch=key
    img.src=a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
   }
   card.querySelector('b').textContent=s?'Turn '+s.turn+' / 3':'Awaiting first submission'
   const rows=list.flatMap(step=>step.reports.map(e=>({...e,turn:step.turn,seconds:step.seconds})))
-  card.querySelector('.stats').textContent=(s?.image.length||0)+' layers · '+(s?.shapes||0)+' shapes · '+fmt(rows.reduce((n,e)=>n+e.tokens,0))+' output tokens'
+  card.querySelector('.stats').textContent=(s?.image.length||0)+' layers · '+fmt(s?.shapes||0)+' shapes · '+fmt(rows.reduce((n,e)=>n+e.tokens,0))+' output tokens'
   if(!i)network(rows)
  })
 }
@@ -126,13 +153,28 @@ q('#play').onclick=()=>{
  paint();q('#play').textContent='Pause'
  timer=setInterval(()=>{q('input').stepUp();paint();if(+q('input').value===steps.length-1)stop()},850)
 }
-q('#latest').onclick=()=>{stop();follow=true;q('input').value=steps.length-1;paint()}
+q('#latest').onclick=()=>{stop();follow=true;q('input').value=steps.length-1;filter(0)}
 q('input').oninput=()=>{stop();follow=false;paint()}
+q('#moments').onchange=()=>{
+ const index=q('#moments').value
+ if(index==='')return
+ const moment=data.moments[+index]
+ stop()
+ follow=false
+ q('input').value=steps.indexOf(data.team[moment.batch-1].seconds)
+ filter(moment.peer||0)
+ q('#moments').value=''
+}
 function show(snapshot){
+ if(data && data.done===snapshot.done && data.team.length===snapshot.team.length && data.solo.length===snapshot.solo.length)return
  data=snapshot
  steps=[0,...new Set([...data.team,...data.solo].map(s=>s.seconds))].sort((a,b)=>a-b)
  q('input').max=steps.length-1
  if(follow)q('input').value=steps.length-1
+ if(data.moments?.length){
+  q('#moments').hidden=false
+  data.moments.forEach((m,i)=>q('#moments').add(new Option(m.label,String(i))))
+ }
  q('#state').textContent=data.done?'Replay':'Live · '+data.team.length+' / 30 batches'
  if(follow||data.done)paint()
 }

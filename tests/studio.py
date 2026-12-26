@@ -49,6 +49,28 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_peer_archive(self):
+        from benchmarks.commons import OUT, ordered, replay, totals
+
+        record = json.loads((OUT / "record.json").read_text())
+        published = json.loads((OUT / "timeline.js").read_text().strip()[5:-1])
+        for group, turns in (("team", 90), ("solo", 3)):
+            events = record[group]
+            self.assertEqual(len(events), turns)
+            self.assertLessEqual(totals(events)["admitted"], record["budget"])
+            steps = list(replay(events))
+            self.assertEqual(len(steps), len(published[group]))
+            for state, stored in zip(steps, published[group]):
+                self.assertEqual(state["reports"], stored["reports"])
+                self.assertEqual(len(stored["image"]), len(state["canvas"]))
+                self.assertEqual(
+                    stored["owners"], [state["authors"][layer["id"]] for layer in ordered(state["canvas"])]
+                )
+        self.assertEqual(
+            {item["peer"] for item in published["impact"] if item["pixels"]}, set(range(1, 31))
+        )
+        self.assertEqual(totals(record["team"])["messages"], 49)
+
     def test_peer_canvas(self):
         from benchmarks.commons import accept, ordered, references, schedule
 
