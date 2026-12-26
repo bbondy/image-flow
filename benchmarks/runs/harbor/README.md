@@ -43,3 +43,12 @@ To collect new blueprints, `python3 -m benchmarks.harbor_artists --live
 --out build/new-artists.json` needs a signed-in Codex CLI and can make
 200 calls. Replies are cached in `build/harbor-artists`. The replay uses
 the checked-in file unless replaced.
+
+For one new rendered day per minute, use `--day-seconds 60`. The clock
+uses elapsed time since the first checkpoint. Changing the speed on a
+restart can immediately advance several days.
+
+[Watch the two-minute replay](week.gif). Rebuild with
+`python3 -m benchmarks.harbor_movie build/port`. Each frame replaces ten
+plots in drawing order. The seven daily commits are atomic. Intermediate
+frames illustrate the changes, not individual model call timestamps.

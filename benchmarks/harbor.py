@@ -131,7 +131,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("build/harbor"))
     parser.add_argument("--seed", type=int, default=37)
-    parser.add_argument("--hour-seconds", type=float, default=0)
+    clock = parser.add_mutually_exclusive_group()
+    clock.add_argument("--hour-seconds", type=float, default=0)
+    clock.add_argument("--day-seconds", type=float, help="Seconds between daily renders, e.g. 60")
     parser.add_argument("--render", action="store_true")
     args = parser.parse_args()
-    run(args.out, args.hour_seconds, args.seed, args.render)
+    interval = args.hour_seconds if args.day_seconds is None else args.day_seconds / 24
+    if not 0 <= interval < float("inf"):
+        parser.error("Choose a finite nonnegative interval")
+    run(args.out, interval, args.seed, args.render)
