@@ -49,6 +49,24 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_directed_print(self):
+        from benchmarks.specialists import OUT, summary, verify
+
+        record = json.loads((OUT / "record.json").read_text())
+        replay = json.loads((OUT / "timeline.js").read_text().strip()[5:-1])
+        steps = verify(record)
+        self.assertTrue(replay["done"])
+        self.assertEqual(replay["plans"], [p["plan"] for p in record["plans"]])
+        self.assertEqual(replay["skills"], record["skills"])
+        history = replay["frames"]
+        self.assertEqual([f["id"] for f in history], [e["id"] for e in record["events"]])
+        stats = summary(record)
+        self.assertEqual(history[-1]["tokens"], stats["output_tokens"])
+        self.assertEqual(history[-1]["shapes"], stats["shapes"])
+        self.assertEqual(len(history[-1]["image"]), len(steps[-1]["canvas"]))
+        for f in history:
+            self.assertTrue(all(0 <= k < len(replay["bank"]) for k in f["image"]))
+
     def test_directed_waves(self):
         from benchmarks.specialists import ROSTER, SKILLS, check, verify
 

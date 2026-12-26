@@ -7,6 +7,10 @@ animated drawings, concurrent edits and token counts.
 who chose their own workflow with one artist. Replay the public messages
 alongside both prints and hide each peer’s layers.
 
+In the [directed run](../benchmarks/runs/specialists/), one director
+assigned 59 specialists. Highlight individual edits or compare all three
+prints at the original output budget.
+
 Run from the repository root after `make`.
 
 ## Compare image-flow, SVG and Python

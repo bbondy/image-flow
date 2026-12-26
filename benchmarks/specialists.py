@@ -179,10 +179,15 @@ class Gallery:
         self.frame = atelier.svg_encoder(root / "proof.svg", self.bank)
         self.frames = []
         self.canvas = {}
+        self.tokens = 0
 
     def update(self, record, out, done):
         jobs = {i: job for p in record["plans"] for b in p["plan"]["batches"] for i, job, _ in b}
         for e in record["events"][len(self.frames):]:
+            if not self.frames or self.frames[-1]["wave"] != e["turn"]:
+                if e["id"]:
+                    self.tokens += record["plans"][e["turn"] - 1]["usage"]["output_tokens"]
+            self.tokens += e["usage"]["output_tokens"]
             changed = e.get("changed", [])
             prior = [key for key in changed if key in self.canvas]
             if changed:
@@ -195,8 +200,19 @@ class Gallery:
                 id=e["id"], wave=e["turn"], batch=e["batch"], seconds=e["seconds"],
                 job=jobs.get(e["id"], "Review the print and decide whether to make final changes."),
                 say=e["response"].get("say", ""), error=e["error"], changed=changed, revised=prior,
-                image=image, shapes=atelier.count(drawing),
+                image=image, shapes=atelier.count(drawing), tokens=self.tokens,
             ))
+        if done:
+            # Use native PNGs for all three thumbnails, including the earlier budget.
+            render(commons.layers(self.canvas), out / "specialists.png")
+            eligible = [
+                a["batch"] for a, b in zip(self.frames, self.frames[1:])
+                if a["batch"] != b["batch"] and a["tokens"] <= commons.BUDGET
+            ]
+            if eligible and self.tokens > commons.BUDGET:
+                events = [e for e in record["events"] if e["batch"] <= eligible[-1]]
+                snapshot = list(commons.replay(events))[-1]
+                render(commons.layers(snapshot["canvas"]), out / "checkpoint.png")
         snap = dict(skills=record["skills"], frames=self.frames, bank=list(self.bank),
                     plans=[p["plan"] for p in record["plans"]], done=done)
         tmp = out / "timeline.tmp"

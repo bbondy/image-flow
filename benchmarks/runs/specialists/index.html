@@ -42,13 +42,13 @@ nav{justify-content:flex-start}details{border-top:1px solid #404561;margin-top:1
 <details><summary>Director’s brief for this wave</summary><p id="guide"></p></details>
 </aside>
 </div>
-<h2>Same brief, three prints</h2>
+<div class="bar"><h2>Same brief, three prints</h2><button id="budget" hidden>Compare at 24k tokens</button></div>
 <div class="comparison">
 <a id="currentLink" target="_blank" rel="noopener"><img id="current" alt="Directed team">59 specialists + director <span id="progress"></span></a>
-<a href="../commons/team.png" target="_blank" rel="noopener"><img src="../commons/team.png" alt="Self-organizing team">30 self-organizing peers</a>
-<a href="../commons/solo.png" target="_blank" rel="noopener"><img src="../commons/solo.png" alt="Solo print">One artist</a>
+<a href="../commons/team.png" target="_blank" rel="noopener"><img src="../commons/team.png" alt="Self-organizing team">30 self-organizing peers · 22,312 tokens</a>
+<a href="../commons/solo.png" target="_blank" rel="noopener"><img src="../commons/solo.png" alt="Solo print">One artist · 23,910 tokens</a>
 </div>
-<p style="margin-top:16px">The peers and solo artist are from the earlier run. Each had a 24,000 output token limit. Here, everyone gets a turn. Artists in a batch see the same starting image. Playback shows their edits in submission order.</p>
+<p style="margin-top:16px">The peers and solo artist are from the earlier run. Each had a 24,000 output token limit. The 24k comparison uses the last complete batch within that limit, including planning. The final print gives everyone a turn. Artists in a batch see the same starting image. Playback shows their edits in submission order.</p>
 </main>
 <script>
 const q=s=>document.querySelector(s), slider=q('input'), turn=q('#turn')
@@ -123,16 +123,34 @@ q('#play').onclick=()=>{
  q('#play').textContent='Pause'
  timer=setInterval(()=>{slider.stepUp();paint();if(slider.value===slider.max)stop()},1000)
 }
+let capped=false
+function compare(){
+ const last=data.frames.at(-1)
+ const eligible=data.frames.filter((f,i)=>f.tokens<=24000&&f.batch!==data.frames[i+1]?.batch)
+ const checkpoint=eligible.at(-1)
+ const button=q('#budget')
+ button.hidden=!data.done||!checkpoint||last===checkpoint
+ const frame=capped?checkpoint:last
+ button.textContent=capped?'Show finished print':'Compare at 24k tokens'
+ if(data.done){
+  const img=q('#current')
+  if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src)
+  img.src=img.parentElement.href=capped?'checkpoint.png':'specialists.png'
+ }else display(q('#current'),frame)
+ q('#progress').textContent=data.done?'· '+(frame.tokens||0).toLocaleString()+' tokens':'· Draft '+data.frames.length+' / 60'
+}
+q('#budget').onclick=()=>{capped=!capped;compare()}
 function show(s){
- if(data?.frames.length===s.frames.length&&data.done===s.done)return
+ if(data?.frames.length===s.frames.length&&data.done===s.done&&data.plans.length===s.plans.length)return
  data=s
- q('#progress').textContent=s.done?'':'· Draft '+s.frames.length+' / 60'
- q('#state').textContent=(data.done?'Replay':'Live')+' · '+s.frames.length+' / 60 turns'
+ const assigned=s.plans.reduce((n,p)=>n+p.batches.flat().length,0)
+ const status=s.frames.length===59?'Director reviewing':s.frames.length===assigned?'Director planning':'Artists drawing'
+ q('#state').textContent=(data.done?'Finished':status)+' · '+s.frames.length+' / 60 turns'
  if(!s.frames.length)return
  slider.max=s.frames.length
  if(follow)slider.value=slider.max
  for(let i=turn.length;i<s.frames.length;i++)turn.add(new Option((i+1)+'  ·  '+role(s.frames[i]),i))
- display(q('#current'),s.frames.at(-1))
+ compare()
  paint()
 }
 function load(){
