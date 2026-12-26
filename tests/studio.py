@@ -49,6 +49,31 @@ class Studio(unittest.TestCase):
         self.assertEqual(json.loads(raw.split(" = ", 1)[1].rstrip(";\n")), result)
         self.assertEqual(result["orders"]["blind"]["services"]["max"], 6)
 
+    def test_review_patches(self):
+        from benchmarks.patches import apply
+
+        base = [dict(shapes=[[0, 1, 2, 3, 5, 6], [3, 2, 1, 1, 2, 2, 3, 1], [1, 3, 2, 3, 1]])]
+        move = dict(why="Join", edits=[dict(layer=1, shift=[-2, 5], remove=[3])])
+        light = dict(why="Glint", edits=[dict(layer=1, add=[[4, 8, 2, 4, 6, 8]])])
+        combined = apply(base, [light, move])
+        self.assertEqual(combined, apply(base, [move, light]))
+        self.assertEqual(
+            combined[0]["shapes"], [[0, 1, 0, 8, 5, 6], [3, 2, -1, 6, 0, 7, 1, 6], [4, 8, 2, 4, 6, 8]]
+        )
+        self.assertEqual(len(base[0]["shapes"]), 3)
+        with self.assertRaises(ValueError):
+            apply(base, [move, move])
+        with self.assertRaises(ValueError):
+            apply(base, [light], limit=3)
+        for bad in [
+            dict(layer=0),
+            dict(layer=1, remove=[4]),
+            dict(layer=1, add=[[1, 66, 1, 2, 3]]),
+            dict(layer=1, action="delete"),
+        ]:
+            with self.assertRaises(ValueError):
+                apply(base, [dict(why="Invalid", edits=[bad])])
+
     def test_sky_ferry(self):
         from benchmarks.direction import OUT, project
         from xml.etree import ElementTree
