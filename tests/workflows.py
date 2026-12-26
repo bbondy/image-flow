@@ -400,6 +400,42 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.team()["checks"]["route"]["visible"], 1)
         self.assertEqual(self.team(action="observe")["events"][2]["signal"]["objections"][0]["reviewer"], "ada")
 
+    def test_exhibit_and_harbor_replay(self):
+        import gzip
+        import re
+        sys.path.insert(0, str(Path.cwd()))
+        from benchmarks.harbor import advance, HERE
+        from benchmarks.harbor_compare import measure
+        from tools.exhibit import frames, export
+        self.edit("--op", "add-layer id=road")
+        self.team(action="remember", author="artist", expect=1, memory=dict(
+            id="road", kind="decision", why="Preserve the pass",
+            check=dict(type="visibility", path="@road", minimum=0)))
+        self.team(action="signal", author="editor", signal=dict(kind="review",
+                  objections=[dict(reviewer="ada", why="Leave space")]))
+        path=self.folder/"history.html"
+        export(path, dict(title="Road", frames=list(frames(self.doc))))
+        payload = re.search(r"atob\('([A-Za-z0-9+/=]+)'\)", path.read_text()).group(1)
+        data = json.loads(gzip.decompress(base64.b64decode(payload)))["frames"]
+        self.assertEqual([f["revision"] for f in data], [0,1,2,3])
+        self.assertEqual(data[2]["events"]["road"][0]["why"], "Preserve the pass")
+        self.assertEqual(data[3]["detail"], "ada: Leave space")
+        artists=json.loads((HERE/"artists.json").read_text())
+        state=dict(hour=0, exchanges=0, plots=[{} for _ in range(100)])
+        for _ in range(168):
+            advance(state, artists, 37)
+            if state["hour"]==72:
+                self.assertEqual(sum(p["built"] for p in state["plots"]),60)
+                copy=json.loads(json.dumps(state))
+            if state["hour"]==73:
+                self.assertTrue(all(p["agent"].startswith("B") for p in state["plots"]))
+        for _ in range(96):
+            advance(copy, artists, 37)
+        self.assertEqual(state, copy)
+        self.assertEqual(len({p["use"] for p in state["plots"]}), 8)
+        self.assertEqual(measure(json.loads((HERE/"choices.json").read_text())),
+                         json.loads((HERE/"scores.json").read_text()))
+
     def test_merge_guardrails(self):
         part = dict(author="kim", why="Test", ops=[dict(action="add-layer", id="test")])
         def reject(**args):

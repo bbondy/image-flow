@@ -84,3 +84,11 @@ Run `python3 -m benchmarks.harbor_compare` to recompute the [scores and
 switches](scores.json). [Prompts and scoring](../../harbor_compare.py).
 The optional `--live` flag collects new replies on a cache miss and
 overwrites the trial files.
+
+## Explore the layers
+
+Open [index.html](index.html) locally in Brave. Select day four and plot
+98 to read the workshop proposal and the orchard advice it declined.
+Click another building to follow its history. The strips below the town
+compare the six coordination methods. Rebuild the bundled inspector
+with `python3 -m benchmarks.harbor_exhibit build/port`.

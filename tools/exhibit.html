@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'">
+<title>Image-flow · collaboration replay</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101c2a;color:#f9ebd6;margin:0 auto;max-width:1660px;padding:2.3vw 3vw;font:16px/1.48 system-ui}
+h1,h2,h3{font:normal clamp(37px,4vw,64px)/1.1 Georgia;margin:6px 0 15px}
+h2{font-size:31px}h3{font-size:23px;margin-top:14px}
+p{margin:8px 0 16px;color:#c4d0db}small,.label{color:#f7be75;font:600 12px/1.6 system-ui;letter-spacing:.11em;text-transform:uppercase}
+header,nav,.bar{display:flex;align-items:center;gap:.5em;flex-wrap:wrap}header{justify-content:space-between}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,24%);gap:2.3vw;margin-top:12px}
+button,select,a{font:inherit;background:#23364b;color:inherit;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;text-decoration:none}
+button[aria-pressed=true],#play{background:#ffd18c;color:#152336}
+button:hover,select:hover,a:hover{box-shadow:0 0 0 1px #f5bd76}
+input{accent-color:#f4b96e;flex:1;min-width:60px}
+#stage{position:relative;overflow:hidden;border-radius:8px;isolation:isolate;background:#172534}
+#stage>svg{width:100%;height:auto;display:block}
+#stage g[data-id]{cursor:pointer}
+#stage:not(.comparing) .current,#stage:not(.comparing) g[data-id]:hover{filter:drop-shadow(0 0 4px #fffbb5) brightness(1.35)}
+#stage>img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:difference}
+.bar{margin-top:13px}aside{overflow-wrap:anywhere}select{max-width:100%;width:100%}
+hr{border:0;border-top:1px solid #435364;margin:18px 0}
+#story{font-size:15px}#story button{font-size:13px;margin:3px;padding:5px 8px}
+#stats{font-size:14px;font-variant-numeric:tabular-nums;color:#ffd18c;margin:9px 0 20px}
+#results{margin:40px 0}#results p{max-width:80ch}
+.strip{display:grid;grid-template-columns:repeat(30,1fr);gap:2px}
+.strip i{height:25px;border-radius:2px}
+.row{display:grid;grid-template-columns:165px 1fr 160px;align-items:center;gap:12px;margin:8px 0}
+#key{display:flex;gap:14px;flex-wrap:wrap;margin-top:22px}#key span:before{content:"";display:inline-block;background:var(--ink);width:11px;height:11px;border-radius:50%;margin-right:5px}
+@media(max-width:850px){body{padding:18px;font-size:14px}main{display:block}aside{margin-top:22px}nav button{font-size:13px;padding:7px}.row{grid-template-columns:1fr auto}.strip{grid-area:2/1/3/3}#results{margin:20px 0}#story{font-size:14px}}
+</style>
+<header><div><small>Image-flow &nbsp; / &nbsp; Collaboration replay</small><h1>Loading…</h1></div><nav></nav></header>
+<main>
+<section><div id="stage"></div>
+<div class="bar"><button id="play">▶ Play</button><input id="scrub" type="range" min="0" aria-label="Revision">
+<button id="diff" aria-pressed="false">Changes</button><a id="gif" hidden href="week.gif">2 min GIF ↗</a></div>
+<p id="hint">Select any object to follow its history. Changes shows the pixel difference from the previous revision.</p>
+</section>
+<aside>
+<small id="kicker"></small><h2 id="title"></h2><p id="detail"></p><div id="stats"></div>
+<label for="layers" class="label">Inspect a layer</label><select id="layers"></select>
+<div id="story"></div>
+</aside></main>
+<section id="results" hidden><small>Field notes &nbsp; / &nbsp; Separate 30-plot trial</small><h2>Who built what?</h2>
+<p>Each square is one plot. Colors show its use. The numbers count distinct services and adjacent pairs of the same service, including the two ends of the street.</p><div id="rows"></div><div id="key"></div>
+<p id="takeaway"></p><a href="scores.json">Raw results ↗</a> <a href="../switchbacks/index.html">Cocodona comparison ↗</a></section>
+<script type="module">
+const $=s=>document.querySelector(s)
+function add(parent,tag,text){
+ const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+}
+const bytes=Uint8Array.from(atob('__PAYLOAD__'),c=>c.charCodeAt(0))
+const model=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+const frames=model.frames,harbor=!!model.comparison
+let focus=model.focus,step=frames.length-1,timer=null,diff=false
+const stage=$('#stage'),layers=$('#layers'),scrub=$('#scrub')
+$('h1').textContent=document.title=model.title
+scrub.max=frames.length-1
+$('#gif').hidden=!harbor
+const buttons=frames.map((frame,i)=>{
+ let b=add($('nav'),'button',harbor?'Day '+(i+1):'r'+frame.revision)
+ b.onclick=()=>{stop();show(i)}
+ return b
+})
+function inspect(key){
+ focus=key;layers.value=key
+ for(const g of stage.querySelectorAll('g[data-id]'))g.classList.toggle('current',g.dataset.id===key)
+ const box=$('#story');box.replaceChildren()
+ const log=frames[step].events[key]?.[0]
+ if(log?.use){
+  add(box,'h3',log.name)
+  add(box,'small',log.author+' · '+log.use+' · '+log.received+' deliveries')
+  add(box,'p',log.why)
+  add(box,'small','Original advice from the left')
+  add(box,'p',log.advice)
+  if(log.changes.length){
+   let change=log.changes.at(-1)
+   add(box,'small','Last local decision · hour '+change.hour)
+   add(box,'p',change.old+' → '+change.new+'. Nearby uses included '+Object.keys(change.neighbors).join(', ')+'.')
+  }
+ }
+ add(box,'hr','');add(box,'small','Layer history');add(box,'br','')
+ frames.forEach((frame,i)=>{
+  const events=frame.events[key]||[]
+  for(const event of events){
+   const b=add(box,'button',(harbor?'D'+(i+1):'r'+frame.revision)+' · '+event.author)
+   b.title=event.why||event.count+' operations'
+   b.setAttribute('aria-pressed',i===step)
+   b.onclick=()=>{stop();show(i)}
+   if(!log?.use && i===step)add(box,'p',b.title)
+  }
+ })
+}
+function show(i){
+ step=i;const f=frames[i];scrub.value=i
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+ const svg=new DOMParser().parseFromString(f.svg,'image/svg+xml').documentElement
+ // Reject active SVG content before adding geometry to the page.
+ for(const el of [svg,...svg.querySelectorAll('*')]){
+  if(!['svg','g','defs','path','rect','circle','ellipse','polygon','polyline','line','linearGradient','radialGradient','stop','clipPath','image','mask'].includes(el.localName)
+     ||el.namespaceURI!=='http://www.w3.org/2000/svg'){el.remove();continue}
+  for(const attr of [...el.attributes]){
+   if(/^on/i.test(attr.localName)||attr.localName==='href'&&!attr.value.startsWith('data:image/png;base64,'))el.removeAttributeNode(attr)
+  }
+ }
+ stage.classList.toggle("comparing",diff&&i>0)
+ stage.replaceChildren(svg)
+ if(diff&&i){
+  const before=new Image();before.alt=''
+  before.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(frames[i-1].svg)
+  stage.append(before)
+ }
+ layers.replaceChildren()
+ const nodes=[...svg.querySelectorAll('g[data-id]')]
+ for(const g of nodes){
+  const {id,name,creator}=g.dataset
+  add(layers,'option',id+' · '+(name||creator)).value=id
+ }
+ $('#kicker').textContent=harbor?'Day '+(i+1)+' / 7 · 100 plots':'Revision '+f.revision+' · '+f.author
+ $('#title').textContent=f.title;$('#detail').textContent=f.detail
+ $('#stats').textContent=harbor?f.exchanges.toLocaleString()+' exchanges to date':''
+ $('#diff').disabled=!i
+ inspect(nodes.some(g=>g.dataset.id===focus)?focus:nodes.at(-1)?.dataset.id||'')
+}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶ Play'}
+$('#play').onclick=()=>{
+ if(timer)return stop()
+ if(step===frames.length-1)show(0)
+ $('#play').textContent='Ⅱ Pause'
+ timer=setInterval(()=>{if(step===frames.length-1)return stop();show(step+1)},2500)
+}
+$('#diff').onclick=()=>{diff=!diff;$('#diff').setAttribute('aria-pressed',diff);show(step)}
+stage.onclick=e=>{const g=e.target.closest('g[data-id]');if(g){stop();inspect(g.dataset.id)}}
+layers.onchange=()=>{stop();inspect(layers.value)}
+scrub.oninput=()=>{stop();show(+scrub.value)}
+show(step)
+if(harbor){
+ $('#results').hidden=false
+ const colors={beacon:'#ffca64',market:'#ef7359',cistern:'#77cdd2',mill:'#ffeacd',home:'#bca4e3',orchard:'#86ba77',workshop:'#6087c4',shrine:'#d276a6'}
+ const data=model.comparison
+ for(const [arm,name] of Object.entries({solo:'One planner',blind:'30 independent',ledger:'Public counts',review:'Neighbor advice',negotiated:'Negotiated',replacement:'30 replacements'})){
+  const row=add($('#rows'),'div','');row.className='row';add(row,'span',name)
+  const strip=add(row,'div','');strip.className='strip'
+  data.arms[arm].forEach((use,i)=>{const tile=add(strip,'i','');tile.style.background=colors[use];tile.title='Plot '+i+' · '+use})
+  const score=data.scores[arm];add(row,'span',score.services+' uses · '+score.adjacent+' pairs')
+ }
+ for(const [use,ink] of Object.entries(colors))add($('#key'),'span',use).style.setProperty('--ink',ink)
+ $('#takeaway').textContent='A local rule selected among each reviewed artist’s three offers. The next crew kept '+data.retained+' of 30 assignments after seeing the public plan. This measures coordination in one run. It says nothing about which town looks best.'
+}
+</script>
+</html>

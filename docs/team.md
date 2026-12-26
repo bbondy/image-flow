@@ -262,3 +262,17 @@ to test four nearby positions for a layer assigned to keeper within five
 percentage points of a visibility decision. The worker commits only a
 measured improvement that preserves peer visibility decisions and passes
 its usual task checks. Add `--watch` for continued monitoring.
+
+## Inspect a collaboration offline
+
+```sh
+python3 -m tools.exhibit build/team.iflow build/review.html
+```
+
+Open the HTML in Brave or another browser with gzip decompression streams.
+Scrub the current branch, pick an object and follow its edits. **Changes**
+compares browser-rendered frames. Layer history lists operations that
+name the selected ID. For indirect changes from linked objects, use
+`team trace` on the affected pixel. Flattened SVG fallbacks lack individual
+click targets. The file embeds snapshots, author names, signals and
+decisions from the branch. Review it before sharing.
