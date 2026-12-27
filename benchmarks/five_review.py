@@ -72,7 +72,7 @@ def validate(stage, row):
         raise ValueError("Round changed")
 
 
-def publish(path, stage, row, canvas):
+def publish(path, stage, row, canvas, *, proposal_ops=None):
     """Use the real proposal, jury, vote and publish protocol. No direct edits."""
     director = Client(path, "coordinator")
     version = director.call("board")["version"]
@@ -87,7 +87,7 @@ def publish(path, stage, row, canvas):
     post("coordinator", "comment", thread=key, body=row["plan"]["keep"])
     ids = {i: f"{key}-draft-{i}" for i in five.FIVE}
     for p, why in zip(row["proposals"], row["plan"]["directions"]):
-        _, ops = commons.operations(canvas, p)
+        ops = proposal_ops(p) if proposal_ops else commons.operations(canvas, p)[1]
         i = p["id"]
         post(f"painter{i}", "propose", id=ids[i], why=why, ops=ops)
     order = [ids[i] for i in five.orders(stage + 100)[0]]
