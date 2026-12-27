@@ -7,6 +7,8 @@ with and without a proposed layer before committing it.
 [Open the collaboration workspace](docs/workspace.md) to edit individual shapes,
 review visual proposals, subscribe to changes and delegate tasks.
 
+[First Snow](benchmarks/runs/first-snow/) · [Coordinate five artists and five voters](docs/workspace.md#coordinate-five-artists-and-five-voters)
+
 [Explore alternatives in parallel](docs/workspace.md#explore-alternatives-in-parallel) · [Compare one artist with teams of 5, 20 and 100](benchmarks/runs/moonpool/)
 
 [![Gyre, a school of 100 koi](samples/gyre.png)](docs/workspace.md)
