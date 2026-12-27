@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print Lab · Image Flow</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f6f3eb;--ink:#212821;--red:#ae4024;--line:#cccac0}
+body{background:var(--paper);color:var(--ink);margin:0 auto;padding:0 clamp(16px,4vw,75px) 52px;max-width:1850px;font:16px/1.46 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header,footer,.bar,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid}
+.brand{font:bold 23px Georgia;letter-spacing:-1px}
+.brand:before{content:'✳';color:var(--red);font:28px Georgia;margin-right:8px;vertical-align:middle}
+small,.tag{font:12px/1.5 ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase}
+button,select,a{color:inherit;font:inherit;cursor:pointer}
+button,select{border:1px solid var(--line);border-radius:5px;background:transparent;padding:8px 13px;font-size:14px}
+button:hover,select:hover{border-color:var(--ink)}
+button[aria-pressed=true],.solid{background:var(--ink);color:white;border-color:var(--ink)}
+nav{justify-content:start;gap:6px}
+h1,h2,h3{font:normal clamp(37px,4.6vw,76px)/1 Georgia,serif;letter-spacing:-.045em;margin:10px 0}
+h2{font-size:clamp(30px,3vw,44px)}
+h3{font-size:25px}
+p{margin:6px 0 12px;max-width:74ch}
+.intro{margin:28px 0;display:grid;grid-template-columns:1fr minmax(200px,38%);gap:30px;align-items:end}
+.intro p{font:19px/1.4 Georgia}
+.bar{border-top:1px solid var(--line);padding:16px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+figure{margin:0}
+img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;background:#e4e1da}
+.image{padding:0;border:none;width:100%;display:block;cursor:zoom-in;border-radius:0}
+figcaption{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}
+.choice{min-width:94px}
+.picked{color:var(--red);font-weight:600}
+.cost{color:#575c55;font-size:14px}
+#note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+input{flex:1;min-width:160px;font:inherit;border:0;border-bottom:1px solid var(--ink);padding:6px;background:transparent}
+details{padding:15px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-size:17px}
+details p:first-of-type{margin-top:14px}
+#studio,footer{border-top:1px solid;margin-top:36px;padding-top:20px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:15px 0}
+.strip button{padding:3px;border-radius:0}
+.strip img{margin-bottom:5px}
+#trail{border-left:3px solid var(--red);padding-left:16px}
+#trail p{max-width:90ch}
+dialog{background:var(--paper);color:var(--ink);width:min(96vw,1250px);max-width:none;padding:12px;border:none}
+dialog::backdrop{background:#10110feb}
+dialog img{max-height:79vh;cursor:zoom-in}
+dialog img.zoom{max-height:none;width:200%;cursor:zoom-out}
+#pan{overflow:auto;max-height:80vh}
+[hidden]{display:none!important}
+@media(max-width:800px){.intro,.grid{grid-template-columns:1fr;gap:14px}.strip{grid-template-columns:repeat(3,minmax(0,1fr))}nav{width:100%}h1{margin-bottom:0}.intro{margin:20px 0}.intro p{font-size:17px}.choice{padding:10px}header{gap:10px}button,select{padding:8px 9px}figure{padding-bottom:4px}.tag{font-size:11px}}
+</style>
+<header><div class="brand">Image Flow <span style="font-weight:400">/ Print Lab</span></div><nav id="subjects" aria-label="Subjects"></nav><small id="progress"></small></header>
+<main>
+<section class="intro"><div><small id="edition"></small><h1 id="title"></h1></div><p id="brief"></p></section>
+<div class="bar"><nav id="modes" aria-label="Comparison"></nav><button id="reveal"></button></div>
+<section id="choices" class="grid" aria-label="Print choices"></section>
+<div id="note" hidden><label for="why">What won you over?</label><input id="why" maxlength="240" placeholder="Optional note for the next coordinator"><button id="undo">Clear pick</button></div>
+<p id="help" class="cost"></p>
+<section id="results" hidden></section>
+<section id="studio" hidden>
+<small>Process archive</small>
+<div class="row"><h2>Inside the studio</h2><nav id="arms" aria-label="Workflow"></nav></div>
+<div id="stages" class="bar"></div>
+<div id="candidates" class="strip"></div>
+<div id="trail"></div>
+<div id="processImages" class="grid"></div>
+<div id="critic"></div>
+</section>
+</main>
+<footer><div><strong>Your print notebook</strong><p id="storage" class="cost">Choices and notes stay in this browser. Export them to guide a future run.</p></div><button id="export">Export preferences ↓</button></footer>
+<dialog><div class="bar"><span id="caption"></span><button id="close">Close ×</button></div><div id="pan"><img alt="Enlarged print" id="large"></div></dialog>
+<script src="prints.js"></script>
+<script src="gallery.js"></script>
+</html>

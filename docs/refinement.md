@@ -45,3 +45,40 @@ backed the winner, a tally of trouble spots and optional human feedback.
 Add `--preferences votes.json` to the memory command to include exported choices.
 Inspect the JSON before sharing it. The coordinator reads it on the next run.
 Run `python3 -m benchmarks.test_refine` for the offline Pillow checks.
+
+## Reproduce the study
+
+Use Python 3.10 or newer with Pillow and WebP support. To replay one of the
+published records without calling a model, run the following from the checkout.
+
+```sh
+python3 -m benchmarks.refine_review benchmarks/runs/print-lab/tiger/refined.json build/tiger --project
+```
+
+The [Print Lab](../benchmarks/runs/print-lab/) uses five matched briefs.
+The following commands run fresh artists. These calls can be expensive.
+Run the first four commands once per subject, substituting `tiger`,
+`hummingbird`, `reef`, `astronaut` or `violin`. The gallery export can also
+take a list via `--subjects` when only some briefs have been completed.
+
+```sh
+python3 -m benchmarks.study build/trial tiger solo --live
+python3 -m benchmarks.study build/trial tiger team --live
+python3 -m benchmarks.refine build/trial/tiger/refined --subject tiger --live
+python3 -m benchmarks.print_jury build/trial tiger --live
+python3 -m benchmarks.print_gallery build/trial build/gallery --subjects tiger
+```
+
+The solo artist and the original team work through four stages. The refinement
+team completes three generations. Agents receive per-turn targets. The budget
+comparison admits whole rounds after measuring their cost, including planning,
+voting, cached input and failed replies. Running the study spends tokens beyond
+the comparison thresholds to produce the full-run prints. Separate evaluation
+panels see anonymous prints in rotated order and do not count toward drawing
+costs. Each panel is five new sessions. The exporter checks their votes, the
+session records and re-rendered pixels before copying any results for that subject.
+
+The notebook also accepts `--panels` followed by one or more `panel.json`
+files. This carries examples of what the blind juries preferred across methods,
+even when another workflow won. Use `--memory` on a new refinement run to pass
+these examples and your own choices to the coordinator.
