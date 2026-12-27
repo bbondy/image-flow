@@ -41,7 +41,8 @@ def audit_live(root, data):
         for i, p in enumerate(row["proposals"], 1):
             role = f"painter{i}"
             attempt = p.get("attempts", 1) - 1
-            initial = read(root / "private" / f"five-{stage}-{role}.json")
+            path = root / "private" / f"five-{stage}-{role}.json"
+            initial = read(path if path.exists() else path.with_suffix(".meta"))
             response = verify(role, p["usage"], f"-retry{attempt}" if attempt else "")
             if initial["thread"] != response["thread"]:
                 raise ValueError("Retry changed artist")

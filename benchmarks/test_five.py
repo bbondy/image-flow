@@ -77,6 +77,18 @@ class Five(TestCase):
         self.assertEqual(row["changed"], ["sky"])
         self.assertEqual(base, {})
 
+    def test_resume_malformed_turn(self):
+        usage = dict(input_tokens=50, cached_input_tokens=0, output_tokens=10)
+        with TemporaryDirectory() as tmp, patch.object(five.atelier, "WORK", Path(tmp)):
+            meta = dict(thread="a", prompt="edit", usage=usage)
+            five_review.commons.save(Path(tmp) / "draw.meta", meta)
+            with patch.object(five.atelier, "ask", side_effect=AssertionError("unexpected live call")):
+                reply, used, _ = five.scale.ask("draw", "edit", [], None, float("inf"))
+                self.assertEqual(reply["error"], "Invalid JSON")
+                self.assertEqual(used, usage)
+                with self.assertRaises(ValueError):
+                    five.scale.ask("draw", "new brief", [], None, float("inf"))
+
     def test_record(self):
         ballots = self.ballots(five.orders(1))
         row = dict(

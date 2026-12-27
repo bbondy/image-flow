@@ -57,10 +57,20 @@ def ask(key, message, images, previous, deadline):
     with LIMIT:
         if time.monotonic() >= deadline:
             return None
-        try:
-            answer = atelier.ask(key, message, images, previous["thread"] if previous else None)
-        except json.JSONDecodeError:
-            answer = json.loads((atelier.WORK / (key + ".meta")).read_text())
+        # Replaying a rejected turn must not spend tokens or advance the
+        # existing thread again before replaying its correction.
+        meta = atelier.WORK / (key + ".meta")
+        cache = atelier.WORK / (key + ".json")
+        answer = None
+        if cache.exists() or not meta.exists():
+            try:
+                answer = atelier.ask(key, message, images, previous["thread"] if previous else None)
+            except json.JSONDecodeError:
+                pass
+        if answer is None:
+            answer = json.loads(meta.read_text())
+            if answer["prompt"] != message:
+                raise ValueError("Prompt changed for " + key)
             answer.update(error="Invalid JSON", response={})
         if previous and answer["thread"] != previous["thread"]:
             raise ValueError("Session changed")
