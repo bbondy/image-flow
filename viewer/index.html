@@ -129,6 +129,7 @@ main.open article{grid-column:1/3;grid-row:1}
 <div class="panel">
 <h2>Review <span id="pending" class="dim"></span></h2>
 <button id="allDrafts" hidden>Compare pending drafts</button>
+<div id="juries"></div>
 <div id="proposals"></div>
 <button id="separate" disabled>Compare alternatives</button><button id="compare" disabled>Preview together</button><button id="publish" hidden disabled>Publish</button>
 <div id="review" hidden><div id="proof"></div><small>Before · Proposed · Changes</small><br><button id="clearProof">Hide preview</button></div>
@@ -457,7 +458,7 @@ async function alternatives(ids){
     const data=await api({kind:'alternatives',ids},version);
     if(board.version!==version)return;
     const cards=clear('variants'),proposals=board.workspace.proposals;
-    const canChoose=state.collaborate&&ids.every(id=>['pending','approved'].includes(proposals[id].state)&&proposals[id].author!=='human');
+    const canChoose=state.collaborate&&ids.every(id=>!underReview(id)&&['pending','approved'].includes(proposals[id].state)&&proposals[id].author!=='human');
     el('instructions').textContent='Each preview starts from the same canvas. '+(canChoose?
       'Choosing approves one draft and rejects the others in this comparison. Publish separately.':'Review only.');
     data.alternatives.forEach(({id,png},i)=>{
@@ -486,6 +487,9 @@ async function alternatives(ids){
 };
 el('compare').onclick=()=>proof([...selected]);
 el('publish').onclick=async()=>{if(await write({kind:'publish',ids:[...selected]}))selected.clear();selectProposals()};
+function underReview(id){
+  return Object.values(board?.workspace.juries||{}).some(j=>j.state==='open'&&j.ids.includes(id));
+}
 function renderDesk(){
   const w=board.workspace,edit=state.collaborate;
   for(const id of ['newTask','comment','publish'])el(id).hidden=!edit;
@@ -511,6 +515,21 @@ function renderDesk(){
   const groups=clear('groups');
   for(const g of Object.values(w.groups))item(groups,g.id+' · '+g.lead,(g.members||[]).join(', '),color(g.lead));
   if(!groups.children.length)add(groups,'p','Independent artists');
+  const juries=clear('juries');
+  for(const jury of Object.values(w.juries||{}).reverse()){
+    const decided=jury.state==='decided';
+    const title=decided?jury.winner+' · '+jury.scores[jury.winner].votes+'/5 votes':
+      jury.state==='stale'?'Drafts changed':jury.received+'/5 votes received';
+    const box=item(juries,jury.id+' · '+title,'Coordinator · '+jury.author);
+    if(decided){
+      const details=add(box,'details','');
+      add(details,'summary','View ballots');
+      for(const [name,vote] of Object.entries(jury.ballots)){
+        add(details,'b',name+' → '+vote.rank[0]);
+        add(details,'p',vote.why)
+      }
+    }
+  }
   const cards=clear('proposals');
   const proposals=Object.values(w.proposals).sort((a,b)=>b.revision-a.revision);
   const pending=proposals.filter(p=>p.state==='pending').map(p=>p.id);
@@ -525,7 +544,7 @@ function renderDesk(){
     check.onchange=()=>{if(check.checked)selected.add(p.id);else selected.delete(p.id);selectProposals()};
     for(const r of p.reviews)add(box,'p',r.author+' · '+r.why);
     control(box,'Preview',()=>proof([p.id]));
-    if(edit&&['pending','approved'].includes(p.state))
+    if(edit&&!underReview(p.id)&&['pending','approved'].includes(p.state))
       for(const [label,decision] of [['Approve','approved'],['Revise','changes'],['Reject','rejected']]){
         if(p.state===decision)continue;
         control(box,label,()=>{

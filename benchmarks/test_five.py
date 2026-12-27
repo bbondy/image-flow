@@ -1,0 +1,56 @@
+"""No model calls. Verify five-way variation, anonymous ordering and selection."""
+
+from unittest import TestCase, main
+from benchmarks import five, five_review
+
+
+class Five(TestCase):
+    def ballots(self, ranks):
+        return [
+            dict(id=i, order=order, rank=row)
+            for i, (order, row) in enumerate(zip(five.orders(1), ranks), 1)
+        ]
+
+    def test_balanced(self):
+        for stage in range(1, 5):
+            orders = five.orders(stage)
+            for col in zip(*orders):
+                self.assertEqual(sorted(col), list(five.FIVE))
+            self.assertEqual(len({tuple(row) for row in orders}), 5)
+
+    def test_tie_break(self):
+        ballots = self.ballots(
+            [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [2, 3, 4, 5, 1], [2, 3, 4, 5, 1], [3, 2, 4, 5, 1]]
+        )
+        self.assertEqual(five.tally(ballots, 1)["winner"], 2)
+        tied = self.ballots(five.orders(1))
+        self.assertEqual(five.tally(tied, 1)["winner"], five.orders(101)[0][0])
+
+    def test_plurality(self):
+        rows = [[1, 2, 3, 4, 5]] * 3 + [[2, 3, 4, 5, 1]] * 2
+        self.assertEqual(five.tally(self.ballots(rows), 1)["winner"], 1)
+        for invalid in (rows[1:], rows[:-1] + [[1, 1, 3, 4, 5]], rows[:-1] + [[True, 2, 3, 4, 5]]):
+            with self.assertRaises(ValueError):
+                five.tally(self.ballots(invalid), 1)
+
+    def test_record(self):
+        ballots = self.ballots(five.orders(1))
+        row = dict(
+            name="Composition",
+            proposals=[dict(id=i) for i in five.FIVE],
+            plan=dict(directions=list("abcde")),
+            ballots=ballots,
+            score=five.tally(ballots, 1),
+        )
+        five_review.validate(1, row)
+        for invalid in (
+            dict(plan=dict(directions=list("aabcd"))),
+            dict(score={"winner": 7}),
+            dict(ballots=ballots[:4] + ballots[:1]),
+        ):
+            with self.assertRaises(ValueError):
+                five_review.validate(1, dict(row, **invalid))
+
+
+if __name__ == "__main__":
+    main()

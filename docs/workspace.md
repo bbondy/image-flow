@@ -157,6 +157,60 @@ starts. Drafts enter the board one at a time using version checks. A stale or
 invalid submission stops the run and leaves any earlier proposals available.
 The command prints a comparison. Review and publication are separate steps.
 
+### Coordinate five artists and five voters
+
+[First Snow](../benchmarks/runs/first-snow/) uses the same eleven sessions
+throughout a drawing. At each round the coordinator looks at the last winner,
+identifies what to preserve and gives five artists five different visual
+directions. All five work from that same starting point. Five other agents
+rank the anonymous renders independently. Each draft appears exactly once in
+each display position across the five ballots. The coordinator gets no vote.
+
+To run it on a new illustration, put the brief in a plain text file. Use a
+new directory for each run. The live step launches signed-in Codex CLI sessions
+and consumes model usage. It saves private session data beneath the run
+directory. The replay step is offline and exports an editable project, a
+self-contained gallery and a public record without session IDs.
+
+```sh
+make
+python3 -m benchmarks.five build/my-run --live --brief my-illustration.txt
+python3 -m benchmarks.five_review build/my-run build/my-gallery --project
+build/bin/image_flow serve --project build/my-gallery/studio.iflow --collaborate
+```
+
+Omit `--brief` for the fox illustration. The four rounds cover composition,
+lead character, setting and final storytelling. Each round selects one complete
+proposal, including all of its layers. No one adds an unreviewed finishing pass.
+
+For other clients, the CLI, MCP and HTTP gateway also support the following
+workspace actions. Start with five pending proposals from five different
+authors. The coordinator supplies a new jury ID, the five proposal IDs in
+tie-break order and five distinct voter names. All eleven names must differ.
+
+```json
+{"kind":"jury","id":"pose","ids":["leap","turn","dive","reach","twist"],"voters":["a","b","c","d","e"]}
+```
+
+Render with `alternatives` and give each voter only the five images in its
+assigned order. Translate the ranking back to proposal IDs. Each voter submits
+one ballot under its own author name. Read the updated board version before
+submitting each ballot.
+
+```json
+{"kind":"vote","id":"pose","rank":["turn","reach","leap","twist","dive"],"why":"The lifted shoulder makes the turn easy to read."}
+```
+
+Open juries show a count on the board. The fifth ballot reveals the rankings
+and reasons, approves the winner and rejects the rest in one revision.
+Most first choices wins. Break a tie by lower rank sum, then by the original
+order in `ids`. Read `workspace.juries.pose.winner` and publish that ID.
+A revised proposal or intervening drawing edit makes the jury stale.
+Start a new jury after checking the new renders. The gateway reserves jury
+creation for directors and voting for designated critics or directors.
+Local author names are cooperative identities. Board visibility does not
+protect ballots from readers of the underlying project history.
+
 ### Delegate, subscribe and discover work
 
 | Kind | Fields |

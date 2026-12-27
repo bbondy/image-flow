@@ -3,7 +3,9 @@
 #include "scene.h"
 #include "session.h"
 #include "shapes.h"
+#include <algorithm>
 #include <ctime>
+#include <iterator>
 #include <set>
 #include <sstream>
 
@@ -207,8 +209,80 @@ void updateProposal(Json &b, const Json &e) {
     p["previous"] = std::move(prior);
     account(b, author, {{"renders", 1}}, false);
 }
+// Each jury belongs to a single canvas and one set of five pending drafts.
+// Order in ids is the precommitted fallback for an exact tie.
+void updateJury(Json &board, const Json &e) {
+    auto &juries = board["juries"];
+    auto id = text(e, "id"), author = text(e, "author");
+    if (e.at("kind") == "jury") {
+        require(!juries.contains(id), "Duplicate jury");
+        auto ids = names(e, "ids"), voters = names(e, "voters");
+        require(ids.size() == 5 && voters.size() == 5, "Expected five drafts and five voters");
+        Names people = voters;
+        require(people.insert(author).second, "Coordinator cannot vote");
+        for (auto &key : ids) {
+            const auto &p = board.at("proposals").at(key);
+            require(p.at("state") == "pending", "Expected pending proposals");
+            require(people.insert(text(p, "author")).second, "Use separate artists, voters and coordinator");
+            for (const auto &other : juries)
+                require(other.at("state") != "open" || !names(other, "ids").count(key),
+                        "Draft already before a jury");
+        }
+        juries[id] = {{"id", id}, {"author", author}, {"ids", e.at("ids")}, {"voters", e.at("voters")},
+                      {"state", "open"}, {"ballots", Json::object()}};
+        return;
+    }
+    auto &jury = juries.at(id);
+    require(jury.at("state") == "open", "Jury closed or stale");
+    require(names(jury, "voters").count(author), "Not a voter on this jury");
+    auto &ballots = jury["ballots"];
+    require(!ballots.contains(author), "Already voted");
+    require(names(e, "rank") == names(jury, "ids"), "Rank each draft once");
+    ballots[author] = {{"rank", e.at("rank")}, {"why", text(e, "why", 2048)}};
+    if (ballots.size() < 5) return;
+
+    std::string winner;
+    int best = -1, least = 26;
+    for (const auto &key : jury.at("ids")) {
+        int votes = 0, sum = 0;
+        for (const auto &ballot : ballots) {
+            const auto &rank = ballot.at("rank");
+            votes += rank.at(0) == key;
+            sum += 1 + std::distance(rank.begin(), std::find(rank.begin(), rank.end(), key));
+        }
+        jury["scores"][key.get<std::string>()] = {{"votes", votes}, {"rank_sum", sum}};
+        if (votes > best || (votes == best && sum < least)) {
+            winner = key.get<std::string>();
+            best = votes;
+            least = sum;
+        }
+    }
+    jury["winner"] = winner;
+    jury["state"] = "decided";
+    Json choice = {{"kind", "choose"}, {"author", jury.at("author")}, {"id", winner},
+                   {"ids", jury.at("ids")}, {"why", "Jury " + id + " selected " + winner +
+                                                        " with " + std::to_string(best) + "/5 first choices"}};
+    if (e.contains("revision")) choice["revision"] = e.at("revision");
+    updateProposal(board, choice);
+}
+
 void applyEvent(Json &b, const Json &e, long long now) {
     auto kind = text(e, "kind"), author = text(e, "author");
+    if (kind == "jury" || kind == "vote") {
+        updateJury(b, e);
+        return;
+    }
+    if (kind == "review" || kind == "choose" || kind == "revise") {
+        Names selected = kind == "choose" ? names(e, "ids") : Names{text(e, "id")};
+        for (auto &jury : b["juries"]) {
+            if (jury.at("state") != "open") continue;
+            for (auto &key : names(jury, "ids")) {
+                if (!selected.count(key)) continue;
+                require(kind == "revise", "Await all five votes");
+                jury["state"] = "stale";
+            }
+        }
+    }
     if (kind == "comment") {
         text(e, "body", 4096);
         auto thread = text(e, "thread");
@@ -268,7 +342,7 @@ void invalidate(Json &tasks, const Names &changed) {
 Json Session::workBoard(const Json &pending) const {
     Json board;
     for (auto key :
-         {"objects", "groups", "threads", "tasks", "proposals", "subscriptions", "used", "limits", "spending"})
+         {"objects", "groups", "threads", "tasks", "juries", "proposals", "subscriptions", "used", "limits", "spending"})
         board[key] = Json::object();
     std::vector<int> chain;
     std::set<int> removed;
@@ -295,6 +369,9 @@ Json Session::workBoard(const Json &pending) const {
             expire(board, when);
             applyEvent(board, event, when);
         }
+        if (!r.at("ops").empty())
+            for (auto &jury : board["juries"])
+                if (jury.at("state") == "open") jury["state"] = "stale";
         auto changed = targets(r.at("ops"));
         for (auto &path : r.value("affected", Names{}))
             changed.insert(path);
@@ -335,6 +412,8 @@ Json Session::workspace(Document &doc, const Json &request) {
                              {"revise", "id why ops [watch]"},
                              {"review", "id decision (approved, changes, rejected) why"},
                              {"alternatives", "2..12 ids, render each separately against the current canvas"},
+                             {"jury", "id, five pending ids in tie-break order, five voters"},
+                             {"vote", "jury id, rank of all five proposals best first, why"},
                              {"choose", "ids, winner id and why, reviews all choices in one revision"},
                              {"proof", "ids in paint order"},
                              {"publish", "ids in paint order"}};
@@ -347,6 +426,10 @@ Json Session::workspace(Document &doc, const Json &request) {
                 p.erase("ops");
                 p.erase("previous");
             }
+        for (auto &jury : board["juries"]) {
+            jury["received"] = jury.at("ballots").size();
+            if (jury.at("state") != "decided") jury.erase("ballots");
+        }
         result["workspace"] = std::move(board);
         result["peers"] = presence(Json::object());
         result["rules"] = doc.rules.empty() ? Json::object() : Json::parse(doc.rules);

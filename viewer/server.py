@@ -135,9 +135,9 @@ def main():
                 if role in ("director","artist"):
                     allowed.update({"propose","revise","object","delegate"})
                 if role in ("director","critic"):
-                    allowed.update({"review","choose","complete"})
+                    allowed.update({"review","choose","vote","complete"})
                 if role == "director":
-                    allowed.update({"group","budget","publish"})
+                    allowed.update({"group","budget","jury","publish"})
                 if not isinstance(work,dict) or not isinstance(kind,str) or kind not in allowed:
                     return self.send_error(403)
                 payload = dict(action="workspace", work=work, author=user["author"])

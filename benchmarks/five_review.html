@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Five by five · Image Flow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1725;--panel:#142335;--edge:#314359;--muted:#a3b7c9;--ink:#fff5e4;--hi:#fdb578;--mint:#81ded2}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,sans-serif}
+main{width:min(1300px,94%);margin:auto;padding-bottom:30px}
+header,nav,.line,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:17px 0;border-bottom:1px solid var(--edge)}
+strong,small,.tag{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted)}
+strong{color:var(--hi)}
+strong:before{content:'◆';margin-right:10px}
+button,a{background:none;display:inline-block;font:inherit;font-size:14px;color:inherit;border:1px solid var(--edge);padding:8px 14px;border-radius:7px;cursor:pointer;text-decoration:none}
+button:hover,a:hover,button[aria-pressed=true]{border-color:var(--hi);color:var(--hi)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint)}
+nav button{font-size:13px;border-color:transparent}
+nav button[aria-pressed=true]{background:#392d2a}
+h1,h2{margin:0;font:400 clamp(34px,3.25vw,52px)/1.1 Georgia,serif;letter-spacing:-1.3px}
+h2{font-size:28px;letter-spacing:-.4px}
+p{margin:10px 0;color:var(--muted)}.line{justify-content:space-between}
+#top{margin:22px 0 17px}
+#stage{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(308px,1fr);gap:24px}
+#hero{position:relative;min-width:0}
+#large{padding:0;display:block;width:100%;border:none;border-radius:0;cursor:zoom-in}
+img{width:100%;display:block}
+aside{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:12px}
+aside h2{margin-top:7px}
+aside p{font-size:14px;margin:0}
+#direction{color:var(--ink)}
+.actions{margin-top:auto}
+#reveal{background:var(--hi);color:var(--bg);border-color:var(--hi);font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:18px}
+#grid button{padding:5px;min-width:0;text-align:left;background:var(--panel)}
+#grid .line{padding:7px 5px 2px;gap:4px}
+#grid .won{box-shadow:0 0 0 2px var(--mint)}
+.won small,#outcome{color:var(--mint)}
+#controls button{padding:6px 13px;font-size:17px}
+#score{margin-top:28px}
+#votes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+article{background:var(--panel);padding:15px;border-radius:6px}
+article p{font-size:14px}
+#brief{max-width:950px;margin-top:23px;font-size:14px}
+dialog{border:1px solid var(--edge);background:var(--panel);padding:9px;max-width:97vw}
+dialog img{max-height:83dvh;max-width:93vw;width:auto}
+dialog .line{margin-top:7px}
+dialog::backdrop{background:#020714ed}
+[hidden]{display:none!important}
+@media(max-width:950px){#stage{grid-template-columns:1fr;gap:14px}#grid{gap:6px}aside{padding:15px}#hero{grid-row:1}nav{gap:2px}nav button{padding:7px}}
+@media(max-width:640px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}#grid button{font-size:12px}#grid small{font-size:9px}header{gap:12px}.actions{gap:6px}#grid .line{padding:5px 1px}nav button{font-size:12px}#top{margin:15px 0}#stage{display:contents}main{display:flex;flex-direction:column}#grid{margin:12px 0}aside{order:2}#brief,#score{order:3}dialog button{font-size:12px}}
+</style>
+<main>
+<header><strong>Image Flow &nbsp;/&nbsp; Five by five</strong><nav id="rounds"></nav></header>
+<div class="line" id="top"><h1 id="title"></h1><div class="line" id="controls">
+<button id="back" aria-label="Previous draft">←</button><small id="number"></small><button id="next" aria-label="Next draft">→</button></div></div>
+<div id="stage">
+<div id="hero"><button id="large" aria-label="Enlarge artwork"><img id="art" alt="Selected draft"></button></div>
+<aside>
+<div><small id="category"></small><h2 id="headline"></h2></div>
+<p id="outcome"></p><p id="direction"></p>
+<div id="constraint"><small>Keep across all five</small><p id="keep"></p></div>
+<div class="actions"><button id="pick"></button><button id="reveal"></button><a id="download" download="print.png">Save PNG</a></div>
+<p id="hint"></p>
+</aside></div>
+<div id="grid"></div>
+<div id="score" hidden><h2>Five independent ballots</h2>
+<p>Each juror saw the five drafts in a different order and ranked them from best to worst. Most first choices wins. Ties go to the lowest rank sum, then a preset shuffled order.</p>
+<div id="votes"></div></div>
+<p id="brief"></p>
+</main>
+<dialog id="zoom"><img alt="Enlarged draft"><div class="line"><button id="left">← Previous</button><span></span><button id="right">Next →</button><button id="close">Close</button></div></dialog>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const text=(id,value)=>el(id).textContent=value;
+function node(parent,type,value=''){const n=document.createElement(type);n.textContent=value;parent.append(n);return n}
+const panels=data.panels,final=panels.length;
+for(const panel of panels){
+  panel.open=false;panel.selected=0;panel.pick=null;
+  for(let i=4;i>=1;i--){let j=Math.floor(Math.random()*(i+1));[panel.choices[i],panel.choices[j]]=[panel.choices[j],panel.choices[i]]}
+}
+let step=0;
+const letter=i=>'ABCDE'[i],src=c=>'data:image/png;base64,'+c.png;
+const winner=p=>p.choices.find(c=>c.id===p.score.winner);
+for(const [i,label] of [...panels.map((p,i)=>(i+1)+'  '+p.name),'Final print'].entries()){
+  const b=node(el('rounds'),'button',label);b.onclick=()=>{step=i;show()}
+}
+function show(){
+  const done=step===final,p=panels[done?final-1:step],c=done?winner(p):p.choices[p.selected];
+  const open=p.open&&!done, label=done?'Final print':'Draft '+letter(p.selected);
+  Array.from(el('rounds').children).forEach((b,i)=>b.setAttribute('aria-pressed',step===i));
+  text('title',done?'The selected print':p.name);
+  el('controls').hidden=done;text('number',label+' / 5');
+  el('art').src=src(c);el('art').alt=label;
+  el('zoom').querySelector('img').src=src(c);el('zoom').querySelector('span').textContent=label;
+  for(const id of ['left','right','pick','reveal','constraint'])el(id).hidden=done;
+  el('download').hidden=!done;el('download').href=src(c);
+  text('category',done?'4 rounds · 20 proposals · 20 ballots':open?'Coordinator’s assignment':'Blind comparison');
+  text('headline',done?'From sketch to finish':label+(open?' · Artist '+c.id:''));
+  const won=c.id===p.score.winner;
+  text('outcome',done?'One coordinator, five artists and five voters':open?
+    (won?'Selected · ':'')+p.score.votes[c.id-1]+' of 5 votes · Rank sum '+p.score.rank_sums[c.id-1]:
+    p.pick==null?'Choose a favorite to compare with the jury.':'Your pick · Draft '+letter(p.pick));
+  text('direction',done?'Each round began from the preceding winner. Select any stage below to see the five directions and their votes.':open?c.direction:
+      'Each artist received a different direction from the coordinator. The voters saw the images without names or assignments.');
+  text('keep',p.keep);
+  text('pick',p.pick===p.selected?'✓ Your pick':'Pick '+letter(p.selected));
+  text('reveal',open?'Hide votes':'Reveal votes');
+  text('hint',done?'The four winning prints appear below.':open?'The teal outline marks the winner. See all five rankings below.':'Use the arrow keys to compare. Your choice stays in this tab.');
+  const grid=el('grid');grid.replaceChildren();
+  (done?panels.map(winner):p.choices).forEach((choice,i)=>{
+    const b=node(grid,'button'),im=node(b,'img');im.src=src(choice);im.alt='';
+    b.setAttribute('aria-pressed',done?i===final-1:i===p.selected);
+    const line=node(b,'div');line.className='line';
+    node(line,'span',done?panels[i].name:'Draft '+letter(i)+(p.pick===i?' ✓':''));
+    if(open){
+      const n=p.score.votes[choice.id-1];node(line,'small',n+(n===1?' vote':' votes'));
+      if(choice.id===p.score.winner)b.className='won'
+    }
+    b.onclick=()=>{if(done){step=i;panels[i].open=true;panels[i].selected=panels[i].choices.indexOf(choice)}else p.selected=i;show()}
+  });
+  el('score').hidden=!open;
+  const votes=el('votes');votes.replaceChildren();
+  if(open)for(const b of p.ballots){
+    const card=node(votes,'article');
+    node(card,'small','Juror '+b.id);node(card,'div',b.rank.map(id=>letter(p.choices.findIndex(x=>x.id===id))).join('  ›  '));
+    node(card,'p',b.reason)
+  }
+}
+function move(n){if(step===final)return;const p=panels[step];p.selected=(p.selected+5+n)%5;show()}
+el('back').onclick=el('left').onclick=()=>move(-1);
+el('next').onclick=el('right').onclick=()=>move(1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
+el('pick').onclick=()=>{const p=panels[step];p.pick=p.selected;show()};
+el('reveal').onclick=()=>{const p=panels[step];p.open=!p.open;if(p.open)p.selected=p.choices.indexOf(winner(p));show()};
+el('large').onclick=()=>el('zoom').showModal();el('close').onclick=()=>el('zoom').close();
+text('brief',data.brief);show();
+</script></html>

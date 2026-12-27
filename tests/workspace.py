@@ -117,6 +117,63 @@ class Workspace(unittest.TestCase):
         self.version += 1
         self.assertEqual(self.work()["workspace"]["proposals"]["color"]["state"], "approved")
 
+    def jury_setup(self):
+        ids = [f"p{i}" for i in range(5)]
+        voters = [f"v{i}" for i in range(5)]
+        for i, name in enumerate(ids):
+            self.work("propose", "artist" + name, id=name, why="Explore", ops=[self.patch(radius=4 + i)])
+        return ids, voters
+
+    def test_jury(self):
+        ids, voters = self.jury_setup()
+        for roster in (voters[:4], voters[:4] + ["ada"], voters[:4] + ["artistp0"], voters[:4] + ["v0"]):
+            with self.assertRaises(RuntimeError):
+                self.work("jury", id="shape", voters=roster, ids=ids)
+        self.work("jury", id="shape", voters=voters, ids=ids)
+        for who, rank in [
+            ("ada", ids),
+            ("artistp0", ids),
+            (voters[0], ids[:-1]),
+            (voters[0], ids[:-1] + ["p0"]),
+        ]:
+            with self.assertRaises(RuntimeError):
+                self.work("vote", who, id="shape", rank=rank, why="Readability")
+        for i, voter in enumerate(voters):
+            self.work("vote", voter, id="shape", rank=ids[i:] + ids[:i], why="Clarity")
+            with self.assertRaises(RuntimeError):
+                self.work("vote", voter, id="shape", rank=ids, why="Again")
+            if i < 4:
+                state = self.work()["workspace"]
+                self.assertNotIn("ballots", state["juries"]["shape"])
+                self.assertTrue(all(p["state"] == "pending" for p in state["proposals"].values()))
+                with self.assertRaises(RuntimeError):
+                    self.work("review", id="p0", decision="approved", why="Shortcut")
+                with self.assertRaises(RuntimeError):
+                    self.work("publish", ids=["p0"])
+        state = self.work()["workspace"]
+        self.assertEqual(state["juries"]["shape"]["winner"], "p0")
+        self.assertEqual(state["juries"]["shape"]["scores"]["p0"], dict(rank_sum=15, votes=1))
+        self.assertEqual(state["proposals"]["p1"]["state"], "rejected")
+        self.assertEqual(state["proposals"]["p0"]["state"], "approved")
+        cli("history", "--project", self.p, "--undo")
+        self.version += 1
+        self.assertEqual(self.work()["workspace"]["juries"]["shape"]["received"], 4)
+        self.work("vote", voters[-1], id="shape", rank=ids[1:] + ids[:1], why="Contrast")
+        self.assertEqual(self.work()["workspace"]["juries"]["shape"]["winner"], "p1")
+        self.assertTrue(self.work("publish", ids=["p1"])["applied"])
+
+    def test_stale_jury(self):
+        ids, voters = self.jury_setup()
+        self.work("jury", id="first", ids=ids, voters=voters)
+        with self.assertRaises(RuntimeError):
+            self.work("jury", id="other", ids=ids, voters=voters)
+        self.work("revise", "artistp0", id="p0", why="Change", ops=[self.patch(radius=10)])
+        self.assertEqual(self.work()["workspace"]["juries"]["first"]["state"], "stale")
+        self.work("jury", id="next", ids=ids, voters=voters)
+        self.edit("other", [self.patch(cx=12)])
+        with self.assertRaises(RuntimeError):
+            self.work("vote", voters[0], id="next", rank=ids, why="Contrast")
+
     def test_alternatives(self):
         proofs = {}
         ids = ["large", "small"]
