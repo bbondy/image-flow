@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First Snow · Alternate cuts</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;width:min(100%,1220px);font:16px/1.5 system-ui;color:#fff2d9;background:#101c2b}
+h1,h2{font:42px Georgia;margin:0 0 8px}h2{font-size:32px;margin-top:32px}p{color:#becadd;margin:0 0 16px}img{display:block;width:100%}
+#stage{display:grid;grid-template-columns:3fr 1.1fr;gap:24px}#tools{display:grid;gap:10px;align-content:center}button,select,a{display:block;padding:10px 14px;border:1px solid #415875;background:#192c40;color:inherit;font:inherit;border-radius:6px;text-decoration:none;text-align:left;cursor:pointer}select{width:100%;margin-top:5px}label,small{font-size:14px;color:#98e4dc}select{color:#fff2d9}button:hover,a:hover{border-color:#ffb774}#surprise{background:#ffb774;color:#101c2b}
+.sheet{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#101c2b;padding:10px}figure{margin:0;cursor:pointer;min-width:0}figcaption{padding:8px 0 6px;font-weight:500}#rough figure:last-child{grid-column:1/-1;width:50%;justify-self:center}
+@media(max-width:750px){body{padding:12px}#stage,.sheet{grid-template-columns:1fr}#rough figure:last-child{width:100%}}
+#switch{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+#switch button[aria-pressed=true]{border-color:#98e4dc;background:#183641;color:#98e4dc}
+#switch a{margin-left:auto}
+#solo{display:none}#stage.paired{grid-template-columns:1fr 1fr;gap:14px}
+#stage.paired #solo{display:block}
+#stage.paired #tools{display:flex;grid-column:1/-1;align-items:end;flex-wrap:wrap}
+#stage.paired #tools>*{flex:auto}
+#stage.paired #tools button,#stage.paired #tools a{text-align:center}
+#stage.paired p{font-size:15px;margin:10px 0}
+#solo a{display:inline;float:right;font-size:13px;padding:3px 8px;margin-top:7px}
+#stage img{cursor:zoom-in}
+dialog{padding:8px;border:none;max-width:97vw;background:#101c2b}
+dialog img{max-height:84vh;max-width:92vw;width:auto}
+dialog::backdrop{background:#020714ed}
+dialog button{margin-top:6px}
+@media(max-width:750px){#stage.paired{grid-template-columns:1fr;gap:8px}#switch a{margin:0}}
+</style>
+<h1>First Snow</h1><p>Mix the five foxes, five settings and five endings. Only the original print went through all four winning votes.</p>
+<div id="switch"><button id="toggle" aria-pressed="false">Compare with solo</button><a href="gallery.html#compare">Try the blind comparison →</a></div>
+<div id="stage"><div><img id="main" alt="Selected combination"><p id="caption"></p></div><div id="solo"><img id="control" src="solo.png" alt="The solo artist's finished First Snow"><a href="solo.png" download>Save solo PNG ↓</a><p>Solo · One artist, four stages</p></div><div id="tools"><button id="surprise">Shuffle losing choices</button><button id="original">Show the winner</button><a id="save" download>Save PNG ↓</a></div></div>
+<h2>Four alternate endings</h2><p>Each uses three losing proposals on the winning layout. Select one to see it above.</p>
+<div class="sheet" id="mixes"></div>
+<h2>The original composition vote</h2><p>The artists developed only the diving pose. Select any sketch to see the original full-size image.</p>
+<div class="sheet" id="rough"></div>
+<dialog id="detail"><img alt=""><button id="close">Close</button></dialog>
+<script>
+const $=id=>document.getElementById(id),names=[['Sleek hunter','Wide eyes','Winter coat','Steep dive','Midair twist'],['Tundra','Birch grove','Spruce forest','Alpine peaks','Frozen lake'],['Berry offering','Leaf shelter','Mouse family','Snowflake','Escape']],win='314';
+const label=k=>[...k].map((x,i)=>names[i][x-1]).join(' · ');
+const controls=names.map((row,i)=>{
+ const l=document.createElement('label');l.textContent=['Fox','Setting','Ending'][i];
+ const s=document.createElement('select');row.forEach((n,j)=>s.add(new Option(n+(j+1==win[i]?' ★':''),j+1)));
+ s.onchange=()=>show(controls.map(x=>x.value).join(''));l.append(s);$('tools').insertBefore(l,$('surprise'));return s
+});
+function show(k){$('main').src=k+'.png';$('caption').textContent=(k===win?'Jury winner · ':'Alternate · ')+label(k);$('save').href=k+'.png';controls.forEach((c,i)=>c.value=k[i]);}
+$('original').onclick=()=>show(win);
+$('surprise').onclick=()=>show(names.map((r,i)=>[1,2,3,4,5].filter(n=>n!=win[i])[Math.floor(Math.random()*4)]).join(''));
+function card(id,k,msg){const f=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');img.src=k+'.png';img.alt=msg;cap.textContent=msg;f.append(img,cap);$(id).append(f);f.tabIndex=0;f.onclick=()=>{if(id==='rough'){location.href=img.src;return}show(k);scrollTo(0,0)};f.onkeydown=e=>{if(e.key==='Enter')f.click()}}
+for(const k of ['451','223','135','542'])card('mixes',k,label(k));
+['Wide landscape','Side-on chase','Overhead twist','Mouse’s-eye view','Winner · Headfirst dive'].forEach((t,j)=>card('rough','1-'+[1,2,3,5,4][j],t));
+function pair(){
+  const paired=location.hash==='#solo';
+  $('stage').classList.toggle('paired',paired);
+  $('toggle').setAttribute('aria-pressed',paired);
+  $('toggle').textContent=paired?'Hide solo print':'Compare with solo';
+}
+$('toggle').onclick=()=>{location.hash=location.hash==='#solo'?'':'solo'};
+window.addEventListener('hashchange',pair);
+for(const name of ['main','control']){
+  const img=$(name);img.tabIndex=0;img.setAttribute('role','button');
+  img.onclick=()=>{const el=$('detail').querySelector('img');el.src=img.src;el.alt=img.alt;$('detail').showModal()};
+  img.onkeydown=e=>{if(e.key==='Enter')img.click()};
+}
+$('close').onclick=()=>$('detail').close();
+show(location.hash==='#solo'?win:'451');pair()
+</script>

@@ -50,9 +50,41 @@ dialog::backdrop{background:#020714ed}
 [hidden]{display:none!important}
 @media(max-width:950px){#stage{grid-template-columns:1fr;gap:14px}#grid{gap:6px}aside{padding:15px}#hero{grid-row:1}nav{gap:2px}nav button{padding:7px}}
 @media(max-width:640px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}#grid button{font-size:12px}#grid small{font-size:9px}header{gap:12px}.actions{gap:6px}#grid .line{padding:5px 1px}nav button{font-size:12px}#top{margin:15px 0}#stage{display:contents}main{display:flex;flex-direction:column}#grid{margin:12px 0}aside{order:2}#brief,#score{order:3}dialog button{font-size:12px}}
+#compareTab{border:1px solid #557878;color:var(--mint)}
+#compareTab[aria-pressed=true]{color:var(--bg);background:var(--mint)}
+#duel{margin-top:26px}
+#duel .line{gap:12px}
+#duel h1{margin:4px 0}
+#duel h2{font-size:23px}
+#duel p{max-width:780px;font-size:14px}
+#versus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:16px 0}
+#versus article{padding:0;border:1px solid var(--edge);border-radius:8px;overflow:hidden;min-width:0}
+#versus article.favorite{border-color:var(--hi)}
+#versus .line{padding:15px}
+#versus .inspect{border:0;border-radius:0;display:block;padding:0;width:100%;cursor:zoom-in}
+#versus p{margin:0 15px 15px}
+#compareStage{border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;padding:9px;border:1px solid var(--edge);cursor:pointer}
+#identities{background:var(--hi);color:var(--bg);font-weight:600}
+#duel .actions{margin-top:18px}
+#duel .favorite button[aria-pressed=true]{color:var(--bg);background:var(--hi)}
+@media(max-width:760px){#versus{grid-template-columns:1fr;gap:14px}#versus .line{padding:10px}#versus h2{font-size:20px}#duel{margin-top:15px}}
 </style>
 <main>
 <header><strong>Image Flow &nbsp;/&nbsp; Five by five</strong><nav id="rounds"></nav></header>
+<section id="duel" hidden>
+<div class="line">
+  <div><small>Same brief · Two independent prints</small><h1>Solo vs. team</h1></div>
+  <label>Stage &nbsp;<select id="compareStage"></select></label>
+</div>
+<p id="duelIntro">One artist worked alone. Five artists worked with a coordinator and five voters. Choose a favorite before revealing who drew each print.</p>
+<div id="versus"></div>
+<div class="line">
+  <button id="identities">Reveal artists</button>
+  <small id="choice" aria-live="polite"></small>
+</div>
+<p id="compareNote"></p>
+</section>
+
 <div class="line" id="top"><h1 id="title"></h1><div class="line" id="controls">
 <button id="back" aria-label="Previous draft">←</button><small id="number"></small><button id="next" aria-label="Next draft">→</button></div></div>
 <div id="stage">
@@ -85,12 +117,70 @@ let step=0;
 const letter=i=>'ABCDE'[i],src=c=>'data:image/png;base64,'+c.png;
 const winner=p=>p.choices.find(c=>c.id===p.score.winner);
 for(const [i,label] of [...panels.map((p,i)=>(i+1)+'  '+p.name),'Final print'].entries()){
-  const b=node(el('rounds'),'button',label);b.onclick=()=>{step=i;show()}
+  const b=node(el('rounds'),'button',label);b.onclick=()=>{step=i;if(comparing())location.hash='';else show()}
+}
+const comparing=()=>data.solo && location.hash==='#compare';
+const pair=Math.random()<0.5?['solo','team']:['team','solo'];
+let compareStage=final-1,exposed=false,zoomIndex=0;
+const picks=[];
+function printFor(i){
+  return pair[i]==='solo'?data.solo.previews[compareStage]:winner(panels[compareStage])
+}
+function printLabel(i){
+  return 'Print '+letter(i)+(exposed?' · '+(pair[i]==='solo'?'Solo':'Team'):'')
+}
+function compareZoom(i){
+  zoomIndex=(i+2)%2;
+  const dialog=el('zoom');
+  dialog.querySelector('img').src=src(printFor(zoomIndex));
+  dialog.querySelector('span').textContent=printLabel(zoomIndex);
+  el('left').hidden=el('right').hidden=false;
+  if(!dialog.open)dialog.showModal()
+}
+function compare(){
+  const grid=el('versus');grid.replaceChildren();
+  const choice=picks[compareStage];
+  pair.forEach((key,i)=>{
+    const card=node(grid,'article'),button=node(card,'button'),im=node(button,'img');
+    button.className='inspect';im.src=src(printFor(i));im.alt='Enlarge '+printLabel(i);
+    button.onclick=()=>compareZoom(i);
+    const caption=node(card,'div');caption.className='line';
+    node(caption,'h2',printLabel(i));
+    const actions=node(caption,'div');actions.className='line';actions.style.padding='0';
+    const vote=node(actions,'button',choice===i?'✓ Your pick':'Pick '+letter(i));
+    vote.setAttribute('aria-pressed',i===choice);
+    if(choice===i)card.className='favorite';
+    vote.onclick=()=>{picks[compareStage]=choice===i?null:i;compare()};
+    if(exposed){
+      const save=node(actions,'a','Save PNG');
+      save.href=im.src;save.download=key+'-'+(compareStage+1)+'.png';
+      node(card,'p',key==='solo'?'One artist developed the drawing across four turns.':
+        'Five artists proposed alternatives. The selected draft received '+Math.max(...panels[compareStage].score.votes)+' of 5 votes at this stage.')
+    }
+  });
+  text('choice',choice==null?'No pick yet':'Your pick · '+printLabel(choice));
+  text('identities',exposed?'Hide artists':'Reveal artists');
+  text('compareNote',exposed?
+    'Both used the same brief, palette, canvas and per-artist token targets. Across all four stages the solo artist used '+data.solo.soloTokens.toLocaleString('en-US')+' output tokens. The team used '+data.solo.teamTokens.toLocaleString('en-US')+' including direction, voting and discarded drawings.':
+    'Select a print to enlarge it. The letters stay the same as you switch stages. Picks stay in this tab.')
+}
+if(data.solo){
+  const tab=node(el('rounds'),'button','Solo vs. team');tab.id='compareTab';
+  tab.onclick=()=>{location.hash='compare'};
+  panels.forEach((p,i)=>el('compareStage').add(new Option((i+1)+' · '+p.name,i)));
+  el('compareStage').value=compareStage;
+  el('compareStage').onchange=e=>{compareStage=Number(e.target.value);compare()};
+  el('identities').onclick=()=>{exposed=!exposed;compare()};
+  window.addEventListener('hashchange',show)
 }
 function show(){
+  const duel=Boolean(comparing());
+  el('duel').hidden=!duel;
+  for(const id of ['top','stage','grid'])el(id).hidden=duel;
+  Array.from(el('rounds').children).forEach((b,i)=>b.setAttribute('aria-pressed',duel?i===final+1:i===step));
+  if(duel){el('score').hidden=true;compare();return}
   const done=step===final,p=panels[done?final-1:step],c=done?winner(p):p.choices[p.selected];
   const open=p.open&&!done, label=done?'Final print':'Draft '+letter(p.selected);
-  Array.from(el('rounds').children).forEach((b,i)=>b.setAttribute('aria-pressed',step===i));
   text('title',done?'The selected print':p.name);
   el('controls').hidden=done;text('number',label+' / 5');
   el('art').src=src(c);el('art').alt=label;
@@ -129,7 +219,9 @@ function show(){
     node(card,'p',b.reason)
   }
 }
-function move(n){if(step===final)return;const p=panels[step];p.selected=(p.selected+5+n)%5;show()}
+function move(n){
+  if(comparing()){if(el('zoom').open)compareZoom(zoomIndex+n);return}
+  if(step===final)return;const p=panels[step];p.selected=(p.selected+5+n)%5;show()}
 el('back').onclick=el('left').onclick=()=>move(-1);
 el('next').onclick=el('right').onclick=()=>move(1);
 document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});

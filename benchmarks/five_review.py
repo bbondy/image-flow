@@ -154,9 +154,57 @@ def replay(data, out, project=False, source=None):
     return panels
 
 
-def gallery(data, panels, out):
+def replay_solo(source, team, out, project=False):
+    """Replay the artist's own edits without exposing private session identifiers."""
+    root = source if source.is_dir() else None
+    solo = read(root / "solo.json" if root else source)
+    if solo["brief"] != team["brief"]:
+        raise ValueError("The two prints must have the same brief")
+    if [r["name"] for r in solo["rounds"]] != [r["name"] for r in team["rounds"]]:
+        raise ValueError("Mismatched solo stages")
+    canvas, previous = {}, None
+    previews = []
+    for stage, row in enumerate(solo["rounds"], 1):
+        if root:
+            reply = read(root / "private" / f"solo-print-{stage}.json")
+            if previous and reply["thread"] != previous["thread"]:
+                raise ValueError("Solo session changed")
+            before = previous["usage"] if previous else {}
+            if any(reply["usage"][k] - before.get(k, 0) != v for k, v in row["usage"].items()):
+                raise ValueError("Solo usage changed")
+            if reply["response"] != row["response"] or solo["brief"] not in reply["prompt"]:
+                raise ValueError("Solo response or brief changed")
+            previous = reply
+        edits = commons.accept(canvas, canvas.copy(), row["response"])
+        if not edits or edits != row["changed"]:
+            raise ValueError("Solo drawing changed")
+        path = out / f"solo-{stage}.png"
+        render(commons.layers(canvas), path)
+        png = path.read_bytes()
+        if root and (root / path.name).read_bytes() != png:
+            raise ValueError("Solo replay differs from original")
+        previews.append(dict(png=base64.b64encode(png).decode()))
+    if project:
+        commons.project(out / "solo.iflow", [dict(r, id=0) for r in solo["rounds"]])
+        if (out / "solo.png").read_bytes() != png:
+            raise ValueError("Solo project differs from final print")
+    else:
+        shutil.copyfile(path, out / "solo.png")
+    commons.save(out / "solo.json", solo)
+    return dict(
+        previews=previews,
+        soloTokens=sum(r["usage"]["output_tokens"] for r in solo["rounds"]),
+        teamTokens=sum(
+            entry["usage"]["output_tokens"]
+            for r in team["rounds"]
+            for entry in [r, *r["proposals"], *r["ballots"]]
+        ),
+    )
+
+
+def gallery(data, panels, out, solo=None):
     document = Path(__file__).with_name("five_review.html").read_text()
-    payload = dict(brief=data["brief"].split("1200 by 800")[0].strip(), panels=panels)
+    payload = dict(brief=data["brief"].split("1200 by 800")[0].strip(), panels=panels, solo=solo)
     (out / "index.html").write_text(
         document.replace("/*DATA*/", compact(payload).replace("<", "\\u003c"))
     )
@@ -167,11 +215,15 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="Live run directory or public record.json")
     parser.add_argument("out", type=Path)
     parser.add_argument("--project", action="store_true")
+    parser.add_argument(
+        "--solo", type=Path, help="Live solo directory or published solo.json for comparison"
+    )
     args = parser.parse_args()
     root = args.source if args.source.is_dir() else None
     data = read(root / "record.json" if root else args.source)
     if root:
         audit_live(root, data)
     panels = replay(data, args.out, args.project, root)
-    gallery(data, panels, args.out)
+    solo = replay_solo(args.solo, data, args.out, args.project) if args.solo else None
+    gallery(data, panels, args.out, solo)
     commons.save(args.out / "record.json", data)

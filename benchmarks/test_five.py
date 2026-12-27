@@ -1,5 +1,7 @@
 """No model calls. Verify five-way variation, anonymous ordering and selection."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 from benchmarks import five, five_review
 
@@ -32,6 +34,35 @@ class Five(TestCase):
         for invalid in (rows[1:], rows[:-1] + [[1, 1, 3, 4, 5]], rows[:-1] + [[True, 2, 3, 4, 5]]):
             with self.assertRaises(ValueError):
                 five.tally(self.ballots(invalid), 1)
+
+    def test_solo_reference(self):
+        stage = dict(name="Composition", usage=dict(output_tokens=10))
+        solo = dict(
+            brief="A fox",
+            rounds=[
+                dict(
+                    stage,
+                    changed=["ink"],
+                    response={"put": [dict(id="ink", z=0, shapes=[[1, 1, 20, 20, 10]])]},
+                )
+            ],
+        )
+        team = dict(brief="A fox", rounds=[dict(stage, proposals=[stage] * 5, ballots=[stage] * 5)])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "input.json"
+            five_review.commons.save(path, solo)
+            for wrong in (dict(team, brief="A wolf"), dict(team, rounds=[])):
+                with self.assertRaises(ValueError):
+                    five_review.replay_solo(path, wrong, root)
+            result = five_review.replay_solo(path, team, root)
+            self.assertEqual(result["soloTokens"], 10)
+            self.assertEqual(result["teamTokens"], 110)
+            self.assertEqual((root / "solo.png").read_bytes(), (root / "solo-1.png").read_bytes())
+            solo["rounds"][0]["changed"] = []
+            five_review.commons.save(path, solo)
+            with self.assertRaises(ValueError):
+                five_review.replay_solo(path, team, root)
 
     def test_record(self):
         ballots = self.ballots(five.orders(1))
