@@ -51,7 +51,7 @@ stand alone for an existing layer or appear alongside ordinary operations.
 JSON
 ```
 
-Each entry starts with a tag and an RGB or RGBA byte array. Alpha defaults to
+Most entries start with a tag and an RGB or RGBA byte array. Alpha defaults to
 255. Coordinates are integers in layer space. Rectangles, ellipses, circles
 and polygons are filled.
 
@@ -66,8 +66,22 @@ and polygons are filled.
 | `polyline` | One array of at least two `[x,y]` pairs |
 
 `help ops --json` lists the entry order under `compact` on each supported
-action. Use the ordinary action for masks, custom stroke styles and other
-options. Every shape counts as one operation for `--frame-every`. A single
+action. For curves and pressure strokes use the following compact entries.
+
+```json
+{"path":"@ink","shapes":[
+  ["path","M2 4 Q50 88 96 4 L90 60 H8 Z",
+    {"stops":[[0,255,210,105],[1,192,32,60]],"clip":"M0 0H90V80H0Z",
+     "pattern":"dots","ink":[48,20,25,100],"spacing":6}],
+  ["brush",[28,31,48],[[3,5],[40,32],[95,5]],
+    {"brush":"ink","thickness":6,"pressure":[0.2,1,0.1],"texture":0.4}]
+]}
+```
+
+The final object accepts [path or brush options](drawing.md) including gradients,
+Béziers, clipping, stippling and variable stroke widths. Use `{}` for brush
+defaults. A path needs paint. Options cannot replace positional fields, change
+the layer or switch to a mask. Use the ordinary action for masks. Every shape counts as one operation for `--frame-every`. A single
 `edit` call still produces one atomic revision. Validation errors include the
 zero-based shape index, for example `stdin[1].shapes[2]`.
 

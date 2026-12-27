@@ -104,7 +104,20 @@ Operation compactOperation(const Json& shape, const Json& path, const std::strin
     for (size_t i = 0; i < spec->fields.size(); ++i) {
         const auto& field = spec->fields[i];
         const auto& value = shape[i + 1];
-        if (field == "rgba" || field == "points") {
+        if (field == "options") {
+            if (!value.is_object()) throw std::runtime_error("Expected drawing options");
+            for (auto it = value.begin(); it != value.end(); ++it) {
+                // The enclosing block owns the layer. Preserve positional arguments
+                // and delegate style validation to the full operation schema.
+                if (item.contains(it.key()) || it.key() == "target" || it.key() == "mask_fill")
+                    throw std::runtime_error("Cannot override " + it.key() + " in compact drawing options");
+                item[it.key()] = it.value();
+            }
+            continue;
+        }
+        if (field == "d") {
+            if (!value.is_string()) throw std::runtime_error("Expected path data");
+        } else if (field == "rgba" || field == "points") {
             if (!value.is_array()) throw std::runtime_error("Expected an array for " + field);
         } else if (!value.is_number_integer()) {
             throw std::runtime_error("Expected an integer for " + field);

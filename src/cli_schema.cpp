@@ -151,6 +151,8 @@ const std::vector<CompactShape>& compactShapes() {
         {"poly", "draw-fill-polygon", {"rgba", "points"}},
         {"line", "draw-line", {"rgba", "x0", "y0", "x1", "y1"}},
         {"polyline", "draw-polyline", {"rgba", "points"}},
+        {"path", "draw-path", {"d", "options"}},
+        {"brush", "draw-brush", {"rgba", "points", "options"}},
     };
     return shapes;
 }

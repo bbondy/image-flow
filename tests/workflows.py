@@ -270,6 +270,28 @@ class Workflows(unittest.TestCase):
         self.history("--undo-author", "ada")
         self.assertEqual(self.inspect("--against", ref)["changed_pixels"], 0)
 
+    def test_compact_path_and_brush(self):
+        path = "M0 3 Q24 30 48 3 L48 32 H0 Z"
+        style = dict(stops=[[0,255,0,0],[1,0,0,255]], clip="M0 0H32V32H0Z",
+                     pattern="stripes", ink=[40,150,30], spacing=5)
+        points = [[2,1],[14,13],[45,5]]
+        brush = dict(brush="ink", thickness=5, pressure=[0.1,1,0.3],texture=0.4)
+        rgb = [240,175,35]
+        layer = dict(action="add-layer",id="ink")
+        block = dict(path="@ink",shapes=[["path",path,style],["brush",rgb,points,brush]])
+        self.edit("--ops-json","-",data=json.dumps([layer,block]))
+        ref = self.folder / "paint.iflow"
+        full = [layer,dict(action="draw-path",path="@ink",d=path,**style),
+                dict(action="draw-brush",path="@ink",rgba=rgb,points=points,**brush)]
+        run("ops","--width","48","--height","32","--ops-json","-","--out",ref,data=json.dumps(full))
+        self.assertEqual(self.inspect("--against",ref)["changed_pixels"],0)
+        for extra in (dict(action="emit"),dict(path="@other"),dict(d="M0 0"),dict(target="mask"),
+                      dict(unknown=1),dict(stops=[[0,44,21,30],[0,22,42,0]])):
+            bad = ["path",path,dict(style,**extra)]
+            err = self.edit("--ops-json","-",data=json.dumps(dict(path="@ink",shapes=[bad])),fail=True)
+            self.assertIn("shapes[0]",err)
+        self.assertEqual(self.inspect("--against",ref)["changed_pixels"],0)
+
     def test_compact_preflight(self):
         initial = self.doc.read_bytes()
         good = ["rect", [12, 40, 50], 1, 2, 3, 4]
