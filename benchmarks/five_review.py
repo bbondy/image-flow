@@ -25,8 +25,8 @@ def audit_live(root, data):
         plan = row["plan"]
         directions = list(plan["directions"])
 
-        def verify(role, usage):
-            source = read(root / "private" / f"five-{stage}-{role}.json")
+        def verify(role, usage, suffix=""):
+            source = read(root / "private" / f"five-{stage}-{role}{suffix}.json")
             if sessions.setdefault(role, source["thread"]) != source["thread"]:
                 raise ValueError("Session changed during run")
             if any(source["usage"][k] - prior.get(role, {}).get(k, 0) != v for k, v in usage.items()):
@@ -39,8 +39,13 @@ def audit_live(root, data):
         if director != plan:
             raise ValueError("Coordinator plan changed")
         for i, p in enumerate(row["proposals"], 1):
-            response = verify(f"painter{i}", p["usage"])
-            if response["response"] != p["response"] or directions[i - 1] not in response["prompt"]:
+            role = f"painter{i}"
+            attempt = p.get("attempts", 1) - 1
+            initial = read(root / "private" / f"five-{stage}-{role}.json")
+            response = verify(role, p["usage"], f"-retry{attempt}" if attempt else "")
+            if initial["thread"] != response["thread"]:
+                raise ValueError("Retry changed artist")
+            if response["response"] != p["response"] or directions[i - 1] not in initial["prompt"]:
                 raise ValueError("Artist assignment or edit changed")
         for i, b in enumerate(row["ballots"], 1):
             answer = verify(f"juror{i}", b["usage"])["response"]
@@ -166,7 +171,9 @@ def replay_solo(source, team, out, project=False):
     previews = []
     for stage, row in enumerate(solo["rounds"], 1):
         if root:
-            reply = read(root / "private" / f"solo-print-{stage}.json")
+            attempt = row.get("attempts", 1) - 1
+            suffix = f"-retry{attempt}" if attempt else ""
+            reply = read(root / "private" / f"solo-print-{stage}{suffix}.json")
             if previous and reply["thread"] != previous["thread"]:
                 raise ValueError("Solo session changed")
             before = previous["usage"] if previous else {}

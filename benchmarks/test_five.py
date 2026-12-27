@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from unittest import TestCase, main
 from benchmarks import five, five_review
 
@@ -63,6 +64,18 @@ class Five(TestCase):
             five_review.commons.save(path, solo)
             with self.assertRaises(ValueError):
                 five_review.replay_solo(path, team, root)
+
+    def test_artist_repairs_without_changing_the_base(self):
+        bad = dict(thread="a", response={"put": [dict(id="sky", z=0, shapes=[[1, 1, 0, 0, 3000]])]})
+        good = dict(thread="a", response={"put": [dict(id="sky", z=0, shapes=[[1, 1, 0, 0, 30]])]})
+        replies = [(reply, {"output_tokens": 7}, 0) for reply in (bad, good)]
+        base = {}
+        with patch.object(five.scale, "ask", side_effect=replies) as ask:
+            _, row = five.paint("paint", "draw", [], None, base, "test")
+        self.assertIs(ask.call_args.args[3], bad)
+        self.assertEqual(row["usage"]["output_tokens"], 14)
+        self.assertEqual(row["changed"], ["sky"])
+        self.assertEqual(base, {})
 
     def test_record(self):
         ballots = self.ballots(five.orders(1))
