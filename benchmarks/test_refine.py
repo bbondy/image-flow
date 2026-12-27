@@ -6,7 +6,7 @@ from unittest import TestCase, main
 
 from PIL import Image
 
-from benchmarks import art_memory, five, refine
+from benchmarks import art_memory, five, print_jury, refine
 
 
 class Refinement(TestCase):
@@ -53,6 +53,32 @@ class Refinement(TestCase):
         self.assertEqual(parents[3]["focus"], 3)
         layer = Image.new("L", (1, 1), 255)
         self.assertFalse(refine.compatible(layer, layer, layer))
+
+    def test_budget_counts_cached_input_and_retries(self):
+        def cost(total, output):
+            return dict(
+                usage=dict(
+                    input_tokens=total - output, output_tokens=output, cached_input_tokens=total - output
+                )
+            )
+
+        row = dict(costs=[cost(500000, 10000), cost(400000, 10000)])
+        extra = dict(costs=[cost(1, 0)])
+        data = dict(rounds=[row, extra])
+        self.assertEqual(print_jury.select(data, "budget")["stage"], 1)
+        self.assertEqual(print_jury.select(data, "full")["total"], 900001)
+        with self.assertRaises(ValueError):
+            print_jury.select(dict(rounds=[cost(50000, 20001)]), "budget")
+
+    def test_compare_arms(self):
+        order = ["refined", "team", "solo"]
+        ballot = print_jury.choose(dict(rank=[3, 1, 2], reason="lighting"), order)
+        self.assertEqual(ballot["rank"], ["solo", "refined", "team"])
+        with self.assertRaises(ValueError):
+            print_jury.verdict([ballot] * 4, order)
+        row = dict(score=print_jury.verdict([ballot] * 5, order), ballots=[ballot] * 5)
+        learned = art_memory.learn([], panels=[dict(full=row)])
+        self.assertEqual(learned["comparisons"][0]["winner"], "solo")
 
     def test_revision(self):
         base = {k: [["circle", [20, 40, 60], 2, 2, 1]] for k in refine.PARTS}
